@@ -23,7 +23,8 @@ async function open(width, height, options = {}) {
 }
 
 async function capture(page, name, fullPage = false) {
-  await page.screenshot({ path: `screens/${name}.png`, fullPage });
+  // Keep long mobile pages below SwiftShader's 8192-pixel texture limit.
+  await page.screenshot({ path: `screens/${name}.png`, fullPage, scale: fullPage ? 'css' : 'device' });
 }
 
 async function checkPixels(page, selector, name) {
@@ -72,6 +73,9 @@ try {
     await capture(page, name);
     for (const img of await page.locator('img[loading=lazy]').all()) await img.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.images].every(img => img.complete && img.naturalWidth));
+    await page.locator('#contact').scrollIntoViewIfNeeded();
+    assert(await page.locator('a[href^="mailto:"]').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    await capture(page, `${name}-contact`);
     await page.evaluate(() => scrollTo(0, 0));
     await capture(page, `${name}-full`, true);
     await checkPixels(page, 'canvas', `${name}-webgl`);
