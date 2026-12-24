@@ -122,15 +122,13 @@ details > a { display: inline-flex; align-items: center; margin: 0 .9rem; }
 details button { background: var(--button); margin: .4rem .9rem 0; }
 #courses button { display: block; text-align: left; margin-top: .75rem; width: 100%; }
 #help button { margin-block: .3rem; }
-@media (max-width: 58rem), (pointer: coarse) {
+@media (max-width: 58rem), (any-pointer: coarse) {
   .playing h1, kbd { display: none; }
   #dash, #route { top: calc(max(env(safe-area-inset-top), var(--edge)) + 56px); bottom: auto; }
   #dash { flex-direction: column; align-items: end; }
   .speed { font-size: .875rem; }
   #speed { font-size: 1.5rem; }
   #hint { max-width: 88vw; bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 122px); }
-}
-@media (any-pointer: coarse), (max-width: 58rem) {
   #touch {
     display: flex;
     position: fixed;

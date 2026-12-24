@@ -45,18 +45,29 @@ export function coupe(scene) {
   m.box(edge, 0,1.29,2.4, 2.54,.055,.25);
   for (let i = -3; i <= 3; i++) m.box(steel, i * .18,1.165,2.11, .08,.025,.22);
   m.box(black, 0,1.935,.21, .13,.02,1.14);
-  m.box(gold, 0,.8,2.65, .59,.27,.03);
-  for (let i = -2; i <= 2; i++) m.box(black, i * .086,.8,2.67, .043,.118,.015);
+  const plate = texture(160,64,ctx => {
+    ctx.fillStyle = '#ffbf3c';
+    ctx.fillRect(0,0,160,64);
+    ctx.fillStyle = '#081525';
+    ctx.font = 'bold 43px "Space Grotesk", sans-serif';
+    ctx.fillText('JM·545',4,48,152);
+  });
+  decal(pivot,0,.81,2.665,.66,.26,new T.MeshBasicMaterial({map:plate})).rotation.x = 0;
 
   for (const s of [-1, 1]) {
     m.box(0x59312e, s*.57,1.27,.43, .78,.81,.26,-.16);
     m.box(0x9f4a30, s*.57,1.6,.51, .54,.27,.32,-.16);
     m.box(0x763828, s*.57,1.12,-.11, .8,.16,.88);
+    m.tube(black,s*.55,1.915,.23,.055,.055,1.16,10,axle);
+    for (const z of [-.14,.6]) m.tube(steel,s*.55,1.915,z,.078,.078,.17,10,axle);
     m.box(black, s * 1.31,.62,0, .04,.12,4.3);
     m.box(gold, s * 1.334,.68,0, .026,.04,4.2);
     m.box(edge, s * 1.27,.33,0, .18,.12,2.13);
     m.box(edge, s * 1.07,1.47,-.81, .1,.1,1.29,-.73,-s * .21);
     m.face(steel, [s * .96,1.87,.77], [s * 1.13,1.17,2.03], [s * 1.28,1.06,.85]);
+    for (let j=0;j<3;j++) {
+      m.box(black,s*(1.21-j*.044),1.24+j*.12,1.26-j*.066,.04,.055,.54-j*.13,0,s*.13,s*.37);
+    }
     m.box(black, s * .79,.65,-2.85, .65,.22,.08);
     lamps.box(0xfffada, s * .79,.66,-2.90, .57,.145,.024);
     lamps.box(gold, s * 1.105,.66,-2.88, .072,.14,.05);
@@ -71,6 +82,9 @@ export function coupe(scene) {
     door.box(edge, s * .2,.01,.23, .46,.07,1.15);
     door.box(silver, s * .745,-1.12,-.1, .115,.7,2.04);
     door.box(steel, s * .69,-1.45,-.1, .14,.09,2.04);
+    door.box(black, s*.67,-1.14,-.1,.065,.48,1.89);
+    door.box(0xa75b39,s*.61,-1.15,-.08,.08,.12,.9);
+    door.box(gold,s*.812,-1.19,-.1,.026,.038,2.05);
     door.box(steel, s * .55,-.4,.855, .085,.86,.11,.2,0,s*.36);
     door.box(steel, s * .55,-.4,-.72, .08,1.17,.08,.79,0,s*.36);
     door.box(black, s * .81,-1.16,.62, .035,.09,.36);
@@ -114,7 +128,7 @@ export function coupe(scene) {
     const floor = ground(car.x, car.z);
     pivot.position.set(car.x, .055 + car.y + car.lift * .045 * Math.sin(t * 3), car.z);
     pivot.rotation.set(car.pitch, -car.angle, car.roll, 'YXZ');
-    for (const { wing, s } of doors) wing.rotation.z = s * car.doors * 1.53;
+    for (const { wing, s } of doors) wing.rotation.z = s * car.doors * 2.05;
     for (const { mount, tire, s, z } of wheels) {
       mount.rotation.z = s * car.lift * .84;
       mount.rotation.y = z < 0 ? -car.steer * .37 : 0;

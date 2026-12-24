@@ -50,7 +50,7 @@ function landmark(stop, wall, parent) {
   }
   for (let j = -7; j <= 7; j++) m.box(j%2?trim:cream,j*.72,2.96,3.62,.71,.16,1.07,.22);
   l.box(trim,0,4.08,3.54,10.9,.085,.09);
-  m.box(ink,0,5.17,2.96,9.24,1.93,.32);
+  m.box(ink,0,5.44,3.19,9.24,1.93,.32);
   const sign = texture(512, 112, ctx => {
     ctx.fillStyle = '#10172d';
     ctx.fillRect(0,0,512,112);
@@ -59,8 +59,12 @@ function landmark(stop, wall, parent) {
     ctx.textAlign = 'center';
     ctx.fillText(stop.dataset.sign,256,82,480);
   });
-  const name = decal(group,0,5.17,3.14,9,1.91,new T.MeshBasicMaterial({ map: sign }));
+  const name = decal(group,0,5.44,3.37,9,1.91,new T.MeshBasicMaterial({ map: sign }));
   name.rotation.x = 0;
+  for (let i=-8;i<=8;i++) {
+    const x=i*.54, y=3.68+.28*(x/4.32)**2;
+    l.face([sun,0x4492ff,0xff5160][(i+9)%3],[x-.24,y,3.53],[x+.24,y,3.53],[x,y-.42,3.56]);
+  }
   m.box(navy,0,5.22,0,5.9,1.25,2.7);
   l.box(trim,0,5.72,0,6.05,.15,2.8);
   const disk = (color,x,y,z,r,d=.2) => m.tube(color,x,y,z,r,r,d,32,front);
@@ -77,7 +81,7 @@ function landmark(stop, wall, parent) {
       break;
     case 'superior':
       m.box(navy,0,7.51,0,5.8,2.4,1.4);
-      for (const s of [-1,1]) m.box(trim,s*2.75,7.11,0,1.47,3.55,1.4,0,0,s*.31);
+      for (const s of [-1,1]) m.box(trim,s*2.75,7.11,0,1.47,3.55,1.48,0,0,s*.31);
       m.box(cream,-1.75,7.63,.82,1.5,.44,.2);
       m.box(cream,-1.75,7.63,.82,.44,1.5,.2);
       [sun,aqua,0xff6688,0xc58aff].forEach((c,i) => disk(c,1.72+.58*Math.sin(i*front),7.6+.58*Math.cos(i*front),.83,.25));
@@ -137,24 +141,34 @@ function landmark(stop, wall, parent) {
 const steelBlue = 0x395780;
 
 function valley(scene, random) {
-  const hills = model(), lights = model();
-  const colors = [0x204367,0x20526a,0x254575,0x294674,0x206069];
-  for (let i=0;i<56;i++) {
-    const a = i*pi/28, r = 87+random()*28, size = 14+random()*21;
-    const x = Math.sin(a)*r, z = Math.cos(a)*r;
-    hills.shape(rock,colors[i%5],x,-3,z,19+random()*15,size,23,.2,a,.26);
-    if (size > 30) hills.shape(rock,0xbdcff0,x,size*.68,z,10,size*.27,11,.2,a,.26);
-    for (let j=0;j<12;j++) {
-      const b = a+random()*.12, distance = 63+random()*10;
-      const x = Math.sin(b)*distance,z = Math.cos(b)*distance;
-      const h = 1+random()*9;
-      hills.box([0xb25146,0xa36655,0xd08d5c,steelBlue,0x366778][j%5],x,h/2,z,2.8,h,2.65);
-      hills.box(navy,x,h,z,3,.22,2.81);
-      lights.box(j%2 ? sun : cream,x,h-.84,z,2.87,.38,2.69);
+  // The camera always looks northwest. Keep the skyline beyond the two far edges;
+  // a circular skyline cuts through the corners of the rectangular driving area.
+  for (const west of [false,true]) {
+    const hills = model(), lights = model();
+    const colors = [0x204367,0x20526a,0x254575,0x294674,0x206069];
+    for (let i=0;i<20;i++) {
+      const offset = i*13-135, distance = -90-random()*12, size = 14+random()*17;
+      const x = west ? distance : offset, z = west ? offset : distance;
+      hills.tube(colors[i%5],x,size/2-2,z,2,29,size,7,0,i);
+      if (size > 25) hills.tube(0xbbcdea,x,size-4,z,.6,7,5,7,0,i);
+      hills.shape(rock,colors[(i+2)%5],x,-6,z,27,size*.73,26,.2,i,.2);
     }
+    for (let j=0;j<125;j++) {
+      const offset = j*1.72-113, distance = -59-random()*8;
+      const x = west ? distance : offset, z = west ? offset : distance;
+      const h = 1.4+random()*5;
+      hills.box([0x923e49,0xa36655,0x9c604e,steelBlue,0x366778][j%5],x,h/2,z,2.8,h,2.65);
+      hills.box(navy,x,h,z,3,.22,2.81);
+      for (let k=1;k<h;k+=1.3) {
+        for (const side of [-.74,.74]) {
+          if (random()>.3) lights.box(j%2 ? sun : cream,x+side,h-k,z+1.34,.52,.58,.07);
+          if (random()>.3) lights.box(j%2 ? cream : sun,x+1.42,h-k,z+side,.07,.58,.52);
+        }
+      }
+    }
+    hills.mesh(scene);
+    lights.mesh(scene,true);
   }
-  hills.mesh(scene);
-  lights.mesh(scene,true);
   const cable = model();
   for (const s of [-1,1]) {
     cable.box(ink,0,11,-43+s*.5,126,.09,.09);
@@ -172,8 +186,18 @@ function valley(scene, random) {
   });
 }
 
-function gardens(scene, random) {
+function gardens(scene, random, walls) {
   const plots = [];
+  const halo = new T.SpriteMaterial({
+    map:texture(64,64,ctx => {
+      const g = ctx.createRadialGradient(32,32,0,32,32,32);
+      g.addColorStop(0,'#ffe48aaf');
+      g.addColorStop(.26,'#ffb84450');
+      g.addColorStop(1,'#ff6c1500');
+      ctx.fillStyle=g;
+      ctx.fillRect(0,0,64,64);
+    }), blending:T.AdditiveBlending, transparent:true, depthWrite:false
+  });
   for (const x of [-48,-30,-10,10,30,48]) {
     for (const z of [-28,-10,8,26,45]) {
       if (z===-10 && [-48,-10,30].includes(x) || z===26 && [-48,-10,30].includes(x)) continue;
@@ -200,6 +224,11 @@ function gardens(scene, random) {
       const group = new T.Group();
       group.position.set(x,0,z);
       scene.add(group);
+      const lantern = new T.Sprite(halo);
+      lantern.position.set(.7,3.85,2.1);
+      lantern.scale.setScalar(3.8);
+      group.add(lantern);
+      walls.push({x,z,w:.42,d:.42});
       shrub.mesh(group);
       glow.mesh(group,true);
       decal(group,0,.042,0,5,7);
@@ -213,7 +242,8 @@ function sports(scene, bodies) {
   const prototypes = new Map();
   return bodies.map(b => {
     const id = b.zone.id;
-    if (!prototypes.has(id)) {
+    let mesh = prototypes.get(id);
+    if (!mesh) {
       const m = model();
       if (id === 'bowling') {
         m.tube(cream,0,.43,0,.53,.36,.86);
@@ -235,13 +265,13 @@ function sports(scene, bodies) {
           m.box(cream,s*.88,0,0,.04,.14,1.97,s*.69);
         }
       }
-      prototypes.set(id,m.mesh(scene));
+      mesh = m.mesh(scene);
+      prototypes.set(id,mesh);
     } else {
-      const copy = prototypes.get(id).clone();
-      scene.add(copy);
-      return { mesh: copy, shade: decal(scene,b.x,.05,b.z,3.3,3.3), b };
+      mesh = mesh.clone();
+      scene.add(mesh);
     }
-    return { mesh: prototypes.get(id), shade: decal(scene,b.x,.05,b.z,3.3,3.3), b };
+    return { mesh, shade: decal(scene,b.x,.05,b.z,3.3,3.3), b };
   });
 }
 
@@ -261,9 +291,16 @@ export function createCity(canvas, context, sim, stops) {
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true });
   renderer.outputEncoding = T.sRGBEncoding;
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(43,1,.2,160);
-  scene.background = new T.Color(0x7186b6);
-  scene.fog = new T.FogExp2(0x667cb0,.012);
+  const camera = new T.PerspectiveCamera(43,1,.2,215);
+  scene.background = texture(4,256,ctx => {
+    const sky = ctx.createLinearGradient(0,0,0,256);
+    sky.addColorStop(0,'#293d71');
+    sky.addColorStop(.28,'#e68e92');
+    sky.addColorStop(1,'#604977');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0,0,4,256);
+  });
+  scene.fog = new T.FogExp2(0x526494,.0095);
   scene.add(new T.HemisphereLight(0xe5f3ff,0x9183c5,.65));
   const key = new T.DirectionalLight(0xffe5cd, .79);
   key.position.set(-5,9,6);
@@ -276,7 +313,8 @@ export function createCity(canvas, context, sim, stops) {
   streets(scene,stops,random);
   const gondolas = valley(scene,random);
   const buildings = stops.map((s,i) => landmark(s,sim.walls[i],scene));
-  const palms = gardens(scene,random);
+  const palms = gardens(scene,random,sim.walls);
+  const scenery = [...buildings,...palms];
   const toys = sports(scene,sim.bodies);
   const move = coupe(scene);
   const bird = hummingbird(scene);
@@ -308,26 +346,26 @@ export function createCity(canvas, context, sim, stops) {
       bird.rotation.y = -t*2+pi;
     }
     const smooth = snap || reduced ? 1 : 1-Math.exp(-dt*7);
-    const target = reduced ? .48 : clamp(car.speed/19,0,1);
+    const target = reduced ? .48 : clamp(car.speed/19,sim.nearby()?.goal ? .32 : 0,1);
     zoom += (target-zoom)*smooth;
-    const dist = Math.max(1,.71/camera.aspect) * (1+zoom*.56);
+    const dist = Math.max(1,.71/camera.aspect) * (1.04+zoom*.52);
     focus.x += (car.x + (reduced ? 0 : car.vx*.1) - focus.x)*smooth;
     focus.z += (car.z + (reduced ? 0 : car.vz*.1) - focus.z)*smooth;
     focus.y = .9 + car.y*.5;
     const parked = 1-zoom;
     camera.position.set(focus.x+8.4*dist,focus.y+(4.6+zoom*6.3)*dist,focus.z+8.8*dist);
-    camera.lookAt(focus.x,focus.y+1.78*parked*dist,focus.z-1.5);
+    camera.lookAt(focus.x,focus.y+1.74*parked*dist,focus.z-1.5);
     // Cut away only foreground roofs and palms crossing the sightline to the coupe.
-    for (const group of [...buildings,...palms]) {
+    for (const group of scenery) {
       const x = group.position.x-car.x, z = group.position.z-car.z;
       group.visible = x+z < 0 || Math.abs(x-.92*z) > (buildings.includes(group)?11:4) || x+z > 23*dist;
     }
     renderer.render(scene,camera);
   }
   function dispose() {
-    const resources = new Set();
+    const resources = new Set([scene.background]);
     scene.traverse(o => {
-      if (o.isMesh) {
+      if (o.isMesh || o.isSprite) {
         resources.add(o.geometry);
         resources.add(o.material);
         if (o.material.map) resources.add(o.material.map);

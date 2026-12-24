@@ -84,6 +84,10 @@ async function captureScene(name) {
   assert.match(sizes.gpu,/SwiftShader/i);
   assert(sizes.bytes > 643000 && sizes.bytes < 1050000 && sample.calls < 180);
   assert(sizes.buffer[0]*sizes.buffer[1] <= 2200000);
+  checkCoupe(image,name);
+}
+
+function checkCoupe(image,name) {
   let silver = 0;
   for (let y = Math.floor(image.height*.35); y < image.height*.78; y++) {
     for (let x = Math.floor(image.width*.24); x < image.width*.76; x++) {
@@ -92,7 +96,7 @@ async function captureScene(name) {
       if (Math.min(r,g,b)>135 && Math.max(r,g,b)-Math.min(r,g,b)<55) silver++;
     }
   }
-  assert(silver>image.width*image.height*.002,'Missing silver car');
+  assert(silver>image.width*image.height*.002,`Missing silver car at ${name}`);
 }
 
 try {
@@ -133,7 +137,7 @@ try {
     await press('Enter');
     await page.locator(`#${id}[open]`).waitFor();
     await press('Escape');
-    if (['game','vinilos','superior'].includes(id)) await shot(id);
+    checkCoupe(PNG.sync.read(await shot(id)),id);
   }
   await page.setViewportSize({width:960,height:650});
   for (const id of ['bowling','football','ramp','crates']) {

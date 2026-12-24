@@ -12,7 +12,7 @@ const controls = new AbortController();
 const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: controls.signal });
 const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space'];
 const down = (...names) => names.some(name => keys.has(name) || [...pointers.values()].includes(name));
-let city, frame, last, accumulator = 0, dirty = true, snap = true, lastZone, lastScore = -1;
+let city, frame, last, lastDraw = 0, accumulator = 0, dirty = true, snap = true, lastZone, lastScore = -1;
 let padButtons = [], padReleased = true, started = false;
 const panels = [$('#help'), $('#courses'), $('#list')];
 const touch = matchMedia('(any-pointer: coarse), (max-width: 58rem)');
@@ -180,8 +180,9 @@ function loop(now) {
   const active = input.gas || input.turn || car.speed > .02 || Math.abs(car.vy) > .02 ||
     Math.abs(car.lift-(car.hover?1.85:0)) > .01 || (!car.hover && car.parked < .8) ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
-  if (!reduced || dirty || active) {
+  if (dirty || active || (!reduced && now-lastDraw >= 1000/24)) {
     city.render(dt,reduced,snap);
+    lastDraw = now;
     hud();
     snap = dirty = false;
   }
