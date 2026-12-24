@@ -138,6 +138,7 @@ try {
     console.log(name, 'deferred images', await page.evaluate(() =>
       [...document.images].filter(img => !img.complete).map(img => img.getAttribute('src'))));
     await capture(page, name);
+    await checkPixels(page, 'canvas', `${name}-initial`);
     for (const img of await page.locator('img[loading=lazy]:visible').all()) await img.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.images].every(img => img.hidden || (img.complete && img.naturalWidth)));
     await page.locator('#work').evaluate(el => el.scrollIntoView());
@@ -145,6 +146,7 @@ try {
     await checkDemo(page, name, phone);
     await checkContact(page, name);
     await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForFunction(() => document.querySelector('.stage').getBoundingClientRect().top >= 0);
     await capture(page, `${name}-full`, true);
     await checkPixels(page, 'canvas', `${name}-webgl`);
     await checkWidth(page);
@@ -201,6 +203,7 @@ try {
   await page.getByRole('button', { name: 'Resume motion' }).waitFor();
   await capture(page, 'reduced-motion');
   await page.waitForFunction(() => [...document.querySelectorAll('.stage img')].every(img => img.complete));
+  await checkPixels(page, 'canvas', 'reduced-webgl');
   const paused = await page.locator('.stage').screenshot({ path: 'screens/paused-first.png' });
   await page.waitForTimeout(300);
   const after = await page.locator('.stage').screenshot({ path: 'screens/paused-second.png' });

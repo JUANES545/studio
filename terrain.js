@@ -118,7 +118,9 @@ export async function createTerrain(canvas, context, connections, requestDraw, p
     const width = canvas.parentElement.clientWidth;
     if (!width) return;
     const ratio = Math.min(devicePixelRatio, width < 600 ? 1.75 : 1.5);
-    renderer.setSize(Math.round(width * ratio), Math.round(width * ratio * 106 / 144), false);
+    const w = Math.round(width * ratio), h = Math.round(width * ratio * 106 / 144);
+    if (canvas.width === w && canvas.height === h) return;
+    renderer.setSize(w, h, false);
     dirty = true;
     requestDraw();
   }
@@ -157,6 +159,7 @@ export async function createTerrain(canvas, context, connections, requestDraw, p
   }, { signal, passive: true });
 
   return {
+    invalidate() { dirty = true; },
     control(action) {
       if (action === 'left' || action === 'right') angle = clamp(angle + (action === 'left' ? -6 : 6), -18, 18);
       if (action === 'in' || action === 'out') zoom = clamp(zoom + (action === 'in' ? .15 : -.15), .85, 1.5);

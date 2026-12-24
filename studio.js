@@ -243,11 +243,13 @@ function fallback(error) {
 let started = false;
 const observer = new IntersectionObserver(async ([entry]) => {
   visible = entry.isIntersecting;
+  if (visible) terrain?.invalidate();
   requestDraw();
   if (!visible || started || navigator.connection?.saveData) return;
   started = true;
   try {
-    const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
+    // The map can sit on one frame while the separate pass keeps compositing.
+    const context = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true });
     if (!context) return fallback();
     const { createTerrain } = await import('./terrain.js');
     terrain = await createTerrain(canvas, context, connections, requestDraw, () => paused, () => origin.click());

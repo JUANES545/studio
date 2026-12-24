@@ -94,7 +94,7 @@ header a { color: var(--ice); }
   padding-block: 1rem 3rem;
 }
 .intro { position: relative; z-index: 1; }
-.intro, article p, .academic dd, footer p { text-shadow: 0 1px 4px var(--night); }
+.intro p, article p, .academic dd, footer p { text-shadow: 0 1px 4px var(--night); }
 h1, h2, h3 { line-height: 1; letter-spacing: -.055em; text-wrap: balance; }
 h1 { font-size: clamp(5rem, 10vw, 10.5rem); line-height: .9; }
 h1 span { display: block; }
