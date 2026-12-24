@@ -75,6 +75,10 @@ async function captureScene(name) {
       css: [innerWidth,innerHeight], dpr: devicePixelRatio,
       buffer: [gl.drawingBufferWidth,gl.drawingBufferHeight],
       gpu: ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),
+      readyMs: Math.round(performance.getEntriesByName('drive-ready')[0].startTime),
+      carBytes: performance.getEntriesByType('resource')
+        .filter(r => /\/(delorean\.bin|delorean\.webp|emission\.webp)$/.test(r.name))
+        .reduce((sum,r) => sum+r.encodedBodySize,0),
       bytes: [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
         .reduce((sum,r) => sum+r.encodedBodySize,0)
     };
@@ -82,6 +86,7 @@ async function captureScene(name) {
   metrics[name] = { ...sizes, calls: sample.calls, triangles: sample.triangles };
   console.log(name,metrics[name]);
   assert.match(sizes.gpu,/SwiftShader/i);
+  assert(sizes.carBytes > 0 && sizes.carBytes < 150000);
   assert(sizes.bytes > 643000 && sizes.bytes < 1050000 && sample.calls < 180);
   assert(sizes.buffer[0]*sizes.buffer[1] <= 2200000);
   checkCoupe(image,name);
@@ -99,12 +104,79 @@ function checkCoupe(image,name) {
   assert(silver>image.width*image.height*.002,`Missing silver car at ${name}`);
 }
 
+async function suspension() {
+  const runs = await page.evaluate(async () => {
+    const {simulation,trials,rideHeight} = await import('./physics.js');
+    const idle = {gas:0,turn:0,turbo:false};
+    const forward = {gas:1,turn:0,turbo:true};
+    return [30,60,90,144].map(hz => {
+      const sim = simulation([]);
+      const {car} = sim;
+      function run(seconds,input=idle) {
+        for (let i=0;i<Math.round(hz*seconds);i++) sim.advance(1/hz,input);
+      }
+      run(2);
+      const rest = car.y;
+      sim.jump();
+      run(.5);
+      const vy = car.vy;
+      sim.jump();
+      const blockedJump = car.vy === vy;
+      let highest = car.y, blockedThrust = false;
+      for (let i=0;i<hz;i++) {
+        const air = !car.grounded;
+        sim.advance(1/hz,air ? forward : idle);
+        highest = Math.max(highest,car.y);
+        if (air && car.speed===0 && !car.turbo) blockedThrust = true;
+      }
+      run(3.5);
+      const settled = car.y;
+      sim.jump();
+      const recharged = car.vy>8;
+      sim.park(trials[2]);
+      car.x += 3.8;
+      car.z -= 9;
+      run(2);
+      const bank = car.roll, incline = car.pitch, supports = car.contact;
+      sim.park(trials[2]);
+      run(1,forward);
+      const ramp = {x:car.x,y:car.y,z:car.z,v:car.speed,complete:sim.won.has('ramp')};
+      run(5);
+      const landed = car.y;
+      sim.park();
+      run(1,{gas:1,turn:.6,turbo:false});
+      const turn = {x:car.x,z:car.z,angle:car.angle};
+      return {hz,rideHeight,rest,highest,settled,blockedJump,blockedThrust,recharged,bank,incline,supports,ramp,landed,turn};
+    });
+  });
+  metrics.suspension = runs;
+  console.log('Fixed step',runs);
+  for (const r of runs) {
+    assert(Math.abs(r.rest-1.6076)<.002 && Math.abs(r.settled-r.rest)<.04);
+    assert(r.blockedJump && r.recharged && r.highest>5 && r.blockedThrust);
+    assert(Math.abs(r.bank)>.05 && r.incline>.04 && r.supports>0);
+    assert(r.ramp.complete && Math.abs(r.landed-r.rest)<.05);
+    assert(r.turn.angle>0 && r.turn.x>0);
+    for (const key of ['ramp','turn']) assert.deepEqual(r[key],runs[0][key]);
+  }
+}
+
 try {
   await open(1440,900);
   await captureScene('arrival');
+  assert((await state()).hover && (await state()).contact===4);
+  await press('h');
+  await wait(() => !window.readDrive().hover && window.readDrive().y===0);
+  await shot('landed');
+  await page.keyboard.down('d');
+  await wait(() => window.readDrive().angle>2.13);
+  await page.keyboard.up('d');
+  await shot('front');
+  await press('r');
+  await wait(() => window.readDrive().hover && window.readDrive().angle===0);
   await access('drive');
   await page.keyboard.down('w');
-  await wait(() => window.readDrive().zone === 'stolas' && window.readDrive().doors < .1);
+  await wait(() => window.readDrive().zone === 'stolas');
   await page.keyboard.up('w');
   await press('Enter');
   await page.locator('#stolas[open]').waitFor();
@@ -115,11 +187,13 @@ try {
   await wait(() => document.activeElement.id === 'city');
   await press('r');
   await press('h');
-  await wait(() => window.readDrive().y > 1.5);
+  await wait(() => window.readDrive().y===0);
+  await press('h');
+  await wait(() => window.readDrive().y>1.5 && window.readDrive().fold>.95);
   await shot('hover');
   await press('r');
   await press('Space');
-  await wait(() => window.readDrive().y > 1);
+  await wait(() => window.readDrive().y > 3);
   await press('p');
   const time = (await state()).time;
   await page.waitForTimeout(330);
@@ -145,12 +219,13 @@ try {
     await press('m');
     await click(`#${id}`);
     await page.waitForFunction(zone => window.readDrive().zone === zone,id);
+    assert((await state()).hover);
     await shot(id);
     await page.keyboard.down('Shift');
     await page.keyboard.down('ArrowUp');
     await wait(() => window.readDrive().turbo);
     if (id === 'ramp') {
-      await wait(() => window.readDrive().y > 2.6);
+      await wait(() => window.readDrive().y > 2.6 && window.readDrive().z < 15);
       await shot('airborne');
     }
     await page.waitForFunction(zone => window.readDrive().won.includes(zone),id);
@@ -166,6 +241,7 @@ try {
   await shot('hummingbird');
   await page.keyboard.down('ArrowDown');
   await wait(() => window.readDrive().brake && window.readDrive().vz > 1);
+  await shot('brakes');
   await page.keyboard.up('ArrowDown');
   await press('r');
   await page.evaluate(() => {
@@ -179,7 +255,7 @@ try {
   await page.evaluate(() => { window.pad.axes[0]=.62; window.pad.buttons[7].value=.9; });
   await wait(() => window.readDrive().angle>.1 && window.readDrive().speed>2);
   await page.evaluate(() => { window.pad.buttons[3].pressed=true; });
-  await wait(() => window.readDrive().hover);
+  await wait(() => !window.readDrive().hover);
   await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.getByText(/Graphics interrupted/).waitFor();
   assert.equal(await page.locator('details:visible').count(),10);
@@ -197,7 +273,9 @@ try {
   await wait(() => document.querySelectorAll('.held').length === 0);
   await page.locator('#reset').tap();
   await page.locator('#hover').tap();
-  await wait(() => window.readDrive().y > 1);
+  await wait(() => !window.readDrive().hover && window.readDrive().y===0);
+  await page.locator('#hover').tap();
+  await wait(() => window.readDrive().hover && window.readDrive().y>1);
   await page.locator('#projects').tap();
   await page.locator('#game summary').tap();
   await shot('phone-index');
@@ -223,6 +301,7 @@ try {
   }
   await page.addStyleTag({content:'html{font-size:200%}'});
   await reflow();
+  await suspension();
   await page.close();
 
   for (const mode of ['fallback','no-script']) {

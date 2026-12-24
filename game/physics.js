@@ -7,10 +7,57 @@ export const trials = [
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const decay = (value, target, rate, dt) => target + (value - target) * Math.exp(-rate * dt);
 const ramp = trials[2];
+const gravity = 9.81;
+const spring = 12500/1000;
+const reach = 2;
+export const rideHeight = reach*(1-gravity/(4*spring));
+const supports = [[-.847,1.21],[.847,1.21],[-.847,-1.61],[.847,-1.61]];
+const tick = 1/90;
 
 export function ground(x, z) {
   const run = ramp.z + 4 - z;
   return Math.abs(x - ramp.x) <= 4 && run >= 0 && run <= 7 ? run * .36 : 0;
+}
+
+function suspend(car,fx,fz,dt) {
+  const floor = ground(car.x,car.z);
+  let up = -gravity, pitch = 0, roll = 0;
+  let contact = 0;
+  // The probe origin is 20 cm ahead of the midpoint between the two axles.
+  for (const [side,forward] of supports) {
+    const arm = forward+.2;
+    const x = car.x+forward*fx-side*fz, z = car.z+forward*fz+side*fx;
+    const height = ground(x,z);
+    const distance = car.y + arm*Math.sin(car.pitch) + side*Math.sin(car.roll) - height;
+    if (distance >= reach || !car.hover) continue;
+    const speed = car.vy + arm*car.pitchRate + side*car.rollRate + (height ? car.vz*.36 : 0);
+    const force = clamp(spring*(1-distance/reach) - 1.3*speed,0,2*spring);
+    up += force;
+    pitch += arm*force;
+    roll += side*force;
+    contact++;
+  }
+  const slope = floor ? Math.atan(.36) : 0;
+  if (!car.hover && car.y <= floor+.08) {
+    pitch += 52*(-fz*slope-car.pitch);
+    roll += 52*(-fx*slope-car.roll);
+  } else if (!contact) {
+    pitch -= 6*car.pitch;
+    roll -= 6*car.roll;
+  }
+  car.pitchRate += (pitch/1.6 - 5*car.pitchRate)*dt;
+  car.rollRate += (roll/.85 - 5*car.rollRate)*dt;
+  car.pitch = clamp(car.pitch+dt*car.pitchRate,-.48,.48);
+  car.roll = clamp(car.roll+dt*car.rollRate,-.4,.4);
+  car.vy += (up - (contact ? 1.5 : .2)*car.vy)*dt;
+  car.y += car.vy*dt;
+  if (car.y <= floor) {
+    car.y = floor;
+    car.vy = Math.max(0,floor ? -car.vz*.36 : 0);
+  }
+  car.contact = contact;
+  car.grounded = car.y-floor <= 5;
+  car.fold = clamp((car.y-floor)/rideHeight,0,1);
 }
 
 export function simulation(stops) {
@@ -21,6 +68,7 @@ export function simulation(stops) {
   let launch = false;
   let checkpoint;
   let time = 0;
+  let accumulator = 0, reload = 0;
   function add(zone, x, z, radius) {
     const home = { x: zone.x + x, z: zone.z + z };
     bodies.push({ zone, home, radius, ...home, vx: 0, vz: 0, tilt: 0, spin: 0, hit: false });
@@ -37,8 +85,9 @@ export function simulation(stops) {
     launch = false;
     Object.assign(car, {
       x: zone?.x ?? 0, z: zone ? zone.z + (zone.goal ? 10 : 1) : 10,
-      y: 0, vy: 0, vx: 0, vz: 0, angle: 0, steer: 0, roll: 0, pitch: 0, doors: .98,
-      hover: false, lift: 0, brake: false, turbo: false, speed: 0, parked: 1, wheels: 0
+      y: rideHeight, vy: 0, vx: 0, vz: 0, angle: 0, steer: 0, roll: 0, pitch: 0,
+      yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1,
+      hover: true, brake: false, turbo: false, speed: 0, wheels: 0
     });
     for (const b of bodies) {
       if (b.zone === zone) Object.assign(b, b.home, { vx: 0, vz: 0, tilt: 0, spin: 0, hit: false });
@@ -50,7 +99,9 @@ export function simulation(stops) {
       ?? trials.find(t => Math.abs(car.x - t.x) < 8 && Math.abs(car.z - t.z) < 13.5);
   }
   function jump() {
-    if (car.y <= ground(car.x, car.z) + car.lift + .12 && Math.abs(car.vy) < 2) car.vy = 9;
+    if (time < reload || !car.grounded) return;
+    car.vy += 9000/1000;
+    reload = time+2;
   }
 
   function collide() {
@@ -96,7 +147,8 @@ export function simulation(stops) {
 
   function objects(dt) {
     for (const [i, b] of bodies.entries()) {
-      if (car.y < (b.zone === trials[0] ? 2 : 1.6)) bump(car, b, 1.85 + b.radius);
+      const top = b.zone === trials[0] ? 2.3 : b.zone === trials[1] ? 2 : 1.8;
+      if (car.y <= top) bump(car, b, 1.85 + b.radius);
       for (let j = 0; j < i; j++) {
         if (bodies[j].zone === b.zone) bump(bodies[j], b, b.radius + bodies[j].radius);
       }
@@ -125,49 +177,45 @@ export function simulation(stops) {
     }
   }
 
-  function step(dt, input, reduced) {
+  function step(dt, input) {
     time += dt;
     const { gas, turn, turbo } = input;
-    car.turbo = turbo && gas > 0;
+    car.turbo = turbo && gas > 0 && car.grounded;
     car.steer = decay(car.steer, turn, 10, dt);
-    car.angle += car.steer * dt * (car.hover ? 2.35 : 1.94) * (gas < 0 ? -1 : 1);
+    // Torque still turns the chassis in free flight, but cannot redirect its momentum.
+    const torque = 28000*car.steer*(gas < 0 ? -1 : 1);
+    car.yawRate += (torque/2400 - 5*car.yawRate)*dt;
+    car.angle += car.yawRate*dt;
     const fx = Math.sin(car.angle), fz = -Math.cos(car.angle);
     let forward = car.vx * fx + car.vz * fz;
-    const slide = (car.vx * -fz + car.vz * fx) * Math.exp(-dt * (car.hover ? 3 : 10));
-    car.brake = gas < 0 || (gas === 0 && forward > 2);
-    forward = decay(forward, gas * (car.turbo ? 34 : gas < 0 ? 10 : 19),
-      car.brake ? 3.7 : gas ? 1.55 : 2.6, dt);
+    const drag = car.grounded ? 1.5 : .2;
+    const grip = car.grounded ? (car.hover ? 2 : 9) : 0;
+    const slide = (car.vx * -fz + car.vz * fx) * Math.exp(-dt * (drag+grip));
+    car.brake = car.grounded && (gas < 0 || (gas === 0 && forward > 2));
+    const thrust = car.grounded ? 35000/1000*gas*(car.turbo ? 2.5 : 1) : 0;
+    forward = (forward+thrust*dt)*Math.exp(-dt*drag);
+    if (car.grounded) forward = clamp(forward,-12,36);
     car.vx = forward * fx - slide * fz;
     car.vz = forward * fz + slide * fx;
     car.x += car.vx * dt;
     car.z += car.vz * dt;
     collide();
-    const floor = ground(car.x, car.z);
-    car.lift = decay(car.lift, car.hover ? 1.85 : 0, 6, dt);
-    const clearance = floor + car.lift;
-    if (car.hover && car.y < clearance + .4 && car.vy < 4) {
-      car.vy += ((clearance - car.y) * 70 - car.vy * 10) * dt;
-    } else {
-      car.vy -= 22 * dt;
-    }
-    car.y += car.vy * dt;
-    if (car.y <= floor) {
-      car.y = floor;
-      car.vy = Math.max(0, floor ? -car.vz * .36 : 0);
-    }
-    if (floor > 2 && car.vz < -5 && !car.hover) launch = true;
-    if (launch && car.y > 1 && car.z < ramp.z - 8 && Math.abs(car.x - ramp.x) < 5) won.add(ramp.id);
-    if (!floor && car.y < .1 || car.hover) launch = false;
+    suspend(car,fx,fz,dt);
+    const floor = ground(car.x,car.z);
+    if (floor > 2 && car.vz < -5 && car.y-floor <= reach) launch = true;
+    if (launch && car.y > 2.52 && car.z < ramp.z-8 && Math.abs(car.x-ramp.x)<5) won.add(ramp.id);
+    if (!floor && (car.contact || car.y < .1)) launch = false;
     objects(dt);
     car.speed = Math.hypot(car.vx, car.vz);
     car.wheels -= forward * dt / .48;
-    car.parked = gas || turn || car.hover || car.speed > .45 || car.y > .1 ? 0 : car.parked + dt;
-    const open = car.parked > .7 ? 1 : 0;
-    car.doors = reduced ? open : decay(car.doors, open, open ? 4 : 13, dt);
-    car.roll = reduced ? 0 : clamp(-slide * .035, -.15, .15);
-    const slope = floor ? .34 * Math.cos(car.angle) : clamp(car.vy * .025, -.18, .18);
-    car.pitch = decay(car.pitch, slope, 12, dt);
   }
-  return { car, bodies, walls, won, park, nearby, jump, step, recover: () => park(checkpoint),
+  function advance(elapsed,input) {
+    accumulator += Math.min(.1,elapsed);
+    while (accumulator+1e-10 >= tick) {
+      step(tick,input);
+      accumulator -= tick;
+    }
+  }
+  return { car, bodies, walls, won, park, nearby, jump, advance, recover: () => park(checkpoint),
     get time() { return time; } };
 }

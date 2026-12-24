@@ -1,7 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { model, decal, texture } from './model.js';
 import { streets } from './streets.js';
-import { coupe } from './coupe.js';
 import { trials, clamp } from './physics.js';
 
 const navy = 0x16223c, ink = 0x111633, aqua = 0x71f8ff, sun = 0xffce49, cream = 0xffedc5;
@@ -287,7 +286,7 @@ function hummingbird(scene) {
   return bird.mesh(scene,true);
 }
 
-export function createCity(canvas, context, sim, stops) {
+export function createCity(canvas, context, sim, stops, coupe) {
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true });
   renderer.outputEncoding = T.sRGBEncoding;
   const scene = new T.Scene();
@@ -319,7 +318,7 @@ export function createCity(canvas, context, sim, stops) {
   const move = coupe(scene);
   const bird = hummingbird(scene);
   let zoom = 0;
-  const focus = new T.Vector3();
+  const focus = new T.Vector3(), lead = new T.Vector3();
   function resize() {
     const w = canvas.clientWidth, h = Math.max(1,canvas.clientHeight);
     camera.aspect = w/h;
@@ -332,7 +331,7 @@ export function createCity(canvas, context, sim, stops) {
   function render(dt, reduced, snap) {
     const car = sim.car;
     const t = reduced ? 0 : sim.time;
-    move(car,t);
+    move(car,t,reduced);
     for (const {mesh,b,shade} of toys) {
       const pin = b.zone === trials[0];
       mesh.position.set(b.x,pin ? .04+.42*Math.sin(b.tilt) : b.radius,b.z);
@@ -345,13 +344,15 @@ export function createCity(canvas, context, sim, stops) {
       bird.position.set(car.x+2.4*Math.cos(t*2),3.6+car.y+.26*Math.sin(t*5),car.z+2.4*Math.sin(t*2));
       bird.rotation.y = -t*2+pi;
     }
-    const smooth = snap || reduced ? 1 : 1-Math.exp(-dt*7);
+    const instant = snap || reduced;
+    const smooth = instant ? 1 : 1-Math.exp(-dt*6);
     const target = reduced ? .48 : clamp(car.speed/19,sim.nearby()?.goal ? .32 : 0,1);
-    zoom += (target-zoom)*smooth;
+    zoom += (target-zoom)*(instant ? 1 : 1-Math.exp(-dt*3.8));
     const dist = Math.max(1,.71/camera.aspect) * (1.04+zoom*.52);
-    focus.x += (car.x + (reduced ? 0 : car.vx*.1) - focus.x)*smooth;
-    focus.z += (car.z + (reduced ? 0 : car.vz*.1) - focus.z)*smooth;
-    focus.y = .9 + car.y*.5;
+    lead.set(car.vx,0,car.vz).multiplyScalar(reduced ? 0 : .18).clampLength(0,5.6);
+    focus.x += (car.x+lead.x-focus.x)*smooth;
+    focus.z += (car.z+lead.z-focus.z)*smooth;
+    focus.y += (.95+car.y*.58-focus.y)*(instant ? 1 : 1-Math.exp(-dt*5));
     const parked = 1-zoom;
     camera.position.set(focus.x+8.4*dist,focus.y+(4.6+zoom*6.3)*dist,focus.z+8.8*dist);
     camera.lookAt(focus.x,focus.y+1.74*parked*dist,focus.z-1.5);
@@ -369,6 +370,7 @@ export function createCity(canvas, context, sim, stops) {
         resources.add(o.geometry);
         resources.add(o.material);
         if (o.material.map) resources.add(o.material.map);
+        if (o.material.emissiveMap) resources.add(o.material.emissiveMap);
       }
     });
     for (const item of resources) item.dispose();
