@@ -49,6 +49,7 @@ async function checkPixels(page, selector, name) {
   console.log(name, { width, height, terrain, gold });
   assert(terrain > width * height * .09, `${name}: missing relief`);
   assert(gold > width * height * .001, `${name}: missing Colombia`);
+  return image;
 }
 
 async function checkWidth(page) {
@@ -138,7 +139,19 @@ try {
     console.log(name, 'deferred images', await page.evaluate(() =>
       [...document.images].filter(img => !img.complete).map(img => img.getAttribute('src'))));
     await capture(page, name);
-    await checkPixels(page, 'canvas', `${name}-initial`);
+    const initial = await checkPixels(page, 'canvas', `${name}-initial`);
+    if (name === 'desktop') {
+      const area = await canvas.boundingBox();
+      await page.mouse.move(area.x + area.width * .39, area.y + area.height * .34);
+      await page.waitForTimeout(500);
+      const lit = await checkPixels(page, 'canvas', 'desktop-light');
+      const brighter = lit.data.filter((value, i) => i % 4 === 1 && value > initial.data[i] + 25).length;
+      console.log('Brighter terrain pixels after pointer movement:', brighter);
+      assert(brighter > 3000, 'Side light did not respond to pointer');
+      await page.getByRole('button', { name: 'Stolas Captions' }).hover();
+      assert.match(await page.locator('#selection p').innerText(), /offline/);
+      await page.locator('[data-action="reset"]').click();
+    }
     for (const img of await page.locator('img[loading=lazy]:visible').all()) await img.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.images].every(img => img.hidden || (img.complete && img.naturalWidth)));
     await page.locator('#work').evaluate(el => el.scrollIntoView());
@@ -204,10 +217,14 @@ try {
   await capture(page, 'reduced-motion');
   await page.waitForFunction(() => [...document.querySelectorAll('.stage img')].every(img => img.complete));
   await checkPixels(page, 'canvas', 'reduced-webgl');
-  const paused = await page.locator('.stage').screenshot({ path: 'screens/paused-first.png' });
+  const connections = await page.locator('.paths').innerHTML();
+  const paused = PNG.sync.read(await page.locator('.stage').screenshot({ path: 'screens/paused-first.png' }));
   await page.waitForTimeout(300);
-  const after = await page.locator('.stage').screenshot({ path: 'screens/paused-second.png' });
-  assert.deepEqual(PNG.sync.read(paused).data, PNG.sync.read(after).data, 'Reduced-motion map changed while idle');
+  const after = PNG.sync.read(await page.locator('.stage').screenshot({ path: 'screens/paused-second.png' }));
+  assert.equal(await page.locator('.paths').innerHTML(), connections);
+  assert.equal(paused.data.length, after.data.length);
+  // SwiftShader may round a composited channel up or down by one level.
+  assert(paused.data.every((value, i) => Math.abs(value - after.data[i]) <= 1), 'Reduced-motion map changed while idle');
   for (const width of [320, 559, 560, 561, 959, 960, 961, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await checkWidth(page);
