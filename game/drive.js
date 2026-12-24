@@ -190,15 +190,15 @@ function loop(now) {
   audio.update(car);
   const active = input.gas || input.turn || car.speed > .02 || Math.abs(car.vy) > .02 ||
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
-    Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) ||
+    Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
   if (dirty || active || (!reduced && now-lastDraw >= 1000/24)) {
-    city.render(dt,reduced,snap);
+    city.render(Math.min(.1,(now-lastDraw)/1000),reduced,snap);
     lastDraw = now;
     hud();
     snap = dirty = false;
   }
-  if (!reduced || active || pad) wake();
+  if (!reduced || active || pad || sim.charging) wake();
   else last = undefined;
 }
 

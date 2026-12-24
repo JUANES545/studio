@@ -88,7 +88,7 @@ export function simulation(stops) {
     checkpoint = zone;
     launch = false;
     Object.assign(car, {
-      x: zone?.x ?? 0, z: zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 7 : 1) : 10,
+      x: zone?.x ?? 0, z: zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : 1) : 10,
       y: rideHeight, vy: 0, vx: 0, vz: 0, angle: 0, steer: 0, roll: 0, pitch: 0,
       yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1,
       hover: true, brake: false, turbo: false, speed: 0, wheels: 0
@@ -216,7 +216,7 @@ export function simulation(stops) {
     }
     objects(dt);
     car.speed = Math.hypot(car.vx, car.vz);
-    car.wheels -= forward * dt / .48;
+    car.wheels -= forward * dt * (1-car.fold) / .46;
   }
   function advance(elapsed,input) {
     accumulator += Math.min(.1,elapsed);
@@ -226,6 +226,7 @@ export function simulation(stops) {
     }
   }
   return { car, bodies, walls, won, park, nearby, jump, advance, recover: () => park(checkpoint),
+    get charging() { return time < reload; },
     toggleFire() { lit = !lit; }, get lit() { return lit; },
     get time() { return time; } };
 }

@@ -139,8 +139,8 @@ function landmark(stop, wall, parent) {
       } else {
         m.box(navy,0,3.25,3.72,11.2,.42,1.25);
         for (const s of [-1,1]) {
-          m.tube(cream,s*4.72,2.76,3.51,.34,.44,5.52,10);
-          m.tube(0x305e52,s*4.72,5.98,3.51,.05,.68,.94,10);
+          m.tube(cream,s*5.05,2.34,3.51,.34,.44,4.68,10);
+          m.tube(0x305e52,s*5.05,5.12,3.51,.05,.54,.94,10);
           for (let i=-1;i<=1;i++) {
             const h=1.08+i*.53;
             l.box(i ? trim : aqua,3*s+i*.85,1.03+h/2,3.4,.61,h,.2);
@@ -205,11 +205,11 @@ function landmark(stop, wall, parent) {
       m.tube(navy,0,10.06,0,.04,4.16,3.38,4,0,pi/4);
       m.box(sun,0,11.78,0,.17,1.6,.17);
       // Mount the dial proud of the brick tower.
-      m.tube(navy,0,8,1.51,2.56,2.56,2.34,24,front);
-      disk(cream,0,8,2.7,2.25);
-      for (let i=0;i<12;i++) disk(ink,1.9*Math.cos(i*pi/6),8+1.9*Math.sin(i*pi/6),2.85,.12);
-      m.box(ink,0,8.72,2.99,.18,1.5,.2);
-      m.box(trim,.64,8,3,1.36,.25,.23);
+      m.tube(navy,0,8,1.76,2.56,2.56,2.78,24,front);
+      disk(cream,0,8,3.19,2.25);
+      for (let i=0;i<12;i++) disk(ink,1.9*Math.cos(i*pi/6),8+1.9*Math.sin(i*pi/6),3.34,.12);
+      m.box(ink,0,8.72,3.48,.18,1.5,.2);
+      m.box(trim,.64,8,3.5,1.36,.25,.23);
       break;
     case 'solventa':
       for (const s of [-1,1]) {
@@ -252,11 +252,11 @@ const steelBlue = 0x395780;
 
 function monserrate(scene) {
   const ridge = new T.Group();
-  ridge.position.set(-62,0,-39);
+  ridge.position.set(-74,2,-58);
   ridge.rotation.y = .8;
   scene.add(ridge);
   const hill = model(), lights = model();
-  hill.tube(0x205266,0,4,0,6,18,12,9);
+  hill.tube(0x205266,0,3,0,6,18,14,9);
   hill.tube(0x377261,0,9,0,4.6,9,4,9);
   hill.box(cream,0,12.1,0,4.6,2.6,6);
   hill.box(0x893633,0,13.46,-.24,4.9,.42,6.13);
@@ -270,9 +270,10 @@ function monserrate(scene) {
   hill.box(navy,0,11.92,3.11,1.26,1.92,.16);
   lights.box(sun,0,15.68,3.05,.16,1.62,.21);
   lights.box(sun,0,16.01,3.05,1,.15,.21);
-  for (let i=0;i<25;i++) {
-    const a = i*.2;
-    lights.shape(fruit,sun,Math.sin(a)*4,10.7-i*.42,5+i*.41,.16,.16,.16);
+  hill.box(navy,0,7.6,8.67,15.7,.38,5.5);
+  for (let i=0;i<20;i++) {
+    const a = i*.245;
+    lights.shape(fruit,sun,Math.sin(a)*4,7.31-i*.31,11.55+i*.29,.16,.16,.16);
   }
   hill.mesh(ridge);
   lights.mesh(ridge,true);
@@ -289,7 +290,7 @@ function monserrate(scene) {
       ctx.fillRect(492,i*32,20,32);
     }
   });
-  const sign = decal(ridge,0,9.26,6.86,15.5,2.91,new T.MeshBasicMaterial({map,fog:false}));
+  const sign = decal(ridge,0,9.26,11.32,15.5,2.91,new T.MeshBasicMaterial({map,fog:false}));
   sign.rotation.x = 0;
 }
 
@@ -511,6 +512,10 @@ export function createCity(canvas, context, sim, stops, coupe) {
     zoom += (target-zoom)*(instant ? 1 : 1-Math.exp(-dt*3.8));
     const dist = Math.max(1,.71/camera.aspect) * (1.04+zoom*.52);
     lead.set(car.vx,0,car.vz).multiplyScalar(reduced ? 0 : .18).clampLength(0,5.6);
+    if (zone===courtyard && !reduced) {
+      lead.x += (courtyard.x-car.x)*.36;
+      lead.z += (courtyard.z-car.z)*.36;
+    }
     focus.x += (car.x+lead.x-focus.x)*smooth;
     focus.z += (car.z+lead.z-focus.z)*smooth;
     focus.y += (.95+car.y*.58-focus.y)*(instant ? 1 : 1-Math.exp(-dt*5));

@@ -80,7 +80,7 @@ export async function loadCoupe() {
       for (const {wheel,side,y} of wheels) {
         const road = 1-fold;
         wheel.position.y = y + road*(.46-y);
-        wheel.rotation.set(road*car.wheels, wheel.position.z < 0 ? -car.steer*.32*road : 0,
+        wheel.rotation.set(car.wheels, wheel.position.z < 0 ? -car.steer*.32*road : 0,
           -side*road*Math.PI/2,'YXZ');
       }
       material.emissive.setRGB(brake ? 2.4 : .83, turbo ? 1.8 : .75, turbo ? 2.2 : .86);

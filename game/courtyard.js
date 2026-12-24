@@ -20,8 +20,8 @@ export function makeCourtyard(scene,random) {
     }
     for (let i=0;i<5;i++) {
       const a = i*Math.PI*.8, b = a+Math.PI*.8;
-      for (let k=0;k<2000;k++) {
-        const u = k/2000, angle = (i+u)*Math.PI*.4;
+      for (let k=0;k<1600;k++) {
+        const u = k/1600, angle = (i+u)*Math.PI*.4;
         for (const r of [218,235]) grain(r*Math.sin(angle),r*Math.cos(angle));
         grain(215*(Math.sin(a)*(1-u)+Math.sin(b)*u),215*(Math.cos(a)*(1-u)+Math.cos(b)*u));
       }
