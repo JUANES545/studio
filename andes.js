@@ -47,7 +47,7 @@ export function createPass(canvas, context) {
         vec2 screen = clip.xy / clip.w;
         float nearCursor = exp(-5. * dot(screen - cursor, screen - cursor));
         float farFade = 1. - smoothstep(7., 18., z);
-        float strength = .10 + .15 * nearCursor + .09 * smoothstep(.5, 1., abs(screen.x));
+        float strength = .075 + .095 * nearCursor + .09 * smoothstep(.7, 1., abs(screen.x));
         tint = vec4(.14, .68, .98, strength * farFade * (.4 + .6 * side));
         if (position.y > .5) {
           vec3 color = position.y < 1.5 ? vec3(1.,.82,.22) :

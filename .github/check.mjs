@@ -200,9 +200,11 @@ try {
   const page = await open(1440, 900, { reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'Resume motion' }).waitFor();
   await capture(page, 'reduced-motion');
-  const paused = await page.locator('.stage').screenshot();
+  await page.waitForFunction(() => [...document.querySelectorAll('.stage img')].every(img => img.complete));
+  const paused = await page.locator('.stage').screenshot({ path: 'screens/paused-first.png' });
   await page.waitForTimeout(300);
-  assert(paused.equals(await page.locator('.stage').screenshot()));
+  const after = await page.locator('.stage').screenshot({ path: 'screens/paused-second.png' });
+  assert.deepEqual(PNG.sync.read(paused).data, PNG.sync.read(after).data, 'Reduced-motion map changed while idle');
   for (const width of [320, 559, 560, 561, 959, 960, 961, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await checkWidth(page);

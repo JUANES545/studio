@@ -43,6 +43,7 @@ body { isolation: isolate; }
   border-radius: 2rem;
   box-shadow: 0 0 0 1px var(--button);
 }
+#motion::before { font-size: 1rem; }
 #motion::before { content: "Ⅱ"; color: var(--cyan); margin-right: .5rem; }
 body:not(.moving) #motion::before { content: "▷"; }
 html { scroll-padding-bottom: 4.5rem; }
@@ -93,6 +94,7 @@ header a { color: var(--ice); }
   padding-block: 1rem 3rem;
 }
 .intro { position: relative; z-index: 1; }
+.intro, article p, .academic dd, footer p { text-shadow: 0 1px 4px var(--night); }
 h1, h2, h3 { line-height: 1; letter-spacing: -.055em; text-wrap: balance; }
 h1 { font-size: clamp(5rem, 10vw, 10.5rem); line-height: .9; }
 h1 span { display: block; }
@@ -240,7 +242,8 @@ strong { color: var(--ice); font-weight: 500; }
 figcaption { text-align: center; color: var(--mist); font-size: .95rem; }
 #atlas figcaption { min-height: 6rem; display: grid; align-items: center; }
 #selection { display: flex; align-items: center; justify-content: center; gap: 1.5rem; text-align: left; }
-#selection .detail { color: var(--gold); font-size: 1.25rem; }
+#selection .detail { color: var(--gold); font-size: 1.25rem; margin-bottom: .25rem; }
+#selection .detail:focus-visible { outline-offset: 1px; }
 #selection .try { background: var(--deep); padding: .35rem .9rem; white-space: nowrap; }
 #selection a:hover { text-decoration: underline; }
 #work { padding-block: clamp(3rem, 7vw, 8rem); }
@@ -338,6 +341,18 @@ summary { min-height: 44px; padding-block: .6rem; }
 details { max-width: 70%; }
 details p { font-size: 1rem; max-width: 68ch; }
 @media (max-width: 60rem) {
+  html { scroll-padding-block: 5.5rem 1rem; }
+  header.wrap {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    width: 100%;
+    padding: .65rem 5%;
+    background: var(--night);
+    gap: .45rem;
+  }
+  #motion { position: static; font-size: 0; padding: 0; }
+  #motion::before { margin: 0; font-size: 1.1rem; }
   .hero { grid-template-columns: 1fr; min-height: 0; padding-block: 2rem; gap: 1.5rem; }
   h1 { font-size: clamp(3rem, 14vw, 6rem); }
   h1 span { display: inline; }
@@ -352,7 +367,7 @@ details p { font-size: 1rem; max-width: 68ch; }
   article p:not(.tech) { max-width: 60ch; }
 }
 @media (max-width: 35rem) {
-  header { padding-block: .8rem; gap: .5rem; }
+  header.wrap { padding-inline: 3%; gap: .2rem; }
   .brand { font-size: 0; }
   nav, .actions { gap: .5rem 1rem; }
   nav { gap: .65rem; font-size: .925rem; }
@@ -371,6 +386,11 @@ details p { font-size: 1rem; max-width: 68ch; }
   .laptop { font-size: .9rem; }
   details { max-width: 100%; }
   footer { padding-top: 3rem; }
+}
+@media (max-width: 23rem) {
+  nav { gap: .55rem; font-size: .85rem; }
+  nav .github span { display: none; }
+  .brand img { width: 36px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   a, button { transition: color .16s, background-color .16s; }
