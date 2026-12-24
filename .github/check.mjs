@@ -17,6 +17,9 @@ async function open(width, height, options = {}) {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
   page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
+  page.on('request', request => {
+    if (request.url().startsWith(`${url}game/`)) errors.push(`Game loaded before navigation: ${request.url()}`);
+  });
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   return page;
@@ -34,7 +37,7 @@ async function checkPixels(page, selector, name) {
     .stage { background: black }
     .stage::before, .stage > :not(${selector}) { visibility: hidden }
   ` });
-  const image = PNG.sync.read(await page.locator(selector).screenshot({ path: `screens/${name}.png` }));
+  const image = PNG.sync.read(await page.locator(`.stage ${selector}`).screenshot({ path: `screens/${name}.png` }));
   await style.evaluate(el => el.remove());
   const { data, width, height } = image;
   let terrain = 0, gold = 0;
@@ -53,6 +56,64 @@ async function checkWidth(page) {
   assert.equal(sizes[0], sizes[1], `Overflow: ${sizes}`);
 }
 
+async function checkContact(page, name) {
+  const email = 'juanes.reich@gmail.com';
+  assert.equal(await page.locator(`a[href="mailto:${email}"]`).count(), 2);
+  assert.equal(await page.locator('#email').innerText(), email);
+  assert.equal(await page.locator('.public a').getAttribute('href'), 'https://github.com/JUANES545/studio/issues/new');
+  await page.locator('nav a[href="#contact"]').click();
+  assert(await page.locator('#email').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.locator('#copy').click();
+  await page.getByText('Email address copied.').waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), email);
+  await capture(page, `${name}-contact`);
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await page.locator('#copy').click();
+  await page.getByText(/Clipboard unavailable/).waitFor();
+  assert.equal(await page.evaluate(() => getSelection().toString()), email);
+  await page.evaluate(() => getSelection().removeAllRanges());
+}
+
+async function checkPass(page, name) {
+  await page.locator('#andes').waitFor();
+  const style = await page.addStyleTag({ content: 'header, main, footer, #motion, .skip {visibility:hidden}' });
+  const sky = page.locator('#andes');
+  const first = PNG.sync.read(await sky.screenshot());
+  await page.mouse.move(30, 200);
+  await page.waitForTimeout(460);
+  const second = PNG.sync.read(await sky.screenshot({ path: `screens/${name}-pass.png` }));
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(460);
+  const third = PNG.sync.read(await sky.screenshot());
+  await style.evaluate(el => el.remove());
+  function differences(a, b) {
+    let changed = 0;
+    for (let i = 2; i < a.data.length; i += 4) {
+      if (Math.abs(a.data[i] - b.data[i]) > 12) changed++;
+    }
+    return changed;
+  }
+  const pointer = differences(first, second), scroll = differences(second, third);
+  console.log(name, 'background pixels changed', { pointer, scroll });
+  assert(pointer > 1000 && scroll > 1000);
+}
+
+async function checkDemo(page, name, phone) {
+  const output = page.locator('#bridge output');
+  const play = page.locator('[data-key="toggle"]');
+  await page.locator('#bridge').evaluate(el => el.scrollIntoView({ block: 'center' }));
+  if (phone) await play.tap();
+  else await play.press('Enter');
+  assert.match(await output.innerText(), /Bogotá · Playing · 50%/);
+  await page.locator('[data-key="next"]').click();
+  await page.locator('[data-key="up"]').click();
+  assert.match(await output.innerText(), /Los Andes · Playing · 60%/);
+  await capture(page, `${name}-demo`);
+  await play.click();
+  assert.match(await output.innerText(), /Paused/);
+}
+
 async function checkAccess(page, name) {
   await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
   const violations = await page.evaluate(async () => (await axe.run(document, {
@@ -66,22 +127,32 @@ try {
   for (const [name, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844], ['tablet', 768, 1024]]) {
     const phone = name === 'mobile';
     const page = await open(width, height, { hasTouch: phone, isMobile: phone, deviceScaleFactor: phone ? 2 : 1 });
-    const canvas = page.locator('canvas');
+    const canvas = page.locator('.stage canvas');
     await page.locator('.tools').waitFor();
+    assert.match(await page.title(), /Senior Software Engineer/);
+    assert.equal(await page.locator('.role').innerText(), 'Senior Software Engineer');
+    assert.equal(await page.locator('a[href="./game/"]').count(), 2);
+    assert.equal(await page.locator('#cat').getAttribute('href'), 'https://juanes545.github.io/WebJuan/');
+    assert.deepEqual(await page.locator('[data-category]').evaluateAll(items => items.map(el => el.id)),
+      ['stolas','superior','amon','deck','agent','game','focus','solventa','solventa-web','vinilos']);
     console.log(name, 'deferred images', await page.evaluate(() =>
       [...document.images].filter(img => !img.complete).map(img => img.getAttribute('src'))));
     await capture(page, name);
-    for (const img of await page.locator('img[loading=lazy]').all()) await img.scrollIntoViewIfNeeded();
-    await page.waitForFunction(() => [...document.images].every(img => img.complete && img.naturalWidth));
-    await page.locator('#contact').scrollIntoViewIfNeeded();
-    assert(await page.locator('a[href^="mailto:"]').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
-    await capture(page, `${name}-contact`);
+    for (const img of await page.locator('img[loading=lazy]:visible').all()) await img.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => [...document.images].every(img => img.hidden || (img.complete && img.naturalWidth)));
+    await page.locator('#work').evaluate(el => el.scrollIntoView());
+    await capture(page, `${name}-work`);
+    await checkDemo(page, name, phone);
+    await checkContact(page, name);
     await page.evaluate(() => scrollTo(0, 0));
     await capture(page, `${name}-full`, true);
     await checkPixels(page, 'canvas', `${name}-webgl`);
     await checkWidth(page);
     await checkAccess(page, name);
-    await page.getByRole('button', { name: 'Pause' }).click();
+    await checkPass(page, name);
+    await page.getByRole('button', { name: 'Pause motion' }).click();
+    assert(await page.locator('#andes').isHidden());
+    await page.evaluate(() => scrollTo(0, 0));
     const before = await canvas.screenshot();
     await page.locator('[data-action="in"]').click();
     assert(!before.equals(await canvas.screenshot()), 'Zoom must change the terrain');
@@ -90,7 +161,7 @@ try {
     if (phone) await home.tap();
     else await home.click();
     assert.equal(await home.getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('#selection a').getAttribute('href'), '#contact');
+    assert.equal(await page.locator('#selection .detail').getAttribute('href'), '#contact');
     await capture(page, `${name}-bogota`);
     const button = page.locator('.pin').nth(1);
     if (phone) await button.tap();
@@ -98,28 +169,36 @@ try {
       await button.focus();
       await page.keyboard.press('Enter');
     }
-    await page.locator('#selection a').waitFor();
+    await page.locator('#selection .detail').waitFor();
     assert.equal(await home.getAttribute('aria-pressed'), 'false');
-    assert.match(await page.locator('#selection a').innerText(), /Superior Controller/);
+    assert.match(await page.locator('#selection .detail').innerText(), /Superior Controller/);
+    assert.match(await page.locator('#selection .try').getAttribute('href'), /Superior-Controller\/releases\/latest$/);
     await capture(page, `${name}-selected`);
-    await page.locator('#selection a').click();
+    await page.locator('#selection .detail').click();
     assert.equal(new URL(page.url()).hash, '#superior');
-    for (const [category, total] of [['mobile', 2], ['web', 1], ['desktop', 3], ['all', 6]]) {
+    for (const [category, total, academic] of [['mobile', 2, 3], ['web', 1, 1], ['desktop', 3, 0], ['all', 6, 4]]) {
       await page.locator(`[data-filter="${category}"]`).click();
       assert.equal(await page.locator('article:visible').count(), total);
       assert.equal(await page.locator('.pin:visible').count(), total);
+      assert.equal(await page.locator('.academic dt:visible').count(), academic);
       assert.equal(await page.locator('.pair').isVisible(), category !== 'web');
     }
-    assert.equal(await page.locator('a[href$="/releases/latest"]').count(), 5);
+    assert.equal(await page.locator('article a[href$="/releases/latest"]').count(), 5);
+    await page.locator('[data-filter="desktop"]').click();
+    await page.evaluate(() => { location.hash = 'cat'; });
+    await page.locator('#cat').waitFor();
+    await page.locator('#motion').click();
+    await page.locator('#andes').waitFor();
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
-    await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await page.getByRole('button', { name: 'Resume motion' }).waitFor();
+    assert(await page.locator('#andes').isHidden());
+    await canvas.evaluate(el => el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
     await page.locator('.relief').waitFor();
     assert(await page.locator('.tools').isHidden());
     await page.close();
   }
   const page = await open(1440, 900, { reducedMotion: 'reduce' });
-  await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Resume motion' }).waitFor();
   await capture(page, 'reduced-motion');
   const paused = await page.locator('.stage').screenshot();
   await page.waitForTimeout(300);
@@ -144,7 +223,9 @@ try {
     await capture(fallback, `fallback-${width}`);
     await checkPixels(fallback, '.relief', `static-${width}`);
     await fallback.locator('.pin').first().click();
-    assert.equal(await fallback.locator('#selection a').getAttribute('href'), '#stolas');
+    assert.equal(await fallback.locator('#selection .detail').getAttribute('href'), '#stolas');
+    assert(await fallback.locator('#andes').isHidden());
+    await checkDemo(fallback, `fallback-${width}`, false);
     await fallback.close();
   }
   const plain = await open(320, 800, { javaScriptEnabled: false });

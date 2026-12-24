@@ -1,16 +1,18 @@
 # Studio
 
-[Juan Mejía’s portfolio](https://juanes545.github.io/studio/) · [Browser checks](https://github.com/JUANES545/studio/actions/workflows/studio.yml)
+[Juan Mejía · Senior Software Engineer](https://juanes545.github.io/studio/) · [Browser checks](https://github.com/JUANES545/studio/actions/workflows/studio.yml)
 
-Explore six projects from Bogotá, Colombia. Select a project icon or go straight to [Selected work](https://juanes545.github.io/studio/#work) for source code, downloads and the Unity demo. The paths illustrate the portfolio, not user locations.
+Explore six featured projects and four academic projects from Bogotá, Colombia. Go straight to [Selected work](https://juanes545.github.io/studio/#work) for source code and downloads, [play Portfolio Game](https://juanes545.github.io/studio/game/) in Three.js or open the [classic Unity edition](https://juanes545.github.io/WebJuan/). Use [Contact](https://juanes545.github.io/studio/#contact) for private email and LinkedIn. [GitHub issues](https://github.com/JUANES545/studio/issues/new) are public and intended for project questions only.
 
-![Juan Mejía, software engineer in Bogotá, with a relief map of the Americas](art/studio.jpg)
+![Juan Mejía, Senior Software Engineer in Bogotá, with a relief map of the Americas](art/studio.jpg)
 
 ## How it works
 
-The site is static HTML, CSS and JavaScript. There is no application build step. Each featured `article` in `index.html` supplies its heading, category and map coordinates. `studio.js` uses those entries for the filters, keyboard-accessible markers and project links. Bogotá focuses the camera on Colombia and links to contact details. The academic project appears only in the list.
+The site is static HTML, CSS and JavaScript. There is no application build step. Each featured `article` in `index.html` supplies its heading, preview, category and symbolic map coordinates. Hover or focus a marker for a preview, then click, tap or press Enter to select it. Bogotá links to contact details. The paths illustrate projects, not user locations. Try the phone controls in the [DeckBridge demo](https://juanes545.github.io/studio/#bridge): playback and volume are simulated in the page, with no audio, network requests or device commands.
 
-`terrain.js` loads [Three.js r128](https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.min.js) and the terrain when the map enters view. Drag horizontally or use the rotation and zoom buttons. Pause stops travel and particles. Reduced motion starts paused. Data Saver, unavailable WebGL 2 and context loss leave the static map and project navigation available. Without JavaScript the full catalog and contact links remain in the document.
+The six map entries use `#stolas`, `#superior`, `#amon`, `#deck`, `#agent` and `#game`. The academic list uses `#focus`, `#solventa`, `#solventa-web` and `#vinilos`. Filters apply to both. `#cat` still targets the original Unity link. Studio links to the new game without preloading its assets. Both experiences can import the same `vendor/three.module.min.js`.
+
+`terrain.js` loads [Three.js r128](https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.min.js) and the terrain when the map enters view. Drag horizontally or use the rotation and zoom buttons. The side light and perspective respond to the pointer. `andes.js` draws a stylized mountain pass with a tricolor road behind the page, not a geographic model. It shares the animation loop, caps resolution and targets at most 30 background updates per second. Pause stops travel and particles and hides the moving background. Reduced motion starts paused. Data Saver, unavailable WebGL 2 and map context loss leave the static map and project navigation available. Without JavaScript the full catalog and contact links remain in the document.
 
 ## Terrain and artwork
 
@@ -22,4 +24,4 @@ The site is static HTML, CSS and JavaScript. There is no application build step.
 
 ## Publishing
 
-GitHub Pages serves the root of `master` at `/studio/`. Keep paths relative. Review the **Studio** workflow’s `studio-screens` artifact before promoting a feature through `develop` to `master`. The workflow runs Chrome with software WebGL, checks pixels from the isolated canvas and poster, exercises keyboard, touch, filters, reduced motion and context loss, and records automated accessibility findings. These checks do not measure physical GPU performance or replace screen reader testing.
+GitHub Pages serves the root of `master` at `/studio/`. Keep paths relative. Review the **Studio** workflow’s `studio-screens` artifact before promoting a feature through `develop` to `master`. The workflow runs Chrome with software WebGL, checks pixels from the isolated canvas, background and poster, exercises project previews, keyboard, touch, filters, simulated controls, email copying, reduced motion and context loss, and records automated accessibility findings. These checks do not measure physical GPU performance or replace screen reader testing.

@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Juan Mejía | Software engineer in Bogotá</title>
-  <meta name="description" content="Explore Juan Mejía’s projects from Bogotá, Colombia: offline captions, an Android gamepad, desktop tools and a playable Unity portfolio.">
+  <title>Juan Mejía | Senior Software Engineer in Bogotá</title>
+  <meta name="description" content="Juan Mejía, Senior Software Engineer in Bogotá, Colombia. Try a phone remote, drive through a Three.js portfolio or download my apps.">
   <meta name="theme-color" content="#050d1b">
   <link rel="canonical" href="https://juanes545.github.io/studio/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Juan Mejía | Software engineer">
-  <meta property="og:description" content="From Bogotá to your desktop. Explore my apps, read the source and play my Unity portfolio.">
+  <meta property="og:title" content="Juan Mejía | Senior Software Engineer">
+  <meta property="og:description" content="Senior Software Engineer in Bogotá, Colombia. Explore my projects on a relief map, try DeckBridge and drive through my portfolio in Three.js.">
   <meta property="og:url" content="https://juanes545.github.io/studio/">
   <meta property="og:image" content="https://juanes545.github.io/studio/art/studio.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Juan Mejía, software engineer in Bogotá. A relief map of the Americas with Colombia in gold.">
+  <meta property="og:image:alt" content="Juan Mejía, Senior Software Engineer in Bogotá. A relief map of the Americas with Colombia in gold.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="art/jm.svg">
   <link rel="preload" href="art/grotesk.woff2" as="font" type="font/woff2" crossorigin>
@@ -23,24 +23,37 @@
 </head>
 <body id="top">
   <a class="skip" href="#work">Skip to projects</a>
+  <canvas id="andes" hidden aria-hidden="true"></canvas>
+  <button id="motion" hidden aria-label="Pause motion">Pause</button>
   <header class="wrap">
     <a class="brand" href="#top" aria-label="Juan Mejía, Studio home"><img src="art/jm.svg" width="44" height="44" alt=""> Studio</a>
     <nav aria-label="Main">
       <a href="#work">Work</a>
       <a href="#contact">Contact</a>
-      <a href="https://github.com/JUANES545">GitHub <span aria-hidden="true">↗</span></a>
+      <a href="mailto:juanes.reich@gmail.com" aria-label="Email Juan privately">Email</a>
+      <a class="github" href="https://github.com/JUANES545">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
   <main>
     <div class="hero wrap">
       <div class="intro">
         <h1>Juan <span>Mejía</span></h1>
-        <p class="role">Software engineer</p>
+        <p class="role">Senior Software Engineer</p>
         <p>I build desktop tools, mobile apps and the services that connect them. My home base is <strong>Bogotá, Colombia.</strong></p>
         <div class="actions">
           <a class="primary" href="#atlas" id="explore">Explore the map <span aria-hidden="true">↗</span></a>
           <a href="#work">View work <span aria-hidden="true">↓</span></a>
         </div>
+        <a class="drive" href="./game/">
+          <svg width="52" height="32" viewBox="0 0 52 32" fill="none" aria-hidden="true">
+            <path d="M2 21 6 10 2 3l13 4 4 5h14l4-5 13-4-4 7 4 11-1 6H3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M7 19h10m18 0h10M5 24h42" stroke="currentColor" stroke-width="3"/>
+            <path d="M16 30H5" stroke="#ffdb5c" stroke-width="2"/>
+            <path d="M36 30H21" stroke="#3877ff" stroke-width="2"/>
+            <path d="M47 30H36" stroke="#ff5367" stroke-width="2"/>
+          </svg>
+          Play Portfolio Game <span aria-hidden="true">↗</span>
+        </a>
       </div>
       <figure id="atlas" aria-label="Project map" aria-describedby="hint">
         <div class="stage">
@@ -57,11 +70,16 @@
           <button data-action="out" aria-label="Zoom out" title="Zoom out">−</button>
           <button data-action="in" aria-label="Zoom in" title="Zoom in">+</button>
           <button data-action="reset">Reset</button>
-          <button data-action="motion">Pause</button>
         </div>
         <figcaption>
           <p id="hint">The paths represent projects, not locations.</p>
-          <div id="selection" aria-live="polite" aria-atomic="true"></div>
+          <div id="selection" hidden aria-live="polite" aria-atomic="true">
+            <div>
+              <a class="detail"></a>
+              <p></p>
+            </div>
+            <a class="try"></a>
+          </div>
         </figcaption>
       </figure>
     </div>
@@ -76,7 +94,7 @@
         </div>
       </div>
       <p id="count" class="sr" role="status"></p>
-      <article id="stolas" data-category="desktop" data-pin="37 12" tabindex="-1">
+      <article id="stolas" data-category="desktop" data-pin="37 12" data-preview="Caption and translate app audio offline on Windows." tabindex="-1">
         <div>
           <h3>Stolas Captions</h3>
           <p class="tech">Rust · Windows · Speech recognition</p>
@@ -88,7 +106,7 @@
         </div>
         <img src="art/captions.webp" width="560" height="315" loading="lazy" alt="Illustration of Stolas transcribing an astronomy broadcast beside the video.">
       </article>
-      <article id="superior" data-category="mobile" data-pin="83 25" tabindex="-1">
+      <article id="superior" data-category="mobile" data-pin="83 25" data-preview="Use an Android phone as a Bluetooth gamepad." tabindex="-1">
         <div>
           <h3>Superior Controller</h3>
           <p class="tech">Kotlin · Android · Bluetooth HID</p>
@@ -100,7 +118,7 @@
         </div>
         <img src="art/controller.webp" width="560" height="315" loading="lazy" alt="Illustrated racing demo with the Android controller’s Xbox layout.">
       </article>
-      <article id="amon" data-category="desktop" data-pin="18 24" tabindex="-1">
+      <article id="amon" data-category="desktop" data-pin="18 24" data-preview="Switch windows across displays with one shortcut." tabindex="-1">
         <div>
           <h3>Amon View</h3>
           <p class="tech">Windows 11 · Multi-display navigation</p>
@@ -113,8 +131,28 @@
         <img src="art/windows.webp" width="1100" height="277" loading="lazy" alt="Amon View artwork: One shortcut. Every window.">
       </article>
       <div class="pair">
-        <img src="art/bridge.svg" width="900" height="520" loading="lazy" alt="How DeckBridge works: tapping the play pad on Android sends a playback command over HTTPS to the desktop agent.">
-        <article id="deck" data-category="mobile" data-pin="22 61" tabindex="-1">
+        <figure id="bridge" tabindex="-1">
+          <img src="art/bridge.svg" width="900" height="520" loading="lazy" alt="Tapping the play pad on Android sends a playback command over HTTPS to the desktop agent.">
+          <div class="demo" hidden>
+            <div class="phone" role="group" aria-label="Phone controls" aria-describedby="demo-note">
+              <button data-key="prev" aria-label="Previous track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v14H4zm16 0L8 12l12 7z"/></svg></button>
+              <button data-key="next" aria-label="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3zM4 5l12 7-12 7z"/></svg></button>
+              <button data-key="down" aria-label="Lower volume">−</button>
+              <button data-key="up" aria-label="Raise volume">+</button>
+              <button data-key="toggle" aria-label="Play demo track"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3v18l15-9z"/><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
+            </div>
+            <div class="signal" aria-hidden="true"></div>
+            <div class="laptop">
+              <svg viewBox="0 0 180 48" aria-hidden="true">
+                <path d="M4 20v8m10-15v22m10-30v38m10-25v12m10-15v18m10-24v30m10-35v40m10-32v24m10-16v8m10-13v18m10-23v28m10-19v10m10-23v36m10-30v24m10-17v10m10-13v16m10-23v30m10-20v10"/>
+              </svg>
+              <output aria-live="polite" aria-atomic="true"></output>
+              <meter min="0" max="100" value="50" aria-label="Demo volume"></meter>
+            </div>
+          </div>
+          <figcaption id="demo-note" hidden>Try the phone controls. The laptop simulates playback without sound or a device connection.</figcaption>
+        </figure>
+        <article id="deck" data-category="mobile" data-pin="22 61" data-preview="Try a phone shortcut on the simulated laptop." tabindex="-1">
         <div>
           <h3><img src="art/deck.webp" width="48" height="48" alt="">DeckBridge</h3>
           <p class="tech">Kotlin · Android · HTTPS</p>
@@ -125,7 +163,7 @@
           </div>
         </div>
         </article>
-        <article id="agent" data-category="desktop" data-pin="39 79" tabindex="-1">
+        <article id="agent" data-category="desktop" data-pin="39 79" data-preview="See how a desktop agent responds to a phone." tabindex="-1">
         <div>
           <h3><img src="art/agent.webp" width="48" height="48" alt="">DeckBridge Agent</h3>
           <p class="tech">Rust · Windows · macOS</p>
@@ -137,33 +175,57 @@
         </div>
         </article>
       </div>
-      <article id="cat" data-category="web" data-pin="87 72" data-icon="svg" tabindex="-1">
+      <article id="game" data-category="web" data-pin="87 72" data-icon="cat.svg" data-preview="Drive through my projects in a silver sports car." tabindex="-1">
         <div>
           <h3>Portfolio Game</h3>
-          <p class="tech">Unity · C# · WebGL</p>
-          <p>Play my 3D portfolio in the browser. The vehicle controller uses raycasts to measure ground clearance and applies forces to keep the vehicle hovering.</p>
+          <p class="tech">Three.js · JavaScript · WebGL</p>
+          <p>Explore my work from behind the wheel of a silver ’80s sports car. Drive between projects or switch to hover mode.</p>
           <div class="actions">
-            <a href="https://juanes545.github.io/WebJuan/">Play the game ↗</a>
-            <a href="https://github.com/JUANES545/PortfolioGame">Source ↗</a>
+            <a class="primary" href="./game/">Play the game ↗</a>
+            <a href="https://github.com/JUANES545/studio/tree/master/game">Three.js source ↗</a>
+          </div>
+          <div class="actions classic">
+            <a id="cat" href="https://juanes545.github.io/WebJuan/">Play classic Unity ↗</a>
+            <a href="https://github.com/JUANES545/PortfolioGame">Unity source ↗</a>
           </div>
         </div>
         <img src="art/game.svg" width="854" height="132" loading="lazy" alt="The pixel cat from the secret level link on my GitHub profile.">
       </article>
-      <aside data-category="mobile">
-        <h3>Academic work</h3>
-        <p>For <a href="https://github.com/JUANES545/FOCUS-App">F.O.C.U.S. ↗</a>, a scheduling app for Android and iOS, I worked with a shared Kotlin and Compose Multiplatform UI, from the design system to navigation.</p>
-      </aside>
+      <section class="academic" aria-labelledby="academic-title">
+        <h3 id="academic-title">Academic work</h3>
+        <dl>
+          <div id="focus" data-category="mobile" tabindex="-1">
+            <dt><a href="https://github.com/JUANES545/FOCUS-App">F.O.C.U.S. ↗</a></dt>
+            <dd>A scheduling app for Android and iOS with shared navigation and screens in Kotlin and Compose Multiplatform.</dd>
+          </div>
+          <div id="solventa" data-category="mobile" tabindex="-1">
+            <dt><a href="https://github.com/JUANES545/solventa-app-pf2">Solventa Android ↗</a></dt>
+            <dd>Review policies, submit evidence and track insurance claims in Kotlin. A Proyecto Final II team project at Universidad de los Andes.</dd>
+          </div>
+          <div id="solventa-web" data-category="web" tabindex="-1">
+            <dt><a href="https://github.com/JazminCorAndes/solventa-web-pf2">Solventa Web ↗</a></dt>
+            <dd>Our Universidad de los Andes team built the Angular client for policy documents and role-based workflows in Solventa.</dd>
+          </div>
+          <div id="vinilos" data-category="mobile" tabindex="-1">
+            <dt><a href="https://github.com/JUANES545/VinilosMobileApp">VinilosMobileApp ↗</a></dt>
+            <dd>Browse vinyl records, explore artists and manage an album catalog on Android with Kotlin.</dd>
+          </div>
+        </dl>
+      </section>
     </section>
   </main>
   <footer id="contact">
     <div class="wrap">
       <h2>Get in touch</h2>
-      <p>I’m based in Bogotá. I’d love to hear about the engineering problems your team is working on.</p>
+      <p>Hiring for your team? Email me privately about the role or connect with me on LinkedIn.</p>
       <div class="actions">
-        <a href="mailto:juanes.reich@gmail.com">juanes.reich@gmail.com</a>
+        <a id="email" href="mailto:juanes.reich@gmail.com">juanes.reich@gmail.com</a>
+        <button id="copy" hidden>Copy email</button>
         <a href="https://www.linkedin.com/in/juan-mej%C3%ADa-b90b821a0">LinkedIn ↗</a>
-        <a href="https://github.com/JUANES545">GitHub ↗</a>
+        <a class="github" href="https://github.com/JUANES545">GitHub ↗</a>
       </div>
+      <div id="copied" role="status"></div>
+      <p class="public">For public project questions, <a href="https://github.com/JUANES545/studio/issues/new">open a GitHub issue ↗</a>. Please leave out private details.</p>
       <div class="end">
         <details>
           <summary>Map &amp; artwork credits</summary>

@@ -4,7 +4,7 @@ const { clamp, degToRad } = THREE.MathUtils;
 const bogota = new THREE.Vector3(15.896, 6.5, 7.289);
 
 // The two meshes share a curved datum. Colombia has its own raised, gold surface.
-function addLand(scene, buffer, offset, colombia) {
+function addLand(scene, buffer, offset, colombia, light) {
   const header = new DataView(buffer, offset);
   const [count, faces, shore, borders] = [0, 4, 8, 12].map(i => header.getUint32(i, true));
   offset += 16;
@@ -33,32 +33,41 @@ function addLand(scene, buffer, offset, colombia) {
   top.setAttribute('height', new THREE.BufferAttribute(heights, 1));
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { gold: { value: colombia } },
+    uniforms: { gold: { value: colombia }, light: { value: light } },
     vertexShader: `
       attribute float height;
       varying float altitude;
       varying vec3 point;
+      varying vec2 projected;
       void main() {
         altitude = height;
         point = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        projected = gl_Position.xy;
       }`,
     fragmentShader: `
       uniform bool gold;
+      uniform vec3 light;
       varying float altitude;
       varying vec3 point;
+      varying vec2 projected;
       void main() {
         vec3 normal = normalize(cross(dFdx(point), dFdy(point)));
         if (normal.y < 0.) normal = -normal;
-        float sun = max(0., dot(normal, vec3(-.76, .56, -.34)));
+        vec3 side = normalize(vec3(-.76 + light.x, .56, -.34 - light.y));
+        float sun = max(0., dot(normal, side));
+        vec2 delta = (projected - light.xy) * vec2(1.35, 1.);
+        float beam = light.z * exp(-6. * dot(delta, delta));
+        float edge = pow(1. - abs(dot(normal, normalize(cameraPosition - point))), 3.);
         float peak = clamp(altitude / 4.5, 0., 1.);
-        vec3 seaBlue = vec3(.025,.16,.36) + sun * vec3(.07,.34,.39) + peak * vec3(.56,.43,.29);
+        vec3 seaBlue = vec3(.025,.16,.36) + sun * vec3(.07,.34,.39) + peak * vec3(.56,.43,.29)
+          + (edge * .32 + beam * (.45 + .55 * sun)) * vec3(.12,.45,.36);
         vec3 ochre = vec3(.92,.55,.06) + sun * vec3(.16,.36,.16) + peak * vec3(.12,.14,.38);
         float level = altitude * 1.4;
         float width = max(.012, fwidth(level));
         float contour = 1. - smoothstep(0., width, abs(fract(level + .5) - .5));
         float ink = contour * smoothstep(.1,.4,level) * (1. - smoothstep(.35,.95,width));
-        gl_FragColor = vec4((gold ? ochre : seaBlue) + ink * vec3(.15,.21,.20), 1.);
+        gl_FragColor = vec4((gold ? ochre + beam * .12 : seaBlue) + ink * vec3(.15,.21,.20), 1.);
       }`
   });
   const surface = new THREE.Mesh(top, material);
@@ -92,15 +101,17 @@ export async function createTerrain(canvas, context, connections, requestDraw, p
   if (!response.ok) throw new Error(`Elevation model: HTTP ${response.status}`);
   const data = await response.arrayBuffer();
   const scene = new THREE.Scene();
-  const offset = addLand(scene, data, 0, false);
-  addLand(scene, data, offset, true);
+  const light = new THREE.Vector3();
+  const pointer = new THREE.Vector3();
+  const offset = addLand(scene, data, 0, false, light);
+  addLand(scene, data, offset, true, light);
   const camera = new THREE.OrthographicCamera(-72, 72, 53, -53, 1, 500);
   const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   const target = new THREE.Vector3();
   const center = new THREE.Vector3();
   const events = new AbortController();
   const { signal } = events;
-  let angle = 0, zoom = 1, tilt = 0, scroll = 0, focus = 0;
+  let angle = 0, zoom = 1, scroll = 0, focus = 0, lift = 0;
   let yaw = 0, pitch = 38, scale = 1, dirty = true, drag;
 
   function resize() {
@@ -124,7 +135,7 @@ export async function createTerrain(canvas, context, connections, requestDraw, p
     if (drag) {
       angle = clamp(drag.angle + (event.clientX - drag.x) * .12, -18, 18);
     } else if (!paused() && event.pointerType === 'mouse') {
-      tilt = 3 * (event.offsetY / canvas.clientHeight - .5);
+      pointer.set(2 * event.offsetX / canvas.clientWidth - 1, 1 - 2 * event.offsetY / canvas.clientHeight, 1);
     }
     requestDraw();
   }, { signal });
@@ -138,7 +149,7 @@ export async function createTerrain(canvas, context, connections, requestDraw, p
     if (ray.intersectObject(scene.getObjectByName('Colombia')).length) selectHome();
   }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
-  canvas.addEventListener('pointerleave', () => { tilt = 0; requestDraw(); }, { signal });
+  canvas.addEventListener('pointerleave', () => { pointer.set(0, 0, 0); requestDraw(); }, { signal });
   window.addEventListener('scroll', () => {
     if (paused()) return;
     scroll = clamp(window.scrollY / innerHeight, 0, 1) * 5;
@@ -150,29 +161,38 @@ export async function createTerrain(canvas, context, connections, requestDraw, p
       if (action === 'left' || action === 'right') angle = clamp(angle + (action === 'left' ? -6 : 6), -18, 18);
       if (action === 'in' || action === 'out') zoom = clamp(zoom + (action === 'in' ? .15 : -.15), .85, 1.5);
       if (action === 'reset') {
-        angle = tilt = scroll = focus = 0;
+        angle = lift = scroll = focus = 0;
+        pointer.set(0, 0, 0);
         zoom = 1;
         target.set(0, 0, 0);
       }
     },
     focus(destination) {
       const home = destination === 'home';
-      focus = home || !destination ? 0 : (destination / 1440 - .5) * 23;
-      zoom = home ? 1.45 : destination ? 1.08 : 1;
-      target.copy(bogota).multiplyScalar(home ? 1 : destination ? .28 : 0);
+      const node = destination && !home;
+      const x = node ? destination.x / 720 - 1 : 0;
+      const y = node ? 1 - destination.y / 530 : 0;
+      focus = x * 14;
+      lift = home ? 5 : 6 * y;
+      zoom = home ? 1.45 : node ? 1.12 : 1;
+      target.copy(bogota).multiplyScalar(home ? 1 : node ? .28 : 0);
+      target.x += x * 11;
+      target.z -= y * 9;
+      pointer.set(.65 * x, .65 * y, destination ? 1 : 0);
     },
-    rest() { tilt = scroll = 0; },
+    rest() { pointer.set(0, 0, 0); scroll = 0; },
     draw(dt, instant) {
-      const heading = clamp(angle + focus, -20, 20);
-      const elevation = 38 + tilt + scroll;
+      const heading = clamp(angle + focus + pointer.x * 5, -20, 20);
+      const elevation = 38 - pointer.y * 3 + lift + scroll;
       const settled = Math.abs(heading - yaw) + Math.abs(elevation - pitch) +
-        Math.abs(zoom - scale) * 100 + center.distanceTo(target) < .01;
+        Math.abs(zoom - scale) * 100 + center.distanceTo(target) + 5 * light.distanceTo(pointer) < .01;
       if (settled && !dirty) return;
       const k = instant || drag ? 1 : 1 - Math.exp(-dt / 160);
       yaw += (heading - yaw) * k;
       pitch += (elevation - pitch) * k;
       scale += (zoom - scale) * k;
       center.lerp(target, k);
+      light.lerp(pointer, k);
       camera.position.setFromSphericalCoords(240, degToRad(90 - pitch), degToRad(12 + yaw)).add(center);
       camera.lookAt(center);
       camera.rotateZ(degToRad(-21));
