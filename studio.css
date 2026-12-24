@@ -95,6 +95,7 @@ strong { color: var(--ice); font-weight: 500; }
 .stage::before {
   content: "";
   position: absolute;
+  pointer-events: none;
   inset: -6% -3%;
   z-index: -1;
   background: url(art/ocean.svg) center / 100% 100% no-repeat;
