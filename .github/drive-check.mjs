@@ -139,6 +139,10 @@ async function suspension() {
       run(2);
       const bank = car.roll, incline = car.pitch, supports = car.contact;
       sim.park(trials[2]);
+      run(.5,forward);
+      const ascent = {y:car.y,z:car.z,pitch:car.pitch};
+      sim.park(trials[2]);
+      const reset = car.z===trials[2].z+10 && car.speed===0 && !sim.won.has('ramp');
       run(1,forward);
       const ramp = {x:car.x,y:car.y,z:car.z,v:car.speed,complete:sim.won.has('ramp')};
       run(5);
@@ -146,7 +150,7 @@ async function suspension() {
       sim.park();
       run(1,{gas:1,turn:.6,turbo:false});
       const turn = {x:car.x,z:car.z,angle:car.angle};
-      return {hz,rideHeight,rest,highest,settled,blockedJump,blockedThrust,recharged,bank,incline,supports,ramp,landed,turn};
+      return {hz,rideHeight,rest,highest,settled,blockedJump,blockedThrust,recharged,bank,incline,supports,ascent,reset,ramp,landed,turn};
     });
   });
   metrics.suspension = runs;
@@ -155,7 +159,7 @@ async function suspension() {
     assert(Math.abs(r.rest-1.6076)<.002 && Math.abs(r.settled-r.rest)<.04);
     assert(r.blockedJump && r.recharged && r.highest>5 && r.blockedThrust);
     assert(Math.abs(r.bank)>.05 && r.incline>.04 && r.supports>0);
-    assert(r.ramp.complete && Math.abs(r.landed-r.rest)<.05);
+    assert(r.reset && r.ascent.pitch>0 && r.ramp.complete && Math.abs(r.landed-r.rest)<.05);
     assert(r.turn.angle>0 && r.turn.x>0);
     for (const key of ['ramp','turn']) assert.deepEqual(r[key],runs[0][key]);
   }
@@ -164,6 +168,7 @@ async function suspension() {
 try {
   await open(1440,900);
   await captureScene('arrival');
+  await suspension();
   assert((await state()).hover && (await state()).contact===4);
   await press('h');
   await wait(() => !window.readDrive().hover && window.readDrive().y===0);
@@ -301,7 +306,6 @@ try {
   }
   await page.addStyleTag({content:'html{font-size:200%}'});
   await reflow();
-  await suspension();
   await page.close();
 
   for (const mode of ['fallback','no-script']) {

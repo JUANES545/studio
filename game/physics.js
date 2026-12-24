@@ -57,7 +57,7 @@ function suspend(car,fx,fz,dt) {
   }
   car.contact = contact;
   car.grounded = car.y-floor <= 5;
-  car.fold = clamp((car.y-floor)/rideHeight,0,1);
+  car.fold = car.hover ? clamp((car.y-floor)/rideHeight,0,1) : Math.min(car.fold,clamp((car.y-floor)/rideHeight,0,1));
 }
 
 export function simulation(stops) {
@@ -203,8 +203,12 @@ export function simulation(stops) {
     suspend(car,fx,fz,dt);
     const floor = ground(car.x,car.z);
     if (floor > 2 && car.vz < -5 && car.y-floor <= reach) launch = true;
-    if (launch && car.y > 2.52 && car.z < ramp.z-8 && Math.abs(car.x-ramp.x)<5) won.add(ramp.id);
-    if (!floor && (car.contact || car.y < .1)) launch = false;
+    // Rear probes can still push on the lip after the centre clears it.
+    if (launch && (car.vz >= 0 || Math.abs(car.x-ramp.x)>=5 || (!floor && car.y <= reach))) launch = false;
+    if (launch && car.z < ramp.z-8) {
+      if (car.y > 2.52 && !car.contact) won.add(ramp.id);
+      launch = false;
+    }
     objects(dt);
     car.speed = Math.hypot(car.vx, car.vz);
     car.wheels -= forward * dt / .48;
