@@ -34,14 +34,26 @@ async function capture(page, name, fullPage = false) {
   await page.screenshot({ path: `screens/${name}.png`, fullPage, scale: fullPage ? 'css' : 'device' });
 }
 
-async function checkPixels(page, selector, name) {
+async function checkStill(page, locator, name) {
+  const first = PNG.sync.read(await locator.screenshot({ path: `screens/${name}-first.png` }));
+  await page.waitForTimeout(300);
+  const after = PNG.sync.read(await locator.screenshot({ path: `screens/${name}-second.png` }));
+  assert.equal(first.width, after.width);
+  assert.equal(first.height, after.height);
+  // SwiftShader may round a composited channel up or down by one level.
+  assert(first.data.every((value, i) => Math.abs(value - after.data[i]) <= 1), `${name} changed while idle`);
+}
+
+async function checkPixels(page, selector, name, checkIdle = false) {
   // Isolate the actual rendered surface: the poster, background, pins and SVG
   // must not contribute pixels to the WebGL assertion.
   const style = await page.addStyleTag({ content: `
     .stage { background: black }
     .stage::before, .stage > :not(${selector}) { visibility: hidden }
   ` });
-  const image = PNG.sync.read(await page.locator(`.stage ${selector}`).screenshot({ path: `screens/${name}.png` }));
+  const surface = page.locator(`.stage ${selector}`);
+  const image = PNG.sync.read(await surface.screenshot({ path: `screens/${name}.png` }));
+  if (checkIdle) await checkStill(page, surface, `${name}-isolated`);
   await style.evaluate(el => el.remove());
   const { data, width, height } = image;
   let terrain = 0, gold = 0;
@@ -291,16 +303,18 @@ try {
   const page = await open(1440, 900, { reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'Resume motion' }).waitFor();
   await capture(page, 'reduced-motion');
-  await page.waitForFunction(() => [...document.querySelectorAll('.stage img')].every(img => img.complete));
-  await checkPixels(page, 'canvas', 'reduced-webgl');
+  await page.locator('.stage canvas').waitFor();
+  // Compare the composed map before checkPixels hides and repaints the ocean SVG.
+  await page.evaluate(async () => {
+    const ocean = new Image();
+    ocean.src = 'art/ocean.svg';
+    await Promise.all([ocean, ...document.querySelectorAll('.stage img')].map(img => img.decode()));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
   const connections = await page.locator('.paths').innerHTML();
-  const paused = PNG.sync.read(await page.locator('.stage').screenshot({ path: 'screens/paused-first.png' }));
-  await page.waitForTimeout(300);
-  const after = PNG.sync.read(await page.locator('.stage').screenshot({ path: 'screens/paused-second.png' }));
+  await checkStill(page, page.locator('.stage'), 'paused');
+  await checkPixels(page, 'canvas', 'reduced-webgl', true);
   assert.equal(await page.locator('.paths').innerHTML(), connections);
-  assert.equal(paused.data.length, after.data.length);
-  // SwiftShader may round a composited channel up or down by one level.
-  assert(paused.data.every((value, i) => Math.abs(value - after.data[i]) <= 1), 'Reduced-motion map changed while idle');
   for (const width of [320, 559, 560, 561, 959, 960, 961, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await checkWidth(page);
