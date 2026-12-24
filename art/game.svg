@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="854" height="132" viewBox="0 0 854 132" role="img" aria-labelledby="title">
+  <title id="title">A black pixel cat types beside the digital tide</title>
+  <defs>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#147681"/>
+      <stop offset=".6" stop-color="#092f39"/>
+      <stop offset="1" stop-color="#171b22"/>
+    </linearGradient>
+    <path id="wave" d="M-40 96 Q50 -2 212 65 T570 69 Q729 -20 894 72"/>
+  </defs>
+  <path fill="url(#sea)" d="M-40 96 Q50 -2 212 65 T570 69 Q729 -20 894 72 V140 H-40Z"/>
+  <g class="tide" fill="none" stroke="#58e2d8">
+    <use xlink:href="#wave" stroke-width="2" stroke-dasharray="1 13" stroke-linecap="round"/>
+    <use xlink:href="#wave" y="5"/>
+    <use xlink:href="#wave" y="11" opacity=".7"/>
+    <use xlink:href="#wave" y="20" opacity=".45"/>
+    <use xlink:href="#wave" y="32" opacity=".25"/>
+  </g>
+  <path fill="#07151f" stroke="#25616c" d="M322 134v-6h16v-8h16v-8h12v-8h16V92h94v8h16v12h18v8h16v14"/>
+  <g transform="translate(382 9) scale(4)" shape-rendering="crispEdges">
+    <path fill="#05080e" stroke="#47c6c2" stroke-width=".5" paint-order="stroke"
+          d="M4 0h1v1h1v1h1v1h5V2h1V1h1V0h1v10h-2v2h1v2h1v5h2v-1h1v-5h1v-1h3v2h-2v5h-1v1h-1v1H3v-2h1v-5h1v-2h1v-2H4Z"/>
+    <path fill="#ff8075" d="M6 6h2v1H6zM11 6h2v1h-2z"/>
+    <path fill="#235763" d="M0 19h19v2h1v4H-1v-4h1z"/>
+    <path fill="#102932" d="M0 20h19v4H0z"/>
+    <path fill="none" stroke="#81ded7" stroke-dasharray="1 1" d="M1 20.5h17M1 22.5h17"/>
+    <path fill="#ff8075" d="M1 20h1v1H1zM7 22h5v1H7zM17 22h1v1h-1z"/>
+    <g fill="#05080e" stroke="#47c6c2" stroke-width=".5" paint-order="stroke">
+      <path class="paw" d="M5 15v2H4v2h1v1h3v-1h1v-2H8v-2"/>
+      <path class="paw right" d="M11 15v2h-1v2h1v1h3v-1h1v-2h-1v-2"/>
+    </g>
+  </g>
+</svg>

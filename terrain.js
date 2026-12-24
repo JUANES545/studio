@@ -1,0 +1,184 @@
+import * as THREE from './vendor/three.module.min.js';
+
+const { clamp, degToRad } = THREE.MathUtils;
+const bogota = new THREE.Vector3(15.896, 6.5, 7.289);
+
+// The two meshes share a curved datum. Colombia has its own raised, gold surface.
+function addLand(scene, buffer, offset, colombia) {
+  const header = new DataView(buffer, offset);
+  const [count, faces, shore, borders] = [0, 4, 8, 12].map(i => header.getUint32(i, true));
+  offset += 16;
+  const points = new Int16Array(buffer, offset, count * 3);
+  offset += points.byteLength;
+  const indices = new Uint16Array(buffer, offset, faces + shore + borders);
+  const positions = new Float32Array(count * 3);
+  const heights = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const x = points[3 * i] / 128;
+    const z = points[3 * i + 2] / 128;
+    heights[i] = points[3 * i + 1] / 840;
+    const base = -(x * x + z * z) * .00085;
+    positions[3 * i] = x;
+    positions[3 * i + 1] = base + heights[i] + (colombia ? 3.3 : 0);
+    positions[3 * i + 2] = z;
+  }
+  const position = new THREE.BufferAttribute(positions, 3);
+  function indexed(start, end) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', position);
+    geometry.setIndex(new THREE.BufferAttribute(indices.subarray(start, end), 1));
+    return geometry;
+  }
+  const top = indexed(0, faces);
+  top.setAttribute('height', new THREE.BufferAttribute(heights, 1));
+  const material = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { gold: { value: colombia } },
+    vertexShader: `
+      attribute float height;
+      varying float altitude;
+      varying vec3 point;
+      void main() {
+        altitude = height;
+        point = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      uniform bool gold;
+      varying float altitude;
+      varying vec3 point;
+      void main() {
+        vec3 normal = normalize(cross(dFdx(point), dFdy(point)));
+        if (normal.y < 0.) normal = -normal;
+        float sun = max(0., dot(normal, vec3(-.76, .56, -.34)));
+        float peak = clamp(altitude / 4.5, 0., 1.);
+        vec3 seaBlue = vec3(.025,.16,.36) + sun * vec3(.07,.34,.39) + peak * vec3(.56,.43,.29);
+        vec3 ochre = vec3(.92,.55,.06) + sun * vec3(.16,.36,.16) + peak * vec3(.12,.14,.38);
+        float level = altitude * 1.4;
+        float width = max(.012, fwidth(level));
+        float contour = 1. - smoothstep(0., width, abs(fract(level + .5) - .5));
+        float ink = contour * smoothstep(.1,.4,level) * (1. - smoothstep(.35,.95,width));
+        gl_FragColor = vec4((gold ? ochre : seaBlue) + ink * vec3(.15,.21,.20), 1.);
+      }`
+  });
+  scene.add(new THREE.Mesh(top, material));
+  const walls = [];
+  for (let i = faces; i < faces + shore; i += 2) {
+    const a = indices[i], b = indices[i + 1];
+    const p = new THREE.Vector3().fromBufferAttribute(position, a);
+    const q = new THREE.Vector3().fromBufferAttribute(position, b);
+    const floor = (colombia ? 3.3 : 0) + 2.5;
+    const lowP = new THREE.Vector3(p.x, p.y - heights[a] - floor, p.z);
+    const lowQ = new THREE.Vector3(q.x, q.y - heights[b] - floor, q.z);
+    walls.push(p, q, lowQ, p, lowQ, lowP);
+  }
+  scene.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(walls),
+    new THREE.MeshBasicMaterial({ color: colombia ? 0x2850ac : 0x0b3971, side: THREE.DoubleSide })));
+  function outline(start, end, color, opacity) {
+    const line = new THREE.LineSegments(indexed(start, end),
+      new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+    line.position.y = .12;
+    scene.add(line);
+  }
+  outline(faces, faces + shore, colombia ? 0xfff7cb : 0x79eaff, .96);
+  outline(faces + shore, indices.length, colombia ? 0xffdf75 : 0x74dbff, .36);
+  return offset + indices.byteLength;
+}
+
+export async function createTerrain(canvas, context, connections, requestDraw, paused) {
+  const response = await fetch(new URL('./art/americas.bin', import.meta.url));
+  if (!response.ok) throw new Error(`Elevation model: HTTP ${response.status}`);
+  const data = await response.arrayBuffer();
+  const scene = new THREE.Scene();
+  const offset = addLand(scene, data, 0, false);
+  addLand(scene, data, offset, true);
+  const camera = new THREE.OrthographicCamera(-72, 72, 53, -53, 1, 500);
+  const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  const target = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  const events = new AbortController();
+  const { signal } = events;
+  let angle = 0, zoom = 1, tilt = 0, scroll = 0, focus = 0;
+  let yaw = 0, pitch = 38, scale = 1, dirty = true, drag;
+
+  function resize() {
+    const width = canvas.parentElement.clientWidth;
+    if (!width) return;
+    const ratio = Math.min(devicePixelRatio, width < 600 ? 1.75 : 1.5);
+    renderer.setSize(Math.round(width * ratio), Math.round(width * ratio * 106 / 144), false);
+    dirty = true;
+    requestDraw();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas.parentElement);
+  resize();
+  canvas.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    drag = { x: event.clientX, angle };
+    canvas.setPointerCapture(event.pointerId);
+  }, { signal });
+  canvas.addEventListener('pointermove', event => {
+    if (!event.isPrimary) return;
+    if (drag) {
+      angle = clamp(drag.angle + (event.clientX - drag.x) * .12, -18, 18);
+    } else if (!paused() && event.pointerType === 'mouse') {
+      tilt = 3 * (event.offsetY / canvas.clientHeight - .5);
+    }
+    requestDraw();
+  }, { signal });
+  canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
+  canvas.addEventListener('pointerleave', () => { tilt = 0; requestDraw(); }, { signal });
+  window.addEventListener('scroll', () => {
+    if (paused()) return;
+    scroll = clamp(window.scrollY / innerHeight, 0, 1) * 5;
+    requestDraw();
+  }, { signal, passive: true });
+
+  return {
+    control(action) {
+      if (action === 'left' || action === 'right') angle = clamp(angle + (action === 'left' ? -6 : 6), -18, 18);
+      if (action === 'in' || action === 'out') zoom = clamp(zoom + (action === 'in' ? .15 : -.15), .85, 1.5);
+      if (action === 'reset') {
+        angle = tilt = scroll = focus = 0;
+        zoom = 1;
+        target.set(0, 0, 0);
+      }
+    },
+    focus(x, selected) {
+      focus = x * 26;
+      zoom = selected ? 1.15 : 1;
+      target.copy(bogota).multiplyScalar(selected ? .45 : 0);
+    },
+    rest() { tilt = scroll = 0; },
+    draw(dt, instant) {
+      const heading = clamp(angle + focus, -20, 20);
+      const elevation = 38 + tilt + scroll;
+      const settled = Math.abs(heading - yaw) + Math.abs(elevation - pitch) +
+        Math.abs(zoom - scale) * 100 + center.distanceTo(target) < .01;
+      if (settled && !dirty) return;
+      const k = instant || drag ? 1 : 1 - Math.exp(-dt / 160);
+      yaw += (heading - yaw) * k;
+      pitch += (elevation - pitch) * k;
+      scale += (zoom - scale) * k;
+      center.lerp(target, k);
+      camera.position.setFromSphericalCoords(240, degToRad(90 - pitch), degToRad(12 + yaw)).add(center);
+      camera.lookAt(center);
+      camera.rotateZ(degToRad(-21));
+      camera.zoom = scale;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      const pin = bogota.clone().project(camera);
+      connections((1 + pin.x) * 720, (1 - pin.y) * 530);
+      dirty = false;
+    },
+    dispose() {
+      events.abort();
+      observer.disconnect();
+      scene.traverse(object => {
+        object.geometry?.dispose();
+        object.material?.dispose();
+      });
+      renderer.dispose();
+    }
+  };
+}

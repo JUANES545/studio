@@ -1,54 +1,25 @@
-<div align="center">
-
 # Studio
 
-**Juan Mejía — Native · Backend · Web**
+[Juan Mejía’s portfolio](https://juanes545.github.io/studio/) · [Browser checks](https://github.com/JUANES545/studio/actions/workflows/studio.yml)
 
-[![HTML](https://img.shields.io/badge/HTML-E34F26?style=flat-square&logo=html5&logoColor=white)]()
-[![CSS](https://img.shields.io/badge/CSS-1572B6?style=flat-square&logo=css3&logoColor=white)]()
-[![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=three.js&logoColor=white)]()
-[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-222?style=flat-square&logo=github&logoColor=white)](https://juanes545.github.io/studio/)
+Explore six projects from Bogotá, Colombia. Select a project icon or go straight to [Selected work](https://juanes545.github.io/studio/#work) for source code, downloads and the Unity demo. The paths illustrate the portfolio, not user locations.
 
----
+![Juan Mejía, software engineer in Bogotá, with a relief map of the Americas](art/studio.jpg)
 
-[Live site](https://juanes545.github.io/studio/)
+## How it works
 
-</div>
+The site is static HTML, CSS and JavaScript. There is no application build step. Each featured `article` in `index.html` supplies its heading, category, artwork and map coordinates. `studio.js` uses those entries for the filters, keyboard-accessible markers and project links. The academic project appears only in the list.
 
-Personal brand page and app downloads hub. Showcases projects and Android apps built by Juan Mejía — Android & software developer focused on tools that blur the line between software and hardware.
+`terrain.js` loads [Three.js r128](https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.min.js) and the terrain when the map enters view. Drag horizontally or use the rotation and zoom buttons. Pause stops travel and particles. Reduced motion starts paused. Data Saver, unavailable WebGL 2 and context loss leave the static map and project navigation available. Without JavaScript the full catalog and contact links remain in the document.
 
-## Tech stack
+## Terrain and artwork
 
-- Plain HTML + CSS + JavaScript — single file (`index.html`)
-- [Three.js r128](https://threejs.org/) via CDN for the animated particle background
-- Hosted on GitHub Pages
+- [Natural Earth 1:50m Admin 0 countries](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_0_countries.geojson), public domain. The model includes mainland and island polygons in the Americas, including French Guiana. The coast is simplified and small islands are generalized.
+- [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) in Terrarium format at zoom 4. Heights in metres are `256 × R + G + B / 256 − 32768`, averaged over a 3 × 3 sample and clamped at sea level. [Source credits and licenses](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) also appear in the page footer.
+- `art/americas.bin` contains the land and Colombia, in that order. Each block starts with four little-endian uint32 counts (vertices, triangle indices, shore indices, border indices). Each vertex is three int16 values: east × 128, metres, south × 128. East is `(longitude + 90) × cos(0.77 × latitude)` in degrees, south is `12 − latitude`. The three index lists use uint16. The model uses constrained triangulation of grid-clipped polygons. The poster and social image use the same projected geometry. Curvature, vertical scale and Colombia’s lift are artistic, not survey measurements.
+- The Stolas and Superior illustrations are still frames from [my public profile](https://github.com/JUANES545/JUANES545/tree/main/profile), also the source of the secret-level cat. The project icons and Amon banner come from their linked repositories. [Amon View](https://github.com/JUANES545/amon-view) is a fork of [WindowScatter](https://github.com/RuoChen5251/WindowScatter).
+- [Space Grotesk](art/OFL.txt) and [Three.js](vendor/three-LICENSE.txt) are served locally.
 
-## Run locally
+## Publishing
 
-```bash
-open index.html
-```
-
-No build step, no server, no dependencies to install.
-
-## Add a project card
-
-Copy an existing `.card` block inside the Projects grid and update the `href`, emoji, title, description, and tags.
-
-## Add an app card
-
-Copy an existing `.app-card` block inside the Apps grid. Set the download link to:
-
-```
-https://github.com/JUANES545/<repo>/releases/latest
-```
-
-## Deploy
-
-```bash
-git checkout master
-git merge develop
-git push
-```
-
-GitHub Pages publishes automatically within ~1 minute after every push to `master`.
+GitHub Pages serves the root of `master` at `/studio/`. Keep paths relative. Review the **Studio** workflow’s `studio-screens` artifact before promoting a feature through `develop` to `master`. The workflow runs Chrome with software WebGL, checks pixels from the isolated canvas and poster, exercises keyboard, touch, filters, reduced motion and context loss, and records automated accessibility findings. These checks do not measure physical GPU performance or replace screen reader testing.

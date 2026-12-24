@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1060" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="water">
+      <stop stop-color="#11487a"/>
+      <stop offset=".58" stop-color="#08274c"/>
+      <stop offset="1" stop-color="#050d1b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fade">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="edge"><ellipse fill="url(#fade)" cx="720" cy="530" rx="720" ry="530"/></mask>
+    <pattern id="grid" width="94" height="94" patternUnits="userSpaceOnUse">
+      <path d="M0 94V0H94" stroke="#4089b1" stroke-width="1.6" fill="none"/>
+      <circle r="3" fill="#98fbff"/>
+      <circle cx="47" cy="47" r="1.6" fill="#60cfff"/>
+    </pattern>
+  </defs>
+  <ellipse cx="720" cy="530" rx="720" ry="530" fill="url(#water)"/>
+  <g mask="url(#edge)">
+    <g transform="translate(850 535) rotate(-14) scale(1 .68)">
+      <rect x="-1100" y="-1100" width="2200" height="2200" fill="url(#grid)" opacity=".58"/>
+      <g fill="none" stroke="#51cfff">
+        <circle r="202" opacity=".54" stroke-dasharray="3 8" stroke-width="3"/>
+        <circle r="392" opacity=".45"/>
+        <circle r="406" stroke-width="6" stroke-dasharray="1 11"/>
+        <circle r="594" opacity=".38"/>
+        <circle r="786" stroke-dasharray="8 12" opacity=".6"/>
+      </g>
+    </g>
+  </g>
+</svg>
