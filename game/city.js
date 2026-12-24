@@ -264,11 +264,11 @@ export function createCity(canvas, context, sim, stops) {
   const camera = new T.PerspectiveCamera(43,1,.2,160);
   scene.background = new T.Color(0x7186b6);
   scene.fog = new T.FogExp2(0x667cb0,.012);
-  scene.add(new T.HemisphereLight(0xfff8f4,0x9183c5,.81));
-  const key = new T.DirectionalLight(0xffe5cd, .96);
+  scene.add(new T.HemisphereLight(0xe5f3ff,0x9183c5,.65));
+  const key = new T.DirectionalLight(0xffe5cd, .79);
   key.position.set(-5,9,6);
   scene.add(key);
-  const rim = new T.DirectionalLight(0x8ceaff,.53);
+  const rim = new T.DirectionalLight(0x8ceaff,.46);
   rim.position.set(4,3,-8);
   scene.add(rim);
   let seed = 545;
@@ -314,8 +314,9 @@ export function createCity(canvas, context, sim, stops) {
     focus.x += (car.x + (reduced ? 0 : car.vx*.1) - focus.x)*smooth;
     focus.z += (car.z + (reduced ? 0 : car.vz*.1) - focus.z)*smooth;
     focus.y = .9 + car.y*.5;
-    camera.position.set(focus.x+7.9*dist,focus.y+(5.9+zoom*5)*dist,focus.z+8.1*dist);
-    camera.lookAt(focus.x,focus.y,focus.z-1.5);
+    const parked = 1-zoom;
+    camera.position.set(focus.x+8.4*dist,focus.y+(4.6+zoom*6.3)*dist,focus.z+8.8*dist);
+    camera.lookAt(focus.x,focus.y+1.78*parked*dist,focus.z-1.5);
     // Cut away only foreground roofs and palms crossing the sightline to the coupe.
     for (const group of [...buildings,...palms]) {
       const x = group.position.x-car.x, z = group.position.z-car.z;

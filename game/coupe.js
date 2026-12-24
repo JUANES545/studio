@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { model, decal, texture } from './model.js';
 import { ground } from './physics.js';
 
-const silver = 0xe0e8f3, edge = 0xfaffff, steel = 0x8097ac, black = 0x111425;
+const silver = 0xb8c7d9, edge = 0xe2ecff, steel = 0x63798e, black = 0x111425;
 const glass = 0x183957, reflection = 0x5786a6, gold = 0xffad34, cyan = 0x58faff;
 const axle = Math.PI / 2;
 
@@ -20,11 +20,11 @@ export function coupe(scene) {
   ];
   for (let i = 1; i < sections.length; i++) {
     const [z, w, h] = sections[i - 1], [end, width, height] = sections[i];
-    m.face(silver, [-w + .14,h,z], [w - .14,h,z], [width - .14,height,end], [-width + .14,height,end]);
+    m.face(i===4 ? black : silver, [-w + .14,h,z], [w - .14,h,z], [width - .14,height,end], [-width + .14,height,end]);
     for (const s of [-1, 1]) {
       m.face(edge, [s * (w - .14),h,z], [s * w,h - .12,z],
         [s * width,height - .12,end], [s * (width - .14),height,end]);
-      m.face(i === 4 ? steel : silver, [s * w,h - .12,z], [s * w,.45,z],
+      m.face(i === 4 ? black : silver, [s * w,h - .12,z], [s * w,.45,z],
         [s * width,.45,end], [s * width,height - .12,end]);
       m.face(black, [s * w,.45,z], [s * (w - .11),.26,z],
         [s * (width - .11),.26,end], [s * width,.45,end]);
@@ -35,7 +35,7 @@ export function coupe(scene) {
   m.box(black, 0,.67,2.57, 2.46,.79,.13);
   m.box(steel, 0,.49,2.64, 2.45,.16,.15);
   m.box(black, 0,.3,2.57, 2.35,.17,.25);
-  m.box(silver, 0,1.87,.24, 1.92,.09,1.17);
+  m.box(silver, 0,1.87,.24, 1.15,.09,1.17);
   m.face(glass, [-1.15,1.07,-1.24], [1.15,1.07,-1.24], [.96,1.87,-.34], [-.96,1.87,-.34]);
   m.face(glass, [-.96,1.88,.82], [.96,1.88,.82], [1.12,1.14,1.94], [-1.12,1.14,1.94]);
   for (let i = 0; i < 7; i++) {
@@ -49,6 +49,9 @@ export function coupe(scene) {
   for (let i = -2; i <= 2; i++) m.box(black, i * .086,.8,2.67, .043,.118,.015);
 
   for (const s of [-1, 1]) {
+    m.box(0x59312e, s*.57,1.27,.43, .78,.81,.26,-.16);
+    m.box(0x9f4a30, s*.57,1.6,.51, .54,.27,.32,-.16);
+    m.box(0x763828, s*.57,1.12,-.11, .8,.16,.88);
     m.box(black, s * 1.31,.62,0, .04,.12,4.3);
     m.box(gold, s * 1.334,.68,0, .026,.04,4.2);
     m.box(edge, s * 1.27,.33,0, .18,.12,2.13);
@@ -66,7 +69,10 @@ export function coupe(scene) {
     door.face(glass, [s * .71,-.82,-1.14], [s * .4,0,-.32], [s * .4,0,.77], [s * .71,-.82,.93]);
     door.face(reflection, [s * .426,-.04,-.28], [s * .426,-.04,.06], [s * .69,-.73,-.49], [s * .69,-.73,-.78]);
     door.box(edge, s * .2,.01,.23, .46,.07,1.15);
-    door.box(silver, s * .745,-1.12,-.1, .115,.64,2.04);
+    door.box(silver, s * .745,-1.12,-.1, .115,.7,2.04);
+    door.box(steel, s * .69,-1.45,-.1, .14,.09,2.04);
+    door.box(steel, s * .55,-.4,.855, .085,.86,.11,.2,0,s*.36);
+    door.box(steel, s * .55,-.4,-.72, .08,1.17,.08,.79,0,s*.36);
     door.box(black, s * .81,-1.16,.62, .035,.09,.36);
     door.box(black, s * .75,-.8,-.1, .08,.08,2.08);
     door.box(silver, s * .96,-.67,-.83, .37,.18,.26);

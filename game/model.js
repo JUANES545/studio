@@ -15,12 +15,12 @@ export function model() {
     colors.push(paint.r, paint.g, paint.b);
   }
   function face(color, a, b, c, d) {
-    paint.set(color);
+    paint.set(color).convertSRGBToLinear();
     vertex(...a); vertex(...b); vertex(...c);
     if (d) { vertex(...c); vertex(...d); vertex(...a); }
   }
   function shape(geometry, color, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) {
-    paint.set(color);
+    paint.set(color).convertSRGBToLinear();
     matrix.makeRotationFromEuler(rotation.set(rx, ry, rz));
     matrix.scale(point.set(w, h, d));
     matrix.setPosition(x, y, z);

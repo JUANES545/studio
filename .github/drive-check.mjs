@@ -44,7 +44,7 @@ async function open(width, height, options = {}, mode = 'drive') {
   await page.evaluate(() => document.fonts.ready);
   assert.deepEqual(await page.locator('details').evaluateAll(nodes => nodes.map(n => n.id)), slugs);
   if (mode === 'drive') {
-    await page.locator('#hud').waitFor();
+    await page.locator('#route').waitFor();
     await page.evaluate(async () => { window.readDrive = (await import('./drive.js')).telemetry; });
     await wait(() => window.readDrive().calls > 0);
   }
@@ -170,7 +170,8 @@ try {
     Object.defineProperty(navigator,'getGamepads',{value:()=>[window.pad]});
     dispatchEvent(new Event('gamepadconnected'));
   });
-  await wait(() => window.readDrive().time > 0);
+  const connected = (await state()).time;
+  await page.waitForFunction(t => window.readDrive().time > t,connected);
   await page.evaluate(() => { window.pad.axes[0]=.62; window.pad.buttons[7].value=.9; });
   await wait(() => window.readDrive().angle>.1 && window.readDrive().speed>2);
   await page.evaluate(() => { window.pad.buttons[3].pressed=true; });
