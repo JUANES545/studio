@@ -21,7 +21,7 @@ The six map entries use `#stolas`, `#superior`, `#amon`, `#deck`, `#agent` and `
 - `art/americas.bin` contains the land and Colombia, in that order. Each block starts with four little-endian uint32 counts (vertices, triangle indices, shore indices, border indices). Each vertex is three int16 values: east × 128, metres, south × 128. East is `(longitude + 90) × cos(0.77 × latitude)` in degrees, south is `12 − latitude`. The three index lists use uint16. The model uses constrained triangulation of grid-clipped polygons. The poster and social image use the same projected geometry. Curvature, vertical scale and Colombia’s lift are artistic, not survey measurements.
 - The Stolas and Superior illustrations are still frames from [my public profile](https://github.com/JUANES545/JUANES545/tree/main/profile), also the source of the secret-level cat. The project icons and Amon banner come from their linked repositories. The DeckBridge illustration diagrams playback over HTTPS, not a screenshot. [Amon View](https://github.com/JUANES545/amon-view) is a fork of [WindowScatter](https://github.com/RuoChen5251/WindowScatter).
 - [Space Grotesk](art/OFL.txt) and [Three.js](vendor/three-LICENSE.txt) are served locally.
-- `art/arrival.webp` is a lazy-loaded copy of `arrival.png` from the [Cordillera Drive browser run](https://github.com/JUANES545/studio/actions/runs/51557388761), resized to 1120 × 700.
+- `art/arrival.webp` is a lazy-loaded copy of `arrival.png` from the [Cordillera Drive browser run](https://github.com/JUANES545/studio/actions/runs/51563495710), resized to 1120 × 700. See [vehicle credits](game/README.md#vehicle-asset) for the DeLorean model and textures.
 
 ## Publishing
 
