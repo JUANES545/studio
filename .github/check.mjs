@@ -142,7 +142,7 @@ async function checkRoundTrip(page, name) {
   await page.locator('#catalog').waitFor();
   const stops = await page.locator('#catalog details').evaluateAll(entries => entries.map(el => ({
     id: el.id, title: el.querySelector('summary').textContent,
-    source: el.querySelector('a[href^="https://github.com/"]').href
+    source: el.querySelector(':scope > a[href^="https://github.com/"]').href
   })));
   assert.deepEqual(stops, projects);
   await capture(page, `${name}-game-catalog`);
