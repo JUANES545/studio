@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 
 const url = 'http://127.0.0.1:8080/studio/game/';
+const gameSource = 'https://github.com/JUANES545/studio/tree/master/game';
 const out = 'drive-screens';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({
@@ -52,6 +53,9 @@ async function open(width, height, options = {}, mode = 'drive') {
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   assert.deepEqual(await page.locator('details').evaluateAll(nodes => nodes.map(n => n.id)), slugs);
+  assert.doesNotMatch(await page.content(), /WebJuan|PortfolioGame|\bUnity\b|Portfolio Game/i);
+  assert.equal(await page.locator('#game summary').textContent(),'Cordillera Drive');
+  assert.deepEqual(await page.locator('#game a').evaluateAll(links => links.map(a => a.href)),[gameSource]);
   if (mode === 'drive') {
     await page.locator('#route').waitFor();
     await page.evaluate(async () => { window.readDrive = (await import('./drive.js')).telemetry; });
@@ -353,7 +357,8 @@ try {
     assert.equal(await page.locator('details:visible').count(),10);
     await page.locator('#game summary').focus();
     await press('Enter');
-    await page.locator('#game a[href="https://juanes545.github.io/WebJuan/"]').waitFor();
+    await page.locator(`#game[open] a[href="${gameSource}"]`).waitFor();
+    assert.equal(await page.locator('.home').getAttribute('href'),'../');
     await reflow();
     await shot(mode);
     if (mode==='fallback') await access(mode);

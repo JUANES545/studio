@@ -1,6 +1,6 @@
 # Cordillera Drive
 
-Start above a Bogotá intersection in the DeLorean from my Unity project. Follow the cable cars toward Monserrate, pass the Stolas theater or find the record shop at Vinilos. Each storefront shares its name, position and links with the native project index in `index.html`. Select **Projects** to skip the drive, park at any of the ten stops or contact Juan Mejía, Senior Software Engineer. The index also works without JavaScript or WebGL 2. Studio serves this folder at `/studio/game/`.
+Start above a Bogotá intersection in a hovering DeLorean. Follow the cable cars toward Monserrate, pass the Stolas theater or find the record shop at Vinilos. Each storefront shares its name, position and links with the native project index in `index.html`. Select **Projects** to skip the drive, park at any of the ten stops or contact Juan Mejía, Senior Software Engineer. The index also works without JavaScript or WebGL 2. [Play Cordillera Drive](https://juanes545.github.io/studio/game/) or browse the [Three.js source](https://github.com/JUANES545/studio/tree/master/game).
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
@@ -18,9 +18,9 @@ Open the map to start bowling, score a goal, jump the stripe or scatter coffee c
 
 ## Implementation
 
-`drive.js` maps input to the 90 Hz simulation in `physics.js`. It adapts the [Unity controller](https://github.com/JUANES545/PortfolioGame/blob/master2/Assets/Scripts/HoverController.cs) and [Prototype 1 scene](https://github.com/JUANES545/PortfolioGame/blob/master2/Assets/Scenes/Prototype%201.unity). Four corner probes sample the ramp height field. Their compression and velocity relative to the slope drive lift, pitch and roll. With a 1,000 kg chassis and 12,500 N per support at full compression, the 2 m springs balance gravity at about 1.61 m. The center probe cuts thrust and lateral grip above 5 m while allowing rotation. The model uses damped angular motion rather than a full Unity rigid body. Turbo multiplies thrust by 2.5 before the circuit’s 36 m/s speed cap. The jump impulse adds 9 m/s. Disc impulses transfer momentum to pins, crates and the ball. The [classic WebJuan build](https://juanes545.github.io/WebJuan/) remains separate.
+`drive.js` maps input to the 90 Hz simulation in `physics.js`. Four corner probes sample the ramp height field. Their compression and velocity relative to the slope drive lift, pitch and roll. With a 1,000 kg chassis and 12,500 N per support at full compression, the 2 m springs balance gravity at about 1.61 m. The center probe cuts thrust and lateral grip above 5 m while allowing rotation. The model uses damped angular motion. Turbo multiplies thrust by 2.5 before the circuit’s 36 m/s speed cap. The jump impulse adds 9 m/s. Disc impulses transfer momentum to pins, crates and the ball.
 
-`city.js`, `courtyard.js` and `streets.js` build the city locally. `model.js` merges painted triangles by block or moving part so Three.js can cull whole blocks. The drawing buffer caps at 2.2 million pixels and 1.65 DPR. No application build, CDN or Unity runtime is required. Serve the parent Studio directory with its [Three.js r128](../vendor/three-LICENSE.txt), [Space Grotesk](../art/OFL.txt) and project icons intact.
+`city.js`, `courtyard.js` and `streets.js` build the city locally. `model.js` merges painted triangles by block or moving part so Three.js can cull whole blocks. The drawing buffer caps at 2.2 million pixels and 1.65 DPR. No application build or CDN is required. Serve the parent Studio directory with its [Three.js r128](../vendor/three-LICENSE.txt), [Space Grotesk](../art/OFL.txt) and project icons intact.
 
 ## Vehicle asset
 

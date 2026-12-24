@@ -321,14 +321,14 @@ article:nth-of-type(even) > img { order: -1; }
 .pair .actions { margin-top: .75rem; }
 .tech { color: var(--cyan); margin-block: 1rem; }
 article:target h3 { color: var(--gold); }
-.classic { margin-top: .55rem; }
 .academic h3 { font-size: clamp(2rem, 3vw, 3rem); align-self: start; }
 .academic dl, .academic dd { margin: 0; }
 .academic dl { display: grid; gap: 1.45rem; }
 .academic dt { font-size: 1.2rem; font-weight: 600; }
 .academic dd { color: var(--mist); margin-top: .25rem; max-width: 54ch; }
 .academic dl > div, #cat { scroll-margin-top: 4rem; }
-.academic :target a, #cat:target { color: var(--gold); }
+.academic :target a { color: var(--gold); }
+#cat:target { background: var(--gold); }
 footer { background: rgb(11 28 50 / .54); padding-block: 5rem 5rem; }
 footer p { margin-top: 1.5rem; }
 #copy { background: var(--button); }

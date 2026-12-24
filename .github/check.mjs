@@ -141,18 +141,28 @@ async function checkAccess(page, name) {
   for (const item of violations) errors.push(`${name}: ${item.id}: ${item.nodes.map(n => n.target).join(', ')}`);
 }
 
+async function checkGameLinks(page) {
+  assert.doesNotMatch(await page.content(), /WebJuan|PortfolioGame|\bUnity\b|Portfolio Game/i);
+  assert.equal(await page.locator('a[href="./game/"]').count(), 2);
+  assert.equal(await page.locator('.drive').getAttribute('href'), './game/');
+  assert.equal(await page.locator('#game h3').innerText(), 'Cordillera Drive');
+  assert.deepEqual(await page.locator('#game a').evaluateAll(links => links.map(a => a.href)),
+    [`${url}game/`, 'https://github.com/JUANES545/studio/tree/master/game']);
+  assert.equal(await page.locator('#game #cat').getAttribute('href'), './game/');
+}
+
 async function checkRoundTrip(page, name) {
   const projects = await page.locator('[data-category]').evaluateAll(entries => entries.map(el => ({
     id: el.id,
     title: el.querySelector('h3, dt').textContent.replace(' ↗', ''),
-    source: el.querySelector(el.id === 'game' ? '.classic a[href^="https://github.com/"]' : '.actions a[href^="https://github.com/"]:last-child, dt a').href
+    source: el.querySelector('.actions a[href^="https://github.com/"]:last-child, dt a').href
   })));
   const image = page.locator('#game > img');
   assert.equal(await image.getAttribute('loading'), 'lazy');
   await page.locator('#game').evaluate(el => el.scrollIntoView({ block: 'center' }));
   await image.evaluate(el => el.decode());
   await capture(page, `${name}-game-article`);
-  await page.locator('.drive').click();
+  await page.locator(name === 'desktop' ? '.drive' : '#cat').click();
   await page.waitForURL(`${url}game/`);
   await page.locator('#projects').click();
   await page.locator('#catalog').waitFor();
@@ -180,8 +190,7 @@ try {
     assert(await canvas.evaluate(el => el.getContext('webgl2').getContextAttributes().preserveDrawingBuffer));
     assert.match(await page.title(), /Senior Software Engineer/);
     assert.equal(await page.locator('.role').innerText(), 'Senior Software Engineer');
-    assert.equal(await page.locator('a[href="./game/"]').count(), 2);
-    assert.equal(await page.locator('#cat').getAttribute('href'), 'https://juanes545.github.io/WebJuan/');
+    await checkGameLinks(page);
     assert.deepEqual(await page.locator('[data-category]').evaluateAll(items => items.map(el => el.id)),
       ['stolas','superior','amon','deck','agent','game','focus','solventa','solventa-web','vinilos']);
     console.log(name, 'deferred images', await page.evaluate(() =>
@@ -254,9 +263,16 @@ try {
       assert.equal(await page.locator('.pair').isVisible(), category !== 'web');
     }
     assert.equal(await page.locator('article a[href$="/releases/latest"]').count(), 5);
-    await page.locator('[data-filter="desktop"]').click();
-    await page.evaluate(() => { location.hash = 'cat'; });
-    await page.locator('#cat').waitFor();
+    await page.getByRole('button', { name: 'Cordillera Drive', exact: true }).click();
+    assert.equal(await page.locator('#selection .detail').getAttribute('href'), '#game');
+    assert.equal(await page.locator('#selection .try').evaluate(el => el.href), `${url}game/`);
+    for (const hash of ['cat', 'game']) {
+      await page.locator('[data-filter="desktop"]').click();
+      assert(await page.locator('#game').isHidden());
+      await page.evaluate(id => { location.hash = id; }, hash);
+      await page.locator(`#${hash}:target`).waitFor();
+      assert(await page.locator('#game #cat').isVisible());
+    }
     await page.locator('#motion').click();
     await page.locator('#andes').waitFor();
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -301,6 +317,7 @@ try {
       };
     });
     await fallback.goto(url);
+    await checkGameLinks(fallback);
     await fallback.getByText(/Static map/).waitFor({ timeout: 10000 });
     await capture(fallback, `fallback-${width}`);
     await checkPixels(fallback, '.relief', `static-${width}`);
@@ -311,6 +328,7 @@ try {
     await fallback.close();
   }
   const plain = await open(320, 800, { javaScriptEnabled: false });
+  await checkGameLinks(plain);
   await checkWidth(plain);
   assert.equal(await plain.locator('article:visible').count(), 6);
   assert(await plain.locator('.relief').isVisible());
