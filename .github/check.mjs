@@ -18,7 +18,8 @@ async function open(width, height, options = {}) {
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
   page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
   page.on('request', request => {
-    if (request.url().startsWith(`${url}game/`)) errors.push(`Game loaded before navigation: ${request.url()}`);
+    if (request.url().startsWith(`${url}game/`) && !request.isNavigationRequest() &&
+        !page.url().startsWith(`${url}game/`)) errors.push(`Game loaded before navigation: ${request.url()}`);
   });
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
@@ -124,6 +125,36 @@ async function checkAccess(page, name) {
   for (const item of violations) errors.push(`${name}: ${item.id}: ${item.nodes.map(n => n.target).join(', ')}`);
 }
 
+async function checkRoundTrip(page, name) {
+  const projects = await page.locator('[data-category]').evaluateAll(entries => entries.map(el => ({
+    id: el.id,
+    title: el.querySelector('h3, dt').textContent.replace(' ↗', ''),
+    source: el.querySelector(el.id === 'game' ? '.classic a[href^="https://github.com/"]' : '.actions a[href^="https://github.com/"]:last-child, dt a').href
+  })));
+  const image = page.locator('#game > img');
+  assert.equal(await image.getAttribute('loading'), 'lazy');
+  await page.locator('#game').evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await image.evaluate(el => el.decode());
+  await capture(page, `${name}-game-article`);
+  await page.locator('.drive').click();
+  await page.waitForURL(`${url}game/`);
+  await page.locator('#projects').click();
+  await page.locator('#catalog').waitFor();
+  const stops = await page.locator('#catalog details').evaluateAll(entries => entries.map(el => ({
+    id: el.id, title: el.querySelector('summary').textContent,
+    source: el.querySelector('a[href^="https://github.com/"]').href
+  })));
+  assert.deepEqual(stops, projects);
+  await capture(page, `${name}-game-catalog`);
+  await page.getByRole('link', { name: 'Contact', exact: true }).click();
+  await page.waitForURL(`${url}#contact`);
+  await page.waitForFunction(() => {
+    const rect = document.querySelector('#email').getBoundingClientRect();
+    return rect.top > 0 && rect.bottom <= innerHeight;
+  });
+  await capture(page, `${name}-return`);
+}
+
 try {
   for (const [name, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844], ['tablet', 768, 1024]]) {
     const phone = name === 'mobile';
@@ -211,6 +242,11 @@ try {
     await page.locator('.relief').waitFor();
     assert(await page.locator('.tools').isHidden());
     await page.close();
+    if (name !== 'tablet') {
+      const trip = await open(width, height, { hasTouch: phone, isMobile: phone });
+      await checkRoundTrip(trip, name);
+      await trip.close();
+    }
   }
   const page = await open(1440, 900, { reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'Resume motion' }).waitFor();

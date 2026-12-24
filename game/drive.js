@@ -1,0 +1,328 @@
+import { simulation, trials } from './physics.js';
+
+const $ = selector => document.querySelector(selector);
+const canvas = $('#city'), catalog = $('#catalog'), dialog = $('dialog');
+const stops = [...catalog.querySelectorAll('details')].map(item => Object.assign(item, {
+  x: Number(item.dataset.x), z: Number(item.dataset.z)
+}));
+const sim = simulation(stops);
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const keys = new Set(), pointers = new Map();
+const controls = new AbortController();
+const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: controls.signal });
+const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space'];
+const down = (...names) => names.some(name => keys.has(name) || [...pointers.values()].includes(name));
+let city, frame, last, lastDraw = 0, accumulator = 0, dirty = true, snap = true, lastZone, lastScore = -1;
+let padButtons = [], padReleased = true, started = false;
+const panels = [$('#help'), $('#courses'), $('#list')];
+const touch = matchMedia('(any-pointer: coarse), (max-width: 58rem)');
+
+function clearInput() {
+  keys.clear();
+  pointers.clear();
+  for (const button of document.querySelectorAll('.held')) button.classList.remove('held');
+  padReleased = false;
+  last = undefined;
+  accumulator = 0;
+}
+
+function panel(which, title, stop) {
+  clearInput();
+  for (const element of panels) element.hidden = element.id !== which;
+  $('#title').textContent = title;
+  if (which === 'list') {
+    for (const item of stops) item.open = item === stop;
+  }
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  if (stop) {
+    stop.querySelector('summary').focus({ preventScroll: true });
+    stop.scrollIntoView({ block: 'center' });
+  } else $('#close').focus();
+}
+
+function resume() {
+  dialog.close();
+  clearInput();
+  canvas.focus({ preventScroll: true, focusVisible: false });
+  dirty = true;
+  wake();
+}
+
+function park(zone) {
+  sim.park(zone);
+  snap = dirty = true;
+  started = true;
+  resume();
+}
+
+function interact() {
+  const zone = sim.nearby();
+  if (!zone) return;
+  if (zone.goal) park(zone);
+  else panel('list','Projects',zone);
+}
+
+function toggle() {
+  sim.car.hover = !sim.car.hover;
+  $('#hover').setAttribute('aria-pressed',String(sim.car.hover));
+  dirty = true;
+  wake();
+}
+
+const actions = {
+  KeyP: () => panel('help','Paused'), Escape: () => panel('help','Paused'),
+  KeyI: () => panel('list','Projects'), KeyM: () => panel('courses','Four trials'),
+  Enter: interact, KeyH: toggle, Space: () => sim.jump(),
+  KeyR: () => { sim.recover(); snap = dirty = true; clearInput(); wake(); }
+};
+
+function gamepad() {
+  const pad = navigator.getGamepads && [...navigator.getGamepads()].find(p => p?.mapping === 'standard');
+  if (!pad) {
+    padButtons = [];
+    return null;
+  }
+  const held = pad.buttons.map(b => b.pressed);
+  const pressed = i => held[i] && !padButtons[i];
+  if (pressed(9)) dialog.open ? resume() : actions.KeyP();
+  else if (dialog.open) {
+    if (pressed(1)) resume();
+    else if (pressed(0)) document.activeElement.click();
+    else if (pressed(12) || pressed(13)) {
+      const items = [...dialog.querySelectorAll('button, summary, a')].filter(el => el.getClientRects().length);
+      const next = items.indexOf(document.activeElement)+(held[12] ? -1 : 1);
+      items[(next+items.length)%items.length]?.focus();
+    }
+  } else if (padReleased) {
+    if (pressed(0)) interact();
+    else if (pressed(2)) sim.jump();
+    else if (pressed(3)) toggle();
+    else if (pressed(8)) actions.KeyR();
+  }
+  padButtons = held;
+  const axis = value => Math.abs(value) > .16 ? value : 0;
+  const gas = axis(pad.buttons[7].value - pad.buttons[6].value) || -axis(pad.axes[1]);
+  const turn = axis(pad.axes[0]);
+  if (!gas && !turn && !held.some(Boolean)) padReleased = true;
+  return padReleased ? { gas, turn, turbo: held[5] } : {};
+}
+
+function marker(zone) {
+  const trial = Boolean(zone.goal);
+  const node = document.createElementNS('http://www.w3.org/2000/svg', trial?'rect':'circle');
+  node.setAttribute('transform',`translate(${zone.x} ${zone.z})`);
+  node.setAttribute('fill', trial?'#ffdb5c':'#76eeff');
+  if (trial) {
+    for (const [name,value] of Object.entries({x:-4,y:-4,width:8,height:8})) node.setAttribute(name,value);
+  } else node.setAttribute('r',3.5);
+  $('#markers').append(node);
+  return node;
+}
+
+function hud() {
+  const { car, won } = sim;
+  const speed = String(Math.round(car.speed*3.6));
+  if ($('#speed').textContent !== speed) $('#speed').textContent = speed;
+  $('#car').setAttribute('transform',`translate(${car.x} ${car.z}) rotate(${car.angle*180/Math.PI})`);
+  const zone = sim.nearby();
+  if (lastZone === zone && lastScore === won.size && !dirty) return;
+  lastZone = zone;
+  lastScore = won.size;
+  $('#hover').setAttribute('aria-pressed',String(car.hover));
+  $('#score').textContent = `${won.size}/4 trials`;
+  for (const t of trials) {
+    t.button.textContent = `${won.has(t.id)?'✓ ':''}${t.name} · ${t.goal}`;
+    t.marker.setAttribute('fill',won.has(t.id)?'#80ffa2':'#ffdb5c');
+  }
+  $('#action').hidden = !zone;
+  const status = $('#status');
+  if (zone?.goal) {
+    status.textContent = won.size === trials.length ? 'All four complete! A hummingbird joined you.'
+      : `${zone.name} · ${won.has(zone.id)?'Complete':zone.goal}`;
+    $('#action span').textContent = 'Retry trial';
+  } else if (zone) {
+    status.textContent = '';
+    $('#action span').textContent = `Visit ${zone.querySelector('summary').textContent}`;
+  } else {
+    status.textContent = started ? '' : touch.matches ? 'Drive to the cyan circle' : 'WASD or arrows to drive · Shift for turbo · Space to jump';
+  }
+}
+
+function wake() {
+  if (!frame && city && !document.hidden) frame = requestAnimationFrame(loop);
+}
+
+function loop(now) {
+  frame = undefined;
+  if (document.hidden) return;
+  const pad = gamepad();
+  if (dialog.open) {
+    if (pad) wake();
+    return;
+  }
+  const input = {
+    gas: Number(down('KeyW','ArrowUp')) - Number(down('KeyS','ArrowDown')) || pad?.gas || 0,
+    turn: Number(down('KeyD','ArrowRight')) - Number(down('KeyA','ArrowLeft')) || pad?.turn || 0,
+    turbo: down('ShiftLeft','ShiftRight') || pad?.turbo || false
+  };
+  if (!started && (input.gas || input.turn)) started = dirty = true;
+  const reduced = motion.matches;
+  const dt = Math.min(.1, (now-(last ?? now))/1000);
+  last = now;
+  accumulator += dt;
+  const step = 1/90;
+  while (accumulator >= step) {
+    sim.step(step,input,reduced);
+    accumulator -= step;
+  }
+  const car = sim.car;
+  const active = input.gas || input.turn || car.speed > .02 || Math.abs(car.vy) > .02 ||
+    Math.abs(car.lift-(car.hover?1.85:0)) > .01 || (!car.hover && car.parked < .8) ||
+    sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
+  if (dirty || active || (!reduced && now-lastDraw >= 1000/24)) {
+    city.render(dt,reduced,snap);
+    lastDraw = now;
+    hud();
+    snap = dirty = false;
+  }
+  if (!reduced || active || pad) wake();
+  else last = undefined;
+}
+
+function fallback(message) {
+  cancelAnimationFrame(frame);
+  controls.abort();
+  if (dialog.open) dialog.close();
+  city?.dispose();
+  city = undefined;
+  canvas.hidden = $('nav').hidden = $('#hud').hidden = true;
+  document.body.classList.remove('playing');
+  $('#fallback').hidden = false;
+  $('#fallback').textContent = message;
+  for (const b of catalog.querySelectorAll('button')) b.remove();
+  $('#fallback').after(catalog);
+}
+
+function bind() {
+  for (const stop of stops) {
+    marker(stop);
+    const b = document.createElement('button');
+    b.textContent = 'Park here';
+    listen(b,'click',() => park(stop));
+    stop.append(b);
+  }
+  for (const trial of trials) {
+    trial.marker = marker(trial);
+    trial.button = document.createElement('button');
+    trial.button.id = trial.id;
+    $('#courses').append(trial.button);
+    listen(trial.button,'click',() => park(trial));
+  }
+  for (const [selector,code] of Object.entries({
+    '#guide':'KeyP','#projects':'KeyI','#browse':'KeyI','#route':'KeyM',
+    '#trials':'KeyM','#hover':'KeyH','#reset':'KeyR','#action':'Enter'
+  })) listen($(selector),'click',() => {
+    actions[code]();
+    if (!dialog.open) canvas.focus({preventScroll:true,focusVisible:false});
+  });
+  listen($('#close'),'click',resume);
+  listen(dialog,'cancel',event => { event.preventDefault(); resume(); });
+  listen(window,'keydown',event => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const key = event.code;
+    if (dialog.open) {
+      if (key === 'KeyP' && !event.repeat) resume();
+      return;
+    }
+    if ((key==='Enter' || key==='Space') && event.target.closest('a,button,summary')) return;
+    if (!driveKeys.includes(key) && !Object.hasOwn(actions,key)) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (driveKeys.includes(key)) {
+      keys.add(key);
+      canvas.focus({preventScroll:true,focusVisible:false});
+    }
+    actions[key]?.();
+    wake();
+  });
+  listen(window,'keyup',event => { keys.delete(event.code); });
+  for (const b of document.querySelectorAll('[data-key]')) {
+    listen(b,'pointerdown',e => {
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId,b.dataset.key);
+      b.classList.add('held');
+      if (b.dataset.key === 'Space') sim.jump();
+      wake();
+    });
+    const release = e => {
+      pointers.delete(e.pointerId);
+      if (!down(b.dataset.key)) b.classList.remove('held');
+    };
+    for (const name of ['pointerup','pointercancel','lostpointercapture']) listen(b,name,release);
+    listen(b,'contextmenu',e => e.preventDefault());
+    listen(b,'click',e => {
+      if (e.detail !== 0) return;
+      if (b.dataset.key === 'Space') sim.jump();
+      else {
+        keys.add(b.dataset.key);
+        setTimeout(() => keys.delete(b.dataset.key),280);
+      }
+      wake();
+    });
+  }
+  function pause() {
+    clearInput();
+    if (!dialog.open) actions.KeyP();
+    cancelAnimationFrame(frame);
+    frame = undefined;
+  }
+  listen(window,'blur',pause);
+  listen(window,'focus',wake);
+  listen(document,'visibilitychange',() => document.hidden ? pause() : wake());
+  listen(window,'gamepadconnected',wake);
+  listen(window,'gamepaddisconnected',clearInput);
+  listen(window,'resize',() => { city.resize(); dirty = true; wake(); });
+  listen(motion,'change',() => { dirty = true; wake(); });
+  listen(window,'pagehide',e => {
+    if (e.persisted) pause();
+    else {
+      cancelAnimationFrame(frame);
+      controls.abort();
+      city.dispose();
+    }
+  });
+  listen(window,'pageshow',wake);
+}
+
+async function start() {
+  const context = canvas.getContext('webgl2',{ alpha:false, antialias:true });
+  if (!context) return fallback('WebGL 2 is unavailable. All ten projects are below.');
+  const [{ createCity }] = await Promise.all([import('./city.js'), document.fonts.load('700 16px "Space Grotesk"')]);
+  if (context.isContextLost()) return fallback('Graphics interrupted. Reload to drive again.');
+  canvas.hidden = false;
+  city = createCity(canvas,context,sim,stops);
+  listen(canvas,'webglcontextlost',() => fallback('Graphics interrupted. Reload to drive again.'));
+  bind();
+  $('#list').append(catalog);
+  $('#fallback').hidden = true;
+  $('nav').hidden = $('#hud').hidden = false;
+  document.body.classList.add('playing');
+  city.render(0,motion.matches,true);
+  hud();
+  wake();
+}
+start().catch(error => {
+  console.error('Cordillera Drive:',error);
+  fallback('The 3D city could not load. Browse all ten projects below.');
+});
+
+// Read-only diagnostics for the browser checks. No shortcuts into the simulation.
+export function telemetry() {
+  return {
+    ...sim.car, time: sim.time, zone: sim.nearby()?.id, won: [...sim.won],
+    hits: sim.bodies.filter(body => body.hit).length,
+    calls: city?.info.render.calls, triangles: city?.info.render.triangles
+  };
+}

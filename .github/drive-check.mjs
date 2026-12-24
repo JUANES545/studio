@@ -1,0 +1,250 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { PNG } from 'pngjs';
+
+const url = 'http://127.0.0.1:8080/studio/game/';
+const out = 'drive-screens';
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({
+  channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+});
+const errors = [];
+const metrics = { sha: process.env.GITHUB_SHA, chrome: browser.version() };
+const slugs = ['stolas','superior','amon','deck','agent','game','focus','solventa','solventa-web','vinilos'];
+let page;
+const state = () => page.evaluate(() => window.readDrive());
+const wait = fn => page.waitForFunction(fn);
+const shot = name => page.screenshot({ path: `${out}/${name}.png`, scale: 'css' });
+const press = key => page.keyboard.press(key);
+const click = selector => page.locator(selector).click();
+
+async function open(width, height, options = {}, mode = 'drive') {
+  page = await browser.newPage({ viewport: { width, height }, colorScheme: 'dark', ...options });
+  page.setDefaultTimeout(25000);
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') {
+      console.error(message.text());
+      errors.push(message.text());
+    }
+  });
+  page.on('response', response => {
+    if (response.status() >= 400 || !response.url().startsWith('http://127.0.0.1:8080/studio/')) errors.push(response.url());
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setDefaultBackgroundColorOverride',{color:{r:0,g:0,b:0,a:1}});
+  if (mode === 'fallback') await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type,...args) {
+      return type.startsWith('webgl') ? null : get.call(this,type,...args);
+    };
+  });
+  await page.goto(url);
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(await page.locator('details').evaluateAll(nodes => nodes.map(n => n.id)), slugs);
+  if (mode === 'drive') {
+    await page.locator('#route').waitFor();
+    await page.evaluate(async () => { window.readDrive = (await import('./drive.js')).telemetry; });
+    await wait(() => window.readDrive().calls > 0);
+  }
+  return cdp;
+}
+
+async function access(name) {
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  const findings = await page.evaluate(async () => (await axe.run(document, {
+    runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'] }
+  })).violations);
+  writeFileSync(`${out}/${name}-axe.json`,JSON.stringify(findings,null,2));
+  for (const f of findings) errors.push(`${name} ${f.id}: ${f.nodes.map(n=>n.target).join('; ')}`);
+}
+
+async function reflow() {
+  assert(await page.evaluate(() => [document.documentElement,...document.querySelectorAll('dialog[open], #catalog')]
+    .every(el => el.scrollWidth <= el.clientWidth+1)), 'Horizontal overflow');
+}
+
+async function captureScene(name) {
+  const image = PNG.sync.read(await shot(name));
+  const sample = await state();
+  const sizes = await page.evaluate(() => {
+    const gl = document.querySelector('canvas').getContext('webgl2');
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return {
+      css: [innerWidth,innerHeight], dpr: devicePixelRatio,
+      buffer: [gl.drawingBufferWidth,gl.drawingBufferHeight],
+      gpu: ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),
+      bytes: [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
+        .reduce((sum,r) => sum+r.encodedBodySize,0)
+    };
+  });
+  metrics[name] = { ...sizes, calls: sample.calls, triangles: sample.triangles };
+  console.log(name,metrics[name]);
+  assert.match(sizes.gpu,/SwiftShader/i);
+  assert(sizes.bytes > 643000 && sizes.bytes < 1050000 && sample.calls < 180);
+  assert(sizes.buffer[0]*sizes.buffer[1] <= 2200000);
+  checkCoupe(image,name);
+}
+
+function checkCoupe(image,name) {
+  let silver = 0;
+  for (let y = Math.floor(image.height*.35); y < image.height*.78; y++) {
+    for (let x = Math.floor(image.width*.24); x < image.width*.76; x++) {
+      const i = 4*(y*image.width+x);
+      const [r,g,b] = image.data.subarray(i,i+3);
+      if (Math.min(r,g,b)>135 && Math.max(r,g,b)-Math.min(r,g,b)<55) silver++;
+    }
+  }
+  assert(silver>image.width*image.height*.002,`Missing silver car at ${name}`);
+}
+
+try {
+  await open(1440,900);
+  await captureScene('arrival');
+  await access('drive');
+  await page.keyboard.down('w');
+  await wait(() => window.readDrive().zone === 'stolas' && window.readDrive().doors < .1);
+  await page.keyboard.up('w');
+  await press('Enter');
+  await page.locator('#stolas[open]').waitFor();
+  assert(await page.locator('#stolas summary').evaluate(el => el === document.activeElement));
+  await shot('stolas-card');
+  await access('index');
+  await press('Escape');
+  await wait(() => document.activeElement.id === 'city');
+  await press('r');
+  await press('h');
+  await wait(() => window.readDrive().y > 1.5);
+  await shot('hover');
+  await press('r');
+  await press('Space');
+  await wait(() => window.readDrive().y > 1);
+  await press('p');
+  const time = (await state()).time;
+  await page.waitForTimeout(330);
+  assert.equal((await state()).time,time);
+  await press('p');
+  await page.evaluate(() => dispatchEvent(new Event('blur')));
+  await page.getByText('Paused',{ exact:true }).waitFor();
+  await click('#close');
+  for (const id of slugs) {
+    await press('i');
+    await click(`#${id} summary`);
+    assert(await page.locator(`#${id} a[href^="https://github.com/"]`).count());
+    await click(`#${id} button`);
+    await page.waitForFunction(slug => window.readDrive().zone === slug,id);
+    await press('Enter');
+    await page.locator(`#${id}[open]`).waitFor();
+    await press('Escape');
+    checkCoupe(PNG.sync.read(await shot(id)),id);
+  }
+  await page.setViewportSize({width:960,height:650});
+  for (const id of ['bowling','football','ramp','crates']) {
+    console.log('Trial', id);
+    await press('m');
+    await click(`#${id}`);
+    await page.waitForFunction(zone => window.readDrive().zone === zone,id);
+    await shot(id);
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('ArrowUp');
+    await wait(() => window.readDrive().turbo);
+    if (id === 'ramp') {
+      await wait(() => window.readDrive().y > 2.6);
+      await shot('airborne');
+    }
+    await page.waitForFunction(zone => window.readDrive().won.includes(zone),id);
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.up('Shift');
+    if (id !== 'ramp') {
+      assert((await state()).hits > 0);
+      await press('Enter');
+      await wait(() => window.readDrive().hits === 0 && window.readDrive().speed < .1);
+    }
+  }
+  assert.equal((await state()).won.length,4);
+  await shot('hummingbird');
+  await page.keyboard.down('ArrowDown');
+  await wait(() => window.readDrive().brake && window.readDrive().vz > 1);
+  await page.keyboard.up('ArrowDown');
+  await press('r');
+  await page.evaluate(() => {
+    const buttons = Array.from({length:17},()=>({pressed:false,value:0}));
+    window.pad = {mapping:'standard',buttons,axes:[0,0]};
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[window.pad]});
+    dispatchEvent(new Event('gamepadconnected'));
+  });
+  const connected = (await state()).time;
+  await page.waitForFunction(t => window.readDrive().time > t,connected);
+  await page.evaluate(() => { window.pad.axes[0]=.62; window.pad.buttons[7].value=.9; });
+  await wait(() => window.readDrive().angle>.1 && window.readDrive().speed>2);
+  await page.evaluate(() => { window.pad.buttons[3].pressed=true; });
+  await wait(() => window.readDrive().hover);
+  await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await page.getByText(/Graphics interrupted/).waitFor();
+  assert.equal(await page.locator('details:visible').count(),10);
+  await page.close();
+
+  const cdp = await open(390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  await captureScene('phone');
+  const points = await page.evaluate(() => ['ArrowUp','ArrowLeft'].map((key,id) => {
+    const r = document.querySelector(`[data-key="${key}"]`).getBoundingClientRect();
+    return {x:r.x+r.width/2,y:r.y+r.height/2,id};
+  }));
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
+  await wait(() => window.readDrive().angle < -.18 && window.readDrive().speed > 2);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await wait(() => document.querySelectorAll('.held').length === 0);
+  await page.locator('#reset').tap();
+  await page.locator('#hover').tap();
+  await wait(() => window.readDrive().y > 1);
+  await page.locator('#projects').tap();
+  await page.locator('#game summary').tap();
+  await shot('phone-index');
+  await reflow();
+  await page.locator('#close').tap();
+  await page.setViewportSize({width:844,height:390});
+  await shot('landscape');
+  await page.close();
+
+  await open(768,1024,{reducedMotion:'reduce'});
+  await captureScene('tablet-reduced');
+  const still = await page.screenshot();
+  await page.waitForTimeout(340);
+  assert(still.equals(await page.screenshot()),'Reduced motion must rest');
+  await page.keyboard.down('w');
+  await wait(() => window.readDrive().speed>1);
+  await page.keyboard.up('w');
+  await press('i');
+  for (const width of [320,383,384,385,927,928,929]) {
+    await page.setViewportSize({width,height:800});
+    await reflow();
+    if (width===320) await shot('small-index');
+  }
+  await page.addStyleTag({content:'html{font-size:200%}'});
+  await reflow();
+  await page.close();
+
+  for (const mode of ['fallback','no-script']) {
+    await open(320,800,{javaScriptEnabled:mode!=='no-script'},mode);
+    if (mode==='fallback') await page.getByText(/WebGL 2 is unavailable/).waitFor();
+    assert.equal(await page.locator('details:visible').count(),10);
+    await page.locator('#game summary').focus();
+    await press('Enter');
+    await page.locator('#game a[href="https://juanes545.github.io/WebJuan/"]').waitFor();
+    await reflow();
+    await shot(mode);
+    if (mode==='fallback') await access(mode);
+    await page.close();
+  }
+  assert.deepEqual(errors,[]);
+} catch (error) {
+  if (!page.isClosed()) {
+    console.log(await page.evaluate(() => window.readDrive?.()));
+    await shot('failure');
+  }
+  throw error;
+} finally {
+  writeFileSync(`${out}/metrics.json`,JSON.stringify({ ...metrics,errors },null,2));
+  await browser.close();
+}
