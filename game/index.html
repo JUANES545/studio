@@ -17,6 +17,13 @@
       <h1>Cordillera Drive</h1>
       <nav hidden aria-label="Drive">
         <button id="projects">Projects</button>
+        <button id="sound" aria-label="Sound" aria-pressed="false" title="Enable sound">
+          <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+            <path class="off" d="m16 10 5 5m0-5-5 5"/>
+            <path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+          </svg>
+        </button>
         <button id="guide" aria-label="Pause and controls" title="Pause and controls (P)">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path stroke="currentColor" stroke-width="5" d="M6 2v16M14 2v16"/></svg>
         </button>
@@ -137,7 +144,7 @@
         <button id="browse">Browse projects</button>
       </div>
       <div id="courses" hidden>
-        <p>Choose a starting line. Drive straight ahead and press Enter to try again. Gold squares mark the trials, cyan circles mark projects.</p>
+        <p>Choose a starting line. Drive straight ahead and press Enter to try again. Gold squares mark the trials, cyan circles mark projects. The red dot marks a hidden courtyard.</p>
       </div>
       <div id="list" hidden></div>
     </dialog>

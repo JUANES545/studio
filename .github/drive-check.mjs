@@ -34,6 +34,15 @@ async function open(width, height, options = {}, mode = 'drive') {
   });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setDefaultBackgroundColorOverride',{color:{r:0,g:0,b:0,a:1}});
+  if (mode==='drive') await page.addInitScript(() => {
+    window.voices = [];
+    const create = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function() {
+      const voice = create.call(this);
+      window.voices.push(voice);
+      return voice;
+    };
+  });
   if (mode === 'fallback') await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(type,...args) {
@@ -168,8 +177,10 @@ async function suspension() {
 try {
   await open(1440,900);
   await captureScene('arrival');
-  await suspension();
   assert((await state()).hover && (await state()).contact===4);
+  assert.equal(await page.evaluate(() => window.voices.length),0);
+  await click('#sound');
+  await wait(() => window.voices.length===2 && window.voices[0].context.state==='running');
   await press('h');
   await wait(() => !window.readDrive().hover && window.readDrive().y===0);
   await shot('landed');
@@ -200,12 +211,15 @@ try {
   await press('Space');
   await wait(() => window.readDrive().y > 3);
   await press('p');
+  await wait(() => window.voices[0].context.state==='suspended');
   const time = (await state()).time;
   await page.waitForTimeout(330);
   assert.equal((await state()).time,time);
   await press('p');
+  await wait(() => window.voices[0].context.state==='running');
   await page.evaluate(() => dispatchEvent(new Event('blur')));
   await page.getByText('Paused',{ exact:true }).waitFor();
+  await wait(() => window.voices[0].context.state==='suspended');
   await click('#close');
   for (const id of slugs) {
     await press('i');
@@ -219,6 +233,17 @@ try {
     checkCoupe(PNG.sync.read(await shot(id)),id);
   }
   await page.setViewportSize({width:960,height:650});
+  await press('m');
+  await click('#courtyard');
+  await wait(() => window.readDrive().zone==='courtyard' && !window.readDrive().lit);
+  await shot('chalk');
+  await press('Enter');
+  await wait(() => window.readDrive().lit && document.querySelector('#action').textContent.includes('Extinguish'));
+  await shot('fire');
+  await click('#action');
+  await wait(() => !window.readDrive().lit);
+  assert.equal((await state()).won.length,0);
+  await suspension();
   for (const id of ['bowling','football','ramp','crates']) {
     console.log('Trial', id);
     await press('m');
@@ -229,6 +254,7 @@ try {
     await page.keyboard.down('Shift');
     await page.keyboard.down('ArrowUp');
     await wait(() => window.readDrive().turbo);
+    await wait(() => window.voices[0].frequency.value>180);
     if (id === 'ramp') {
       await wait(() => window.readDrive().y > 2.6 && window.readDrive().z < 15);
       await shot('airborne');
@@ -243,6 +269,9 @@ try {
     }
   }
   assert.equal((await state()).won.length,4);
+  assert.equal(await page.evaluate(() => window.voices.length),2);
+  await click('#sound');
+  await wait(() => window.voices[0].context.state==='suspended');
   await shot('hummingbird');
   await page.keyboard.down('ArrowDown');
   await wait(() => window.readDrive().brake && window.readDrive().vz > 1);
@@ -286,6 +315,16 @@ try {
   await shot('phone-index');
   await reflow();
   await page.locator('#close').tap();
+  await page.locator('#route').tap();
+  await page.locator('#courtyard').tap();
+  await page.locator('#action').tap();
+  await wait(() => window.readDrive().lit);
+  await shot('phone-courtyard');
+  await page.locator('#action').tap();
+  await wait(() => !window.readDrive().lit);
+  await page.locator('#projects').tap();
+  await page.locator('#stolas summary').tap();
+  await page.locator('#stolas button').tap();
   await page.setViewportSize({width:844,height:390});
   await shot('landscape');
   await page.close();

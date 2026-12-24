@@ -1,7 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { model, decal, texture } from './model.js';
 import { streets } from './streets.js';
-import { trials, clamp } from './physics.js';
+import { trials, clamp, courtyard } from './physics.js';
+import { makeCourtyard } from './courtyard.js';
 
 const navy = 0x16223c, ink = 0x111633, aqua = 0x71f8ff, sun = 0xffce49, cream = 0xffedc5;
 const pi = Math.PI;
@@ -15,15 +16,23 @@ function landmark(stop, wall, parent) {
   parent.add(group);
   const trim = stop.dataset.color;
   const m = model(), l = model();
-  const roof = 4.9;
-  // Painted shopfronts, clay tiles, shaded colonnades and backlit windows.
-  m.box(trim,0,2,0,10.4,4,6.2);
+  const tiled = ['focus','vinilos','deck'].includes(stop.id);
+  const brick = ['stolas','focus','vinilos'].includes(stop.id);
+  const disk = (color,x,y,z,r,d=.2) => m.tube(color,x,y,z,r,r,d,24,front);
+  m.box(brick ? 0x9d4934 : trim,0,2,0,10.4,4,6.2);
   m.box(navy,0,.32,0,11,.64,6.7);
   m.box(navy,0,3.57,0,11,.87,6.7);
   m.box(cream,0,4.1,0,11.2,.23,6.95);
-  m.box(0x9e4241,0,4.39,0,10.7,.42,6.25);
-  for (let i = -16; i <= 16; i++) {
+  m.box(tiled ? 0x9e4241 : ink,0,4.39,0,10.7,.42,6.25);
+  if (tiled) for (let i = -16; i <= 16; i++) {
     m.tube(i%3 ? 0xbd5346 : 0xd86a45, i*.33,4.58,0,.18,.18,6.5,6,front);
+  }
+  if (brick) {
+    for (let row=0;row<9;row++) {
+      for (let k=0;k<7;k++) {
+        m.box([0xb54e39,0xd77a48,0x894037][(row+2*k)%3],5.215,.78+row*.26,k*.81-2.6+row%2*.4,.03,.235,.78);
+      }
+    }
   }
   for (const s of [-1,1]) {
     for (let j = -1; j <= 1; j++) {
@@ -32,13 +41,18 @@ function landmark(stop, wall, parent) {
       m.box(navy,s*5.31,1.9,j*1.84,.06,1.78,.09);
       m.box(navy,s*5.31,2.15,j*1.84,.06,.1,1.32);
     }
-    for (let i = 0; i < 3; i++) {
+    if (tiled) for (let i = 0; i < 3; i++) {
       const x = s*(1.7+i*1.22);
       m.box(navy,x,1.88,3.13,1.21,2.16,.13);
       l.box(i===1 ? 0xffb564 : 0xffe7ab,x,1.88,3.21,1.08,1.93,.05);
       m.box(navy,x,2.17,3.27,1.17,.11,.1);
       m.box(trim,x,.78,3.48,1.18,.27,.46);
       for (let k = 0; k < 4; k++) m.shape(fruit,k%2?0xdb3d68:0x40936a,x-.4+k*.26,1,3.54,.22,.23,.24);
+    }
+    else {
+      m.box(ink,s*3.04,1.86,3.13,3.88,2.54,.15);
+      m.box(0x243658,s*3.04,1.86,3.23,3.51,2.22,.08);
+      l.box(trim,s*3.04,.76,3.33,3.4,.08,.09);
     }
     m.box(ink,s*.45,1.6,3.14,.87,2.62,.13);
     m.box(0x385782,s*.45,1.76,3.23,.67,1.96,.05);
@@ -47,7 +61,7 @@ function landmark(stop, wall, parent) {
     m.box(cream,s*5,2.26,3.44,.18,1.6,.18);
     l.box(trim,s*5,3.6,3.45,.46,.51,.23);
   }
-  for (let j = -7; j <= 7; j++) m.box(j%2?trim:cream,j*.72,2.96,3.62,.71,.16,1.07,.22);
+  if (tiled) for (let j = -7; j <= 7; j++) m.box(j%2?trim:cream,j*.72,2.96,3.62,.71,.16,1.07,.22);
   l.box(trim,0,4.08,3.54,10.9,.085,.09);
   m.box(ink,0,5.44,3.19,9.24,1.93,.32);
   const sign = texture(512, 112, ctx => {
@@ -60,15 +74,32 @@ function landmark(stop, wall, parent) {
   });
   const name = decal(group,0,5.44,3.37,9,1.91,new T.MeshBasicMaterial({ map: sign }));
   name.rotation.x = 0;
-  for (let i=-8;i<=8;i++) {
+  if (tiled) for (let i=-8;i<=8;i++) {
     const x=i*.54, y=3.68+.28*(x/4.32)**2;
     l.face([sun,0x4492ff,0xff5160][(i+9)%3],[x-.24,y,3.53],[x+.24,y,3.53],[x,y-.42,3.56]);
   }
   m.box(navy,0,5.22,0,5.9,1.25,2.7);
   l.box(trim,0,5.72,0,6.05,.15,2.8);
-  const disk = (color,x,y,z,r,d=.2) => m.tube(color,x,y,z,r,r,d,32,front);
   switch (stop.id) {
     case 'stolas':
+      // A stepped movie palace with a ticket booth and a scalloped brass marquee.
+      m.box(0x892e3f,0,3.37,3.85,11.2,.62,1.7);
+      m.box(sun,0,3.77,3.85,11.5,.15,1.9);
+      l.box(trim,0,3.03,4.65,11.2,.075,.12);
+      for (let i=-13;i<=13;i++) l.shape(fruit,cream,i*.41,3.41,4.74,.118,.118,.118);
+      for (const s of [-1,1]) {
+        for (let i=0;i<3;i++) {
+          m.box(0x9c3e39,s*(5.13-i*.43),4.88+i*.4,1,.42,1.72+i*.8,3.8);
+          l.box(trim,s*(5.13-i*.43),4.88+i*.4,2.93,.092,1.68+i*.8,.09);
+        }
+        for (let i=-6;i<=6;i++) {
+          const h=.38+Math.abs(Math.cos(i*.79))*.85;
+          l.box(i%2 ? sun : trim,3*s+i*.217,1.84,3.32,.115,h,.11);
+        }
+        for (const x of [1.42,4.62]) m.tube(0xb93241,s*x,1.85,3.46,.31,.19,2.28,8);
+      }
+      m.tube(0x8f2838,0,.57,3.68,.87,.87,1.05,10);
+      m.tube(sun,0,1.1,3.68,.9,.9,.1,10);
       disk(ink,0,8,0,2.63,.7);
       disk(trim,0,8,.38,2.4);
       disk(navy,0,8,.5,2.19);
@@ -79,6 +110,15 @@ function landmark(stop, wall, parent) {
       }
       break;
     case 'superior':
+      for (const s of [-1,1]) {
+        m.box(navy,4.59*s,4.5,0,1.9,2.86,6.9);
+        for (let i=0;i<4;i++) {
+          l.box(i%2 ? trim : cream,s*4.59,4.43+i*.33,3.5,1.56,.09,.12);
+          m.box(ink,3.1*s,1.14+i*.44,3.4,3.4,.34,.17);
+          l.box(trim,s*(3.68-i*.38),1.14+i*.44,3.53,.48,.12,.14);
+        }
+        for (let i=0;i<8;i++) m.box(i%2?ink:cream,s*(.4+i*.65),3.53,3.52,.65,.57,.35);
+      }
       m.box(navy,0,7.51,0,5.8,2.4,1.4);
       for (const s of [-1,1]) m.box(trim,s*2.75,7.11,0,1.47,3.55,1.48,0,0,s*.31);
       m.box(cream,-1.75,7.63,.82,1.5,.44,.2);
@@ -87,6 +127,26 @@ function landmark(stop, wall, parent) {
       break;
     case 'amon':
     case 'solventa-web':
+      if (stop.id==='amon') {
+        for (let i=-2;i<=2;i++) {
+          m.box(0x412b59,i*2,4.18,0,1.97,3.8-i*.56,5.8);
+          l.box(trim,i*2,6.12-i*.28,0,1.97,.11,5.9);
+        }
+        for (const s of [-1,1]) for (let i=-1;i<=1;i++) {
+          m.box(ink,3*s+i*.62,1.8+i*.22,3.44+i*.053,1.65,1.17,.08);
+          l.box(i===0?trim:aqua,3*s+i*.62,1.8+i*.22,3.48+i*.053,1.44,.94,.04);
+        }
+      } else {
+        m.box(navy,0,3.25,3.72,11.2,.42,1.25);
+        for (const s of [-1,1]) {
+          m.tube(cream,s*4.72,2.76,3.51,.34,.44,5.52,10);
+          m.tube(0x305e52,s*4.72,5.98,3.51,.05,.68,.94,10);
+          for (let i=-1;i<=1;i++) {
+            const h=1.08+i*.53;
+            l.box(i ? trim : aqua,3*s+i*.85,1.03+h/2,3.4,.61,h,.2);
+          }
+        }
+      }
       for (let i = 0; i < (stop.id === 'amon' ? 3 : 1); i++) {
         const x = i*1.15, y = 7.5+i*.64;
         m.box(ink,x,y,-i,5.9,3.7,.48);
@@ -98,33 +158,84 @@ function landmark(stop, wall, parent) {
       }
       break;
     case 'deck':
-    case 'agent':
       m.box(ink,0,7.72,0,6.4,4.3,1.2);
       for (let i = -1; i <= 1; i++) for (let j = -2; j <= 2; j++) {
-        if (stop.id === 'agent') {
-          m.box(steelBlue,j*1.18,7.67+i*1.27,.68,1.13,.93,.22);
-          l.box(i===j ? sun : aqua,j*1.18,7.65+i*1.27,.82,.62,.11,.06);
-        } else m.box([trim,0x498dcc,0xfa7985][(7+i+j)%3],j*1.18,7.67+i*1.27,.72,1,1,.34);
+        m.box([trim,0x498dcc,0xfa7985][(7+i+j)%3],j*1.18,7.67+i*1.27,.72,1,1,.34);
+      }
+      for (const s of [-1,1]) {
+        m.tube(navy,4.26*s,5.1,0,1.17,1.17,1.37,16);
+        m.tube(trim,4.26*s,5.89,0,.98,.98,.4,16);
+        m.box(ink,3*s,1.17,3.72,3.87,1.5,1.04);
+        for (let i=-1;i<=1;i++) for (let j=0;j<2;j++) {
+          m.box([trim,aqua,0xf55772][i+1],3*s+i*1.15,1.96+j*.36,4.21-j*.58,1,.35,.55,.37);
+        }
+      }
+      break;
+    case 'agent':
+      m.box(ink,0,7.6,0,6.9,3.84,.83);
+      m.box(0x28496b,0,7.6,.46,6.42,3.44,.1);
+      for (let j=0;j<4;j++) l.box(j%2 ? trim : aqua,-1.55+j*.25,8.67-j*.53,.57,2+j*.5,.19,.1);
+      for (const s of [-1,1]) {
+        m.tube(steelBlue,s*4.24,6.31,0,.055,.4,4.1,8);
+        l.shape(fruit,0xff5242,s*4.24,8.43,0,.22,.22,.22);
+        for (let i=0;i<5;i++) {
+          m.box(navy,3*s,1.07+i*.39,3.42,3.42,.34,.4);
+          l.box(i%2?trim:aqua,3*s-1.3,1.07+i*.39,3.65,.25,.15,.07);
+          m.box(steelBlue,3*s+.42,1.07+i*.39,3.65,1.93,.15,.07);
+        }
       }
       break;
     case 'game':
+      for (const s of [-1,1]) {
+        m.box(ink,4.68*s,4.8,0,1.48,3.16,6.83);
+        l.box(trim,4.68*s,6.43,0,1.62,.16,6.99);
+        for (const x of [2.32,3.85]) {
+          m.box(ink,s*x,1.57,3.7,1.28,2.87,1);
+          l.box(x>3?trim:aqua,s*x,1.99,4.24,1.02,.91,.1);
+          m.box(steelBlue,s*x,1.29,4.32,1.2,.21,.49);
+          m.shape(fruit,0xff363c,s*x-.33,1.52,4.42,.13,.13,.13);
+        }
+      }
       for (const [row,bits] of ['1000001','1100011','1111111','1011101','1111111','0111110'].entries()) {
         [...bits].forEach((v,j) => m.box(v==='1'?trim:navy,(j-3)*.72,9.96-row*.72,0,.73,.73,1.53));
       }
       break;
     case 'focus':
-      disk(navy,0,8,0,2.56,.9);
-      disk(cream,0,8,.52,2.25);
-      for (let i=0;i<12;i++) disk(ink,1.9*Math.cos(i*pi/6),8+1.9*Math.sin(i*pi/6),.65,.12);
-      m.box(ink,0,8.72,.74,.18,1.5,.2);
-      m.box(trim,.64,8,.76,1.36,.25,.23);
+      m.box(0x9e4932,0,6.62,0,5.4,5,4.73);
+      m.tube(navy,0,10.06,0,.04,4.16,3.38,4,0,pi/4);
+      m.box(sun,0,11.78,0,.17,1.6,.17);
+      // Mount the dial proud of the brick tower.
+      m.tube(navy,0,8,1.51,2.56,2.56,2.34,24,front);
+      disk(cream,0,8,2.7,2.25);
+      for (let i=0;i<12;i++) disk(ink,1.9*Math.cos(i*pi/6),8+1.9*Math.sin(i*pi/6),2.85,.12);
+      m.box(ink,0,8.72,2.99,.18,1.5,.2);
+      m.box(trim,.64,8,3,1.36,.25,.23);
       break;
     case 'solventa':
+      for (const s of [-1,1]) {
+        m.tube(navy,s*4.15,3.17,1.73,1.34,1.34,6.34,12);
+        m.tube(trim,s*4.15,6.46,1.73,.61,1.51,.74,12);
+        for (let j=0;j<3;j++) l.tube(aqua,s*4.15,4.79+j*.55,1.73,1.36,1.36,.14,12);
+        m.box(cream,3*s,1.98,3.52,1.56,.52,.36);
+        m.box(cream,3*s,1.98,3.52,.52,1.56,.36);
+      }
       m.box(ink,0,8,0,3.31,5.54,.86);
       m.box(trim,0,8,.45,2.9,4.66,.15);
       for (const s of [-1,1]) m.box(navy,s*.53,8.08,.6,1.71,.46,.31,0,0,s*.8);
       break;
     case 'vinilos':
+      for (const s of [-1,1]) {
+        m.box(ink,4.5*s,3.2,3.45,1.43,6.4,1.24);
+        for (let i=0;i<4;i++) {
+          disk(steelBlue,4.5*s,1.05+i*1.47,4.09,.62);
+          disk(ink,4.5*s,1.05+i*1.47,4.2,.46);
+          disk(trim,4.5*s,1.05+i*1.47,4.31,.15);
+        }
+        for (let j=0;j<3;j++) {
+          disk(ink,s*2.56,1.37+j*.53,3.51,.55);
+          disk(j===1?trim:sun,s*2.56,1.37+j*.53,3.63,.16);
+        }
+      }
       disk(ink,0,8,0,2.81,.8);
       for (let i=0;i<4;i++) disk(i%2?ink:steelBlue,0,8,.52+i*.055,2.47-i*.09,.05);
       disk(trim,0,8,.82,1.03);
@@ -139,7 +250,51 @@ function landmark(stop, wall, parent) {
 }
 const steelBlue = 0x395780;
 
+function monserrate(scene) {
+  const ridge = new T.Group();
+  ridge.position.set(-62,0,-39);
+  ridge.rotation.y = .8;
+  scene.add(ridge);
+  const hill = model(), lights = model();
+  hill.tube(0x205266,0,4,0,6,18,12,9);
+  hill.tube(0x377261,0,9,0,4.6,9,4,9);
+  hill.box(cream,0,12.1,0,4.6,2.6,6);
+  hill.box(0x893633,0,13.46,-.24,4.9,.42,6.13);
+  hill.face(cream,[-2.3,13.3,3.02],[2.3,13.3,3.02],[0,15.27,3.02]);
+  for (const s of [-1,1]) {
+    hill.box(cream,s*1.93,13.3,2.71,1.19,4.61,1.4);
+    hill.tube(0x673538,s*1.93,16.16,2.71,0,1.04,1.28,4,0,pi/4);
+    hill.box(navy,s*1.93,14.8,3.46,.61,1.07,.12);
+    lights.box(sun,s*1.93,15.65,2.71,1.42,.12,1.66);
+  }
+  hill.box(navy,0,11.92,3.11,1.26,1.92,.16);
+  lights.box(sun,0,15.68,3.05,.16,1.62,.21);
+  lights.box(sun,0,16.01,3.05,1,.15,.21);
+  for (let i=0;i<25;i++) {
+    const a = i*.2;
+    lights.shape(fruit,sun,Math.sin(a)*4,10.7-i*.42,5+i*.41,.16,.16,.16);
+  }
+  hill.mesh(ridge);
+  lights.mesh(ridge,true);
+  const map = texture(512,96,ctx => {
+    ctx.fillStyle = '#0c192b';
+    ctx.fillRect(0,0,512,96);
+    ctx.font = 'bold 78px "Space Grotesk", sans-serif';
+    ctx.fillStyle = '#ffdc63';
+    ctx.textAlign = 'center';
+    ctx.fillText('BOGOTÁ',256,79);
+    for (const [i,c] of ['#ffdb5c','#3877ff','#ff5367'].entries()) {
+      ctx.fillStyle = c;
+      ctx.fillRect(0,i*32,20,32);
+      ctx.fillRect(492,i*32,20,32);
+    }
+  });
+  const sign = decal(ridge,0,9.26,6.86,15.5,2.91,new T.MeshBasicMaterial({map,fog:false}));
+  sign.rotation.x = 0;
+}
+
 function valley(scene, random) {
+  monserrate(scene);
   // The camera always looks northwest. Keep the skyline beyond the two far edges;
   // a circular skyline cuts through the corners of the rectangular driving area.
   for (const west of [false,true]) {
@@ -160,8 +315,11 @@ function valley(scene, random) {
       hills.box(navy,x,h,z,3,.22,2.81);
       for (let k=1;k<h;k+=1.3) {
         for (const side of [-.74,.74]) {
-          if (random()>.3) lights.box(j%2 ? sun : cream,x+side,h-k,z+1.34,.52,.58,.07);
-          if (random()>.3) lights.box(j%2 ? cream : sun,x+1.42,h-k,z+side,.07,.58,.52);
+          const y=h-k;
+          if (random()>.3) lights.face(j%2 ? sun : cream,[x+side-.26,y,z+1.34],[x+side+.26,y,z+1.34],
+            [x+side+.26,y+.58,z+1.34],[x+side-.26,y+.58,z+1.34]);
+          if (random()>.3) lights.face(j%2 ? cream : sun,[x+1.42,y,z+side-.26],[x+1.42,y,z+side+.26],
+            [x+1.42,y+.58,z+side+.26],[x+1.42,y+.58,z+side-.26]);
         }
       }
     }
@@ -317,6 +475,7 @@ export function createCity(canvas, context, sim, stops, coupe) {
   const toys = sports(scene,sim.bodies);
   const move = coupe(scene);
   const bird = hummingbird(scene);
+  const fire = makeCourtyard(scene,random);
   let zoom = 0;
   const focus = new T.Vector3(), lead = new T.Vector3();
   function resize() {
@@ -332,6 +491,7 @@ export function createCity(canvas, context, sim, stops, coupe) {
     const car = sim.car;
     const t = reduced ? 0 : sim.time;
     move(car,t,reduced);
+    fire(sim.lit,t);
     for (const {mesh,b,shade} of toys) {
       const pin = b.zone === trials[0];
       mesh.position.set(b.x,pin ? .04+.42*Math.sin(b.tilt) : b.radius,b.z);
@@ -346,7 +506,8 @@ export function createCity(canvas, context, sim, stops, coupe) {
     }
     const instant = snap || reduced;
     const smooth = instant ? 1 : 1-Math.exp(-dt*6);
-    const target = reduced ? .48 : clamp(car.speed/19,sim.nearby()?.goal ? .32 : 0,1);
+    const zone = sim.nearby();
+    const target = reduced ? .48 : clamp(car.speed/19,zone===courtyard ? .86 : zone?.goal ? .32 : 0,1);
     zoom += (target-zoom)*(instant ? 1 : 1-Math.exp(-dt*3.8));
     const dist = Math.max(1,.71/camera.aspect) * (1.04+zoom*.52);
     lead.set(car.vx,0,car.vz).multiplyScalar(reduced ? 0 : .18).clampLength(0,5.6);

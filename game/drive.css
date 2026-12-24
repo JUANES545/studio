@@ -62,7 +62,8 @@ h1 { font-size: clamp(1rem, 2vw, 1.5rem); letter-spacing: -.04em; }
 .playing h1, .speed { text-shadow: 0 2px 5px #000; }
 .home { text-decoration: none; }
 nav { margin-left: auto; }
-#guide { padding: .5rem; }
+#guide, #sound { padding: .5rem; }
+#sound[aria-pressed="false"] .on, #sound[aria-pressed="true"] .off { display: none; }
 #city { position: fixed; inset: 0; width: 100%; height: 100%; outline-offset: -4px; }
 .playing::after {
   content: "";
@@ -156,6 +157,7 @@ details button { background: var(--button); margin: .4rem .9rem 0; }
 }
 @media (max-width: 24rem) {
   button, .home { padding-inline: .6rem; }
+  .playing .home { font-size: 0; gap: 0; padding: .4rem; }
   #map { width: 72px; }
   #hint { font-size: .9rem; }
 }

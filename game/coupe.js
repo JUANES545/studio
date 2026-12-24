@@ -64,9 +64,9 @@ export async function loadCoupe() {
       map: glow, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false
     }));
   }
-  const shade = decal(pivot,0,0,0,5.6,8.6);
+  const shade = decal(pivot,0,0,0,6.2,9.6);
   shade.material = shade.material.clone();
-  const beam = pool(0xffeac8,5,8), tail = pool(0xff2432,4,3), lift = pool(0x47eaff,6,8);
+  const beam = pool(0xffeac8,5,8), tail = pool(0xff2432,4,3), lift = pool(0x47eaff,4.5,6.5);
   const pools = [shade,beam,tail,lift];
   const offsets = [0,4.6,-3,0];
   return scene => {
@@ -84,10 +84,10 @@ export async function loadCoupe() {
           -side*road*Math.PI/2,'YXZ');
       }
       material.emissive.setRGB(brake ? 2.4 : .83, turbo ? 1.8 : .75, turbo ? 2.2 : .86);
-      shade.material.opacity = 1/(1+.24*(y-floor));
+      shade.material.opacity = 1/(1+.09*(y-floor));
       beam.material.opacity = .27;
       tail.material.opacity = brake ? .85 : .18;
-      lift.material.opacity = fold*(turbo ? .85 : .58)/(1+Math.max(0,y-floor-1.61));
+      lift.material.opacity = fold*(turbo ? .95 : .71)/(1+Math.max(0,y-floor-1.61));
       const fx = Math.sin(angle), fz = -Math.cos(angle);
       for (let i=0;i<pools.length;i++) {
         const pool = pools[i], px = x+fx*offsets[i], pz = z+fz*offsets[i];

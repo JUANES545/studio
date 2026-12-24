@@ -1,4 +1,5 @@
-import { simulation, trials } from './physics.js';
+import { simulation, trials, courtyard } from './physics.js';
+import { sound } from './sound.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('#city'), catalog = $('#catalog'), dialog = $('dialog');
@@ -6,6 +7,7 @@ const stops = [...catalog.querySelectorAll('details')].map(item => Object.assign
   x: Number(item.dataset.x), z: Number(item.dataset.z)
 }));
 const sim = simulation(stops);
+const audio = sound($('#sound'));
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const keys = new Set(), pointers = new Map();
 const controls = new AbortController();
@@ -27,6 +29,7 @@ function clearInput() {
 
 function panel(which, title, stop) {
   clearInput();
+  audio.pause(true);
   for (const element of panels) element.hidden = element.id !== which;
   $('#title').textContent = title;
   if (which === 'list') {
@@ -42,6 +45,7 @@ function panel(which, title, stop) {
 
 function resume() {
   dialog.close();
+  audio.pause(false);
   clearInput();
   canvas.focus({ preventScroll: true, focusVisible: false });
   dirty = true;
@@ -53,17 +57,24 @@ function park(zone) {
   snap = dirty = true;
   started = true;
   resume();
+  audio.cue(320,540);
 }
 
 function interact() {
   const zone = sim.nearby();
   if (!zone) return;
-  if (zone.goal) park(zone);
+  if (zone === courtyard) {
+    sim.toggleFire();
+    audio.cue(sim.lit ? 82 : 221,sim.lit ? 221 : 82,.48);
+    dirty = true;
+    wake();
+  } else if (zone.goal) park(zone);
   else panel('list','Projects',zone);
 }
 
 function toggle() {
   sim.car.hover = !sim.car.hover;
+  audio.cue(sim.car.hover ? 120 : 440,sim.car.hover ? 440 : 120,.32);
   $('#hover').setAttribute('aria-pressed',String(sim.car.hover));
   dirty = true;
   wake();
@@ -71,7 +82,7 @@ function toggle() {
 
 const actions = {
   KeyP: () => panel('help','Paused'), Escape: () => panel('help','Paused'),
-  KeyI: () => panel('list','Projects'), KeyM: () => panel('courses','Four trials'),
+  KeyI: () => panel('list','Projects'), KeyM: () => panel('courses','Explore Bogotá'),
   Enter: interact, KeyH: toggle, Space: () => sim.jump(),
   KeyR: () => { sim.recover(); snap = dirty = true; clearInput(); wake(); }
 };
@@ -126,6 +137,8 @@ function hud() {
   $('#car').setAttribute('transform',`translate(${car.x} ${car.z}) rotate(${car.angle*180/Math.PI})`);
   const zone = sim.nearby();
   if (lastZone === zone && lastScore === won.size && !dirty) return;
+  if (lastScore >= 0 && won.size > lastScore) audio.cue(440,880,.36);
+  else if (zone && zone!==lastZone) audio.cue(260,390);
   lastZone = zone;
   lastScore = won.size;
   $('#hover').setAttribute('aria-pressed',String(car.hover));
@@ -136,7 +149,10 @@ function hud() {
   }
   $('#action').hidden = !zone;
   const status = $('#status');
-  if (zone?.goal) {
+  if (zone === courtyard) {
+    status.textContent = 'Patio de las Ánimas';
+    $('#action span').textContent = sim.lit ? 'Extinguish flames' : 'Light the circle';
+  } else if (zone?.goal) {
     status.textContent = won.size === trials.length ? 'All four complete! A hummingbird joined you.'
       : `${zone.name} · ${won.has(zone.id)?'Complete':zone.goal}`;
     $('#action span').textContent = 'Retry trial';
@@ -171,9 +187,10 @@ function loop(now) {
   last = now;
   sim.advance(dt,input);
   const car = sim.car;
+  audio.update(car);
   const active = input.gas || input.turn || car.speed > .02 || Math.abs(car.vy) > .02 ||
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
-    Math.abs(car.fold-Number(car.hover)) > .005 ||
+    Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
   if (dirty || active || (!reduced && now-lastDraw >= 1000/24)) {
     city.render(dt,reduced,snap);
@@ -188,6 +205,7 @@ function loop(now) {
 function fallback(message) {
   cancelAnimationFrame(frame);
   controls.abort();
+  audio.dispose();
   if (dialog.open) dialog.close();
   city?.dispose();
   city = undefined;
@@ -214,6 +232,17 @@ function bind() {
     $('#courses').append(trial.button);
     listen(trial.button,'click',() => park(trial));
   }
+  marker(courtyard).setAttribute('fill','#ff5367');
+  const patio = document.createElement('button');
+  patio.textContent = 'Detour · Patio de las Ánimas';
+  patio.id = courtyard.id;
+  $('#courses').append(patio);
+  listen(patio,'click',() => park(courtyard));
+  listen($('#sound'),'click',() => {
+    audio.toggle();
+    dirty = true;
+    wake();
+  });
   for (const [selector,code] of Object.entries({
     '#guide':'KeyP','#projects':'KeyI','#browse':'KeyI','#route':'KeyM',
     '#trials':'KeyM','#hover':'KeyH','#reset':'KeyR','#action':'Enter'
@@ -285,6 +314,7 @@ function bind() {
     else {
       cancelAnimationFrame(frame);
       controls.abort();
+      audio.dispose();
       city.dispose();
     }
   });
@@ -320,7 +350,7 @@ start().catch(error => {
 // Read-only diagnostics for the browser checks. No shortcuts into the simulation.
 export function telemetry() {
   return {
-    ...sim.car, time: sim.time, zone: sim.nearby()?.id, won: [...sim.won],
+    ...sim.car, time: sim.time, zone: sim.nearby()?.id, won: [...sim.won], lit: sim.lit,
     hits: sim.bodies.filter(body => body.hit).length,
     calls: city?.info.render.calls, triangles: city?.info.render.triangles
   };

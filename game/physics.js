@@ -4,6 +4,7 @@ export const trials = [
   { id: 'ramp', name: 'El Salto', goal: 'Launch off the ramp and clear the stripe', x: -20, z: 18 },
   { id: 'crates', name: 'Mercado', goal: 'Scatter three coffee crates', x: 20, z: 18 }
 ];
+export const courtyard = { id: 'courtyard', x: 48, z: 16 };
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const decay = (value, target, rate, dt) => target + (value - target) * Math.exp(-rate * dt);
 const ramp = trials[2];
@@ -32,6 +33,7 @@ function suspend(car,fx,fz,dt) {
     if (distance >= reach || !car.hover) continue;
     const speed = car.vy + arm*car.pitchRate + side*car.rollRate + (height ? car.vz*.36 : 0);
     const force = clamp(spring*(1-distance/reach) - 1.3*speed,0,2*spring);
+    if (!force) continue;
     up += force;
     pitch += arm*force;
     roll += side*force;
@@ -57,11 +59,13 @@ function suspend(car,fx,fz,dt) {
   }
   car.contact = contact;
   car.grounded = car.y-floor <= 5;
-  car.fold = car.hover ? clamp((car.y-floor)/rideHeight,0,1) : Math.min(car.fold,clamp((car.y-floor)/rideHeight,0,1));
+  const clearance = clamp((car.y-floor)/rideHeight,0,1);
+  car.fold = car.hover ? Math.max(car.fold,clearance) : Math.min(car.fold,clearance);
 }
 
 export function simulation(stops) {
   const car = {};
+  let lit = false;
   const won = new Set();
   const bodies = [];
   const walls = stops.map(s => ({ x: s.x - 7, z: s.z - 10, w: 5.6, d: 3.6 }));
@@ -84,7 +88,7 @@ export function simulation(stops) {
     checkpoint = zone;
     launch = false;
     Object.assign(car, {
-      x: zone?.x ?? 0, z: zone ? zone.z + (zone.goal ? 10 : 1) : 10,
+      x: zone?.x ?? 0, z: zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 7 : 1) : 10,
       y: rideHeight, vy: 0, vx: 0, vz: 0, angle: 0, steer: 0, roll: 0, pitch: 0,
       yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1,
       hover: true, brake: false, turbo: false, speed: 0, wheels: 0
@@ -95,6 +99,7 @@ export function simulation(stops) {
   }
   park();
   function nearby() {
+    if (Math.hypot(car.x-courtyard.x,car.z-courtyard.z)<8.5) return courtyard;
     return stops.find(s => Math.hypot(car.x - s.x, car.z - s.z) < 5.2)
       ?? trials.find(t => Math.abs(car.x - t.x) < 8 && Math.abs(car.z - t.z) < 13.5);
   }
@@ -221,5 +226,6 @@ export function simulation(stops) {
     }
   }
   return { car, bodies, walls, won, park, nearby, jump, advance, recover: () => park(checkpoint),
+    toggleFire() { lit = !lit; }, get lit() { return lit; },
     get time() { return time; } };
 }
