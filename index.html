@@ -47,7 +47,8 @@
           <img class="relief" src="art/americas.webp" fetchpriority="high" width="1440" height="1060" alt="Raised terrain of the Americas from the Arctic to Patagonia, with Colombia highlighted in gold.">
           <canvas hidden aria-hidden="true"></canvas>
           <svg class="paths" aria-hidden="true" viewBox="0 0 1440 1060"></svg>
-          <div class="origin" aria-hidden="true"><span>Bogotá</span></div>
+          <button hidden class="origin" aria-label="Bogotá, Colombia: focus on my home base" aria-pressed="false"><span>Bogotá</span></button>
+          <noscript><div class="origin"><span>Bogotá</span></div></noscript>
           <div class="pins" role="group" aria-label="Choose a project"></div>
         </div>
         <div class="tools" hidden role="group" aria-label="Map controls">
@@ -111,9 +112,11 @@
         </div>
         <img src="art/windows.webp" width="1100" height="277" loading="lazy" alt="Amon View artwork: One shortcut. Every window.">
       </article>
-      <article id="deck" data-category="mobile" data-pin="22 61" tabindex="-1">
+      <div class="pair">
+        <img src="art/bridge.svg" width="900" height="520" loading="lazy" alt="How DeckBridge works: tapping the play pad on Android sends a playback command over HTTPS to the desktop agent.">
+        <article id="deck" data-category="mobile" data-pin="22 61" tabindex="-1">
         <div>
-          <h3>DeckBridge</h3>
+          <h3><img src="art/deck.webp" width="48" height="48" alt="">DeckBridge</h3>
           <p class="tech">Kotlin · Android · HTTPS</p>
           <p>Build a deck of shortcuts on your phone. Pair it with a computer by QR code, then tap a pad to run a shortcut or control playback. Physical keys and knobs can light up the matching controls.</p>
           <div class="actions">
@@ -121,11 +124,10 @@
             <a href="https://github.com/JUANES545/DeckBridge">Source ↗</a>
           </div>
         </div>
-        <img class="app-art" src="art/deck.webp" width="192" height="192" loading="lazy" alt="DeckBridge phone keypad icon.">
-      </article>
-      <article id="agent" data-category="desktop" data-pin="39 79" tabindex="-1">
+        </article>
+        <article id="agent" data-category="desktop" data-pin="39 79" tabindex="-1">
         <div>
-          <h3>DeckBridge Agent</h3>
+          <h3><img src="art/agent.webp" width="48" height="48" alt="">DeckBridge Agent</h3>
           <p class="tech">Rust · Windows · macOS</p>
           <p>Version 3.0.0 brings the desktop companion to native Rust. Edit decks offline, share a profile with a paired phone and choose which actions it can run during the session.</p>
           <div class="actions">
@@ -133,8 +135,8 @@
             <a href="https://github.com/JUANES545/DeckBridgeAgent">Source ↗</a>
           </div>
         </div>
-        <img class="app-art" src="art/agent.webp" width="192" height="192" loading="lazy" alt="DeckBridge Agent desktop keypad icon.">
-      </article>
+        </article>
+      </div>
       <article id="cat" data-category="web" data-pin="87 72" data-icon="svg" tabindex="-1">
         <div>
           <h3>Portfolio Game</h3>

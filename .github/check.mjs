@@ -82,6 +82,12 @@ try {
     await page.locator('[data-action="in"]').click();
     assert(!before.equals(await canvas.screenshot()), 'Zoom must change the terrain');
     await page.locator('[data-action="reset"]').click();
+    const home = page.getByRole('button', { name: /Bogotá/ });
+    if (phone) await home.tap();
+    else await home.click();
+    assert.equal(await home.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#selection a').getAttribute('href'), '#contact');
+    await capture(page, `${name}-bogota`);
     const button = page.locator('.pin').nth(1);
     if (phone) await button.tap();
     else {
@@ -89,6 +95,8 @@ try {
       await page.keyboard.press('Enter');
     }
     await page.locator('#selection a').waitFor();
+    assert.equal(await home.getAttribute('aria-pressed'), 'false');
+    assert.match(await page.locator('#selection a').innerText(), /Superior Controller/);
     await capture(page, `${name}-selected`);
     await page.locator('#selection a').click();
     assert.equal(new URL(page.url()).hash, '#superior');
@@ -96,6 +104,7 @@ try {
       await page.locator(`[data-filter="${category}"]`).click();
       assert.equal(await page.locator('article:visible').count(), total);
       assert.equal(await page.locator('.pin:visible').count(), total);
+      assert.equal(await page.locator('.pair').isVisible(), category !== 'web');
     }
     assert.equal(await page.locator('a[href$="/releases/latest"]').count(), 5);
     await page.emulateMedia({ reducedMotion: 'reduce' });

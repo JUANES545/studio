@@ -111,7 +111,17 @@ canvas:active { cursor: grabbing; }
 .origin {
   left: 59.42%;
   top: 46.4%;
-  pointer-events: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+}
+.origin, .origin:hover { background: transparent; }
+.origin::before {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  box-sizing: border-box;
   width: 12px;
   height: 12px;
   background: white;
@@ -121,14 +131,16 @@ canvas:active { cursor: grabbing; }
 }
 .origin span {
   position: absolute;
-  left: .8rem;
-  bottom: 1.2rem;
+  left: 2.15rem;
+  bottom: 2.65rem;
   font-weight: 700;
   font-size: clamp(.85rem, 1.4vw, 1.25rem);
   color: var(--gold);
   padding: .1em .5em;
   background: var(--night);
 }
+.origin:hover span, .origin[aria-pressed=true] span { background: var(--gold); color: var(--night); }
+.origin[aria-pressed=true] span { box-shadow: 0 4px var(--blue), 0 8px var(--red); }
 .origin span::before {
   content: "";
   position: absolute;
@@ -151,6 +163,20 @@ canvas:active { cursor: grabbing; }
   outline-offset: -2px;
 }
 .pin img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.pin[aria-pressed=true]::before {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  background: var(--night);
+  color: var(--gold);
+  white-space: nowrap;
+  padding: .2rem .55rem;
+  font-weight: 700;
+  font-size: clamp(.875rem, 1.2vw, 1.25rem);
+  pointer-events: none;
+}
+.pin.east::before { right: 0; }
+.pin.west::before { left: 0; }
 .pin:is(:hover,:focus-visible,[aria-pressed=true]) { background: var(--night); outline: 3px solid var(--gold); outline-offset: 1px; z-index: 2; }
 .pin[aria-pressed=true]::after {
   content: "";
@@ -167,7 +193,7 @@ canvas:active { cursor: grabbing; }
 .tools button:nth-child(-n+4) { font-size: 1.45rem; line-height: 1; }
 figcaption { text-align: center; padding: .7rem 0; color: var(--mist); font-size: .925rem; }
 #selection { min-height: 44px; font-size: 1.05rem; }
-#selection a { color: var(--gold); }
+#selection a { color: var(--gold); font-size: 1.25rem; }
 #selection a:hover { text-decoration: underline; }
 #work { padding-block: clamp(3rem, 7vw, 8rem); }
 h2 { font-size: clamp(2.55rem, 5vw, 5rem); }
@@ -183,7 +209,18 @@ article, aside {
 }
 article > img { width: 100%; justify-self: center; }
 article:nth-of-type(even) > img { order: -1; }
-.app-art { width: min(50%, 12rem); }
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 2rem 6%;
+  padding-block: 3rem;
+}
+.pair > img { width: 100%; grid-row: 1 / span 2; }
+.pair article { display: block; padding: 0; }
+.pair h3 { font-size: clamp(1.7rem, 3vw, 3rem); display: flex; align-items: center; gap: .7rem; }
+.pair h3 img { flex-shrink: 0; }
+.pair .actions { margin-top: .75rem; }
 .tech { color: var(--cyan); margin-block: 1rem; }
 article:target h3 { color: var(--gold); }
 aside h3 { font-size: 2rem; }
@@ -203,7 +240,8 @@ details p { font-size: 1rem; max-width: 68ch; }
   #atlas { width: min(100%, 44rem); margin: auto; }
   article, aside { grid-template-columns: 1fr; gap: 1.6rem; }
   article > img, article:nth-of-type(even) > img { order: 0; max-width: 38rem; }
-  article > img.app-art { max-width: 8rem; justify-self: start; }
+  .pair { grid-template-columns: 1fr; }
+  .pair > img { grid-row: auto; max-width: 38rem; justify-self: center; }
   article p:not(.tech), aside p { max-width: 60ch; }
 }
 @media (max-width: 35rem) {
@@ -214,7 +252,7 @@ details p { font-size: 1rem; max-width: 68ch; }
   .actions .primary { gap: .55rem; padding: .8rem; }
   .filters button, .tools button { padding-inline: .5rem; }
   .tools { gap: .25rem; }
-  .origin span { left: .55rem; bottom: .98rem; }
+  .origin span { left: 1.9rem; bottom: 2.25rem; }
   details { max-width: 100%; }
   footer { padding-top: 3rem; }
 }

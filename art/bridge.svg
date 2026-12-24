@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" fill="none">
+  <defs>
+    <rect id="pad" width="77" height="77" rx="12" fill="#193952"/>
+    <path id="play" d="M-10-16 16 0-10 16Z" fill="currentColor"/>
+    <path id="next" d="M-14-12 4 0-14 12ZM8-12h6v24H8z" fill="#def4ff"/>
+    <path id="plus" d="M-12 0H12M0-12V12" stroke="#def4ff" stroke-width="5"/>
+  </defs>
+  <rect width="900" height="520" rx="20" fill="#0b1c32"/>
+  <g stroke="#356887" stroke-width="2">
+    <rect x="45" y="45" width="234" height="430" rx="35" fill="#051021"/>
+    <rect x="431" y="99" width="411" height="286" rx="14" fill="#051021"/>
+    <path d="M398 385h475l-19 19H418z" fill="#23405b"/>
+  </g>
+  <rect x="131" y="58" width="62" height="7" rx="3" fill="#356887"/>
+  <rect x="114" y="454" width="96" height="5" rx="2" fill="#356887"/>
+  <g fill="#f2f8ff" font-family="system-ui,sans-serif" font-size="24" font-weight="600">
+    <text x="81" y="117">DeckBridge</text>
+    <text x="465" y="154">DeckBridge Agent</text>
+  </g>
+  <use href="#pad" x="77" y="147"/>
+  <use href="#pad" x="170" y="147"/>
+  <use href="#pad" x="77" y="240"/>
+  <use href="#pad" x="170" y="240"/>
+  <use href="#pad" x="77" y="333"/>
+  <rect x="170" y="333" width="77" height="77" rx="12" fill="#76eeff"/>
+  <use href="#next" transform="translate(115 185) scale(-1 1)"/>
+  <use href="#next" x="209" y="185"/>
+  <path d="M103 278h24" stroke="#def4ff" stroke-width="5"/>
+  <use href="#plus" x="209" y="278"/>
+  <path d="M104 359h8v25h-8zM119 359h8v25h-8z" fill="#def4ff"/>
+  <use href="#play" x="209" y="372" color="#051021"/>
+  <path d="M249 372H316Q354 372 354 334V295Q354 257 392 257H489" stroke="#76eeff" stroke-width="4" stroke-dasharray="6 7"/>
+  <path d="m478 244 14 13-14 13" stroke="#76eeff" stroke-width="4"/>
+  <text x="354" y="233" fill="#76eeff" font-family="system-ui,sans-serif" text-anchor="middle" font-size="23">HTTPS</text>
+  <circle cx="547" cy="257" r="39" fill="#76eeff"/>
+  <use href="#play" x="547" y="257" color="#051021"/>
+  <path d="M614 246v22m15-38v54m15-79v104m15-82v60m15-46v32m15-62v92m15-78v64m15-47v30m15-43v56m15-75v94m15-69v44m15-35v26" stroke="#76eeff" stroke-width="7" stroke-linecap="round"/>
+  <path d="M466 345H808" stroke="#193952" stroke-width="7"/>
+  <path d="M466 345H641" stroke="#ffdb5c" stroke-width="7"/>
+  <circle cx="641" cy="345" r="9" fill="#ffdb5c"/>
+</svg>

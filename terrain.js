@@ -61,7 +61,9 @@ function addLand(scene, buffer, offset, colombia) {
         gl_FragColor = vec4((gold ? ochre : seaBlue) + ink * vec3(.15,.21,.20), 1.);
       }`
   });
-  scene.add(new THREE.Mesh(top, material));
+  const surface = new THREE.Mesh(top, material);
+  if (colombia) surface.name = 'Colombia';
+  scene.add(surface);
   const walls = [];
   for (let i = faces; i < faces + shore; i += 2) {
     const a = indices[i], b = indices[i + 1];
@@ -85,7 +87,7 @@ function addLand(scene, buffer, offset, colombia) {
   return offset + indices.byteLength;
 }
 
-export async function createTerrain(canvas, context, connections, requestDraw, paused) {
+export async function createTerrain(canvas, context, connections, requestDraw, paused, selectHome) {
   const response = await fetch(new URL('./art/americas.bin', import.meta.url));
   if (!response.ok) throw new Error(`Elevation model: HTTP ${response.status}`);
   const data = await response.arrayBuffer();
@@ -126,6 +128,15 @@ export async function createTerrain(canvas, context, connections, requestDraw, p
     }
     requestDraw();
   }, { signal });
+  canvas.addEventListener('pointerup', event => {
+    if (!drag || !event.isPrimary || Math.abs(event.clientX - drag.x) > 4) return;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera({
+      x: 2 * event.offsetX / canvas.clientWidth - 1,
+      y: 1 - 2 * event.offsetY / canvas.clientHeight
+    }, camera);
+    if (ray.intersectObject(scene.getObjectByName('Colombia')).length) selectHome();
+  }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
   canvas.addEventListener('pointerleave', () => { tilt = 0; requestDraw(); }, { signal });
   window.addEventListener('scroll', () => {
@@ -144,10 +155,11 @@ export async function createTerrain(canvas, context, connections, requestDraw, p
         target.set(0, 0, 0);
       }
     },
-    focus(x, selected) {
-      focus = x * 26;
-      zoom = selected ? 1.15 : 1;
-      target.copy(bogota).multiplyScalar(selected ? .45 : 0);
+    focus(destination) {
+      const home = destination === 'home';
+      focus = home || !destination ? 0 : (destination / 1440 - .5) * 23;
+      zoom = home ? 1.45 : destination ? 1.08 : 1;
+      target.copy(bogota).multiplyScalar(home ? 1 : destination ? .28 : 0);
     },
     rest() { tilt = scroll = 0; },
     draw(dt, instant) {

@@ -24,7 +24,7 @@ const nodes = projects.map((project, index) => {
   const [x, y] = project.dataset.pin.split(' ').map(Number);
   const name = project.querySelector('h3').textContent;
   const button = document.createElement('button');
-  button.className = 'pin';
+  button.className = `pin ${x > 70 ? 'east' : 'west'}`;
   button.style.left = `${x}%`;
   button.style.top = `${y}%`;
   button.title = name;
@@ -60,18 +60,22 @@ function preview(node) {
     return;
   }
   const link = selection.querySelector('a') || document.createElement('a');
-  link.href = `#${node.project.id}`;
-  link.textContent = `${node.name} ↓`;
+  link.href = node === origin ? '#contact' : `#${node.project.id}`;
+  link.textContent = node === origin ? 'Bogotá, Colombia · Contact me ↓' : `${node.name} ↓`;
   if (!link.isConnected) selection.replaceChildren(link);
 }
 
 function select(node) {
   active = node;
+  origin.setAttribute('aria-pressed', String(node === origin));
   for (const item of nodes) item.button.setAttribute('aria-pressed', String(item === node));
   preview(node);
-  terrain?.focus(node ? node.x / 1440 - .5 : 0, Boolean(node));
+  terrain?.focus(node === origin ? 'home' : node?.x);
   requestDraw();
 }
+
+origin.hidden = false;
+origin.addEventListener('click', () => select(active === origin ? undefined : origin));
 
 function connections(x, y) {
   origin.style.left = `${x / 14.4}%`;
@@ -94,7 +98,8 @@ function filter(category) {
     node.button.hidden = node.project.hidden;
     node.group.style.display = node.project.hidden ? 'none' : '';
   }
-  if (active?.project.hidden) select();
+  document.querySelector('.pair').hidden = category === 'web';
+  if (active?.project?.hidden) select();
   document.querySelector('#count').textContent =
     `${nodes.filter(node => !node.project.hidden).length} featured projects shown.`;
 }
@@ -179,7 +184,7 @@ const observer = new IntersectionObserver(async ([entry]) => {
     const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
     if (!context) return fallback();
     const { createTerrain } = await import('./terrain.js');
-    terrain = await createTerrain(canvas, context, connections, requestDraw, () => paused);
+    terrain = await createTerrain(canvas, context, connections, requestDraw, () => paused, () => origin.click());
     if (context.isContextLost()) return fallback();
     canvas.addEventListener('webglcontextlost', () => fallback('WebGL context lost'), { once: true });
     canvas.hidden = false;
