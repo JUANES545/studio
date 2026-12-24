@@ -59,10 +59,10 @@ function preview(node) {
     selection.textContent = 'Choose an icon to explore a project.';
     return;
   }
-  const link = document.createElement('a');
+  const link = selection.querySelector('a') || document.createElement('a');
   link.href = `#${node.project.id}`;
   link.textContent = `${node.name} ↓`;
-  selection.replaceChildren(link);
+  if (!link.isConnected) selection.replaceChildren(link);
 }
 
 function select(node) {

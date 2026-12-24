@@ -67,8 +67,12 @@ try {
     const page = await open(width, height, { hasTouch: phone, isMobile: phone, deviceScaleFactor: phone ? 2 : 1 });
     const canvas = page.locator('canvas');
     await page.locator('.tools').waitFor();
-    await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())));
+    console.log(name, 'deferred images', await page.evaluate(() =>
+      [...document.images].filter(img => !img.complete).map(img => img.getAttribute('src'))));
     await capture(page, name);
+    for (const img of await page.locator('img[loading=lazy]').all()) await img.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => [...document.images].every(img => img.complete && img.naturalWidth));
+    await page.evaluate(() => scrollTo(0, 0));
     await capture(page, `${name}-full`, true);
     await checkPixels(page, 'canvas', `${name}-webgl`);
     await checkWidth(page);
