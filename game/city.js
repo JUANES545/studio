@@ -329,7 +329,7 @@ function valley(scene, random) {
   }
   const cable = model();
   for (const s of [-1,1]) {
-    cable.box(ink,0,11,-43+s*.5,126,.09,.09);
+    cable.box(ink,0,11,-43+s*.5,62,.09,.09);
     cable.box(steelBlue,s*31,5.4,-43,.45,11,.45);
     cable.box(sun,s*31,10.9,-43,.73,.4,2.9);
   }
@@ -499,7 +499,10 @@ export function createCity(canvas, context, sim, stops, coupe) {
       mesh.rotation.set(pin ? -b.tilt : b.zone===trials[1] ? -b.spin : 0,b.spin*.7,0,'YXZ');
       shade.position.set(b.x,.055,b.z);
     }
-    gondolas.forEach((g,i) => g.position.set((t*3.2+i*42)%126-63,0,-43));
+    gondolas.forEach((g,i) => {
+      const phase = (t*3.2+i*42)%126;
+      g.position.set(31-Math.abs(phase-63)*62/63,0,phase<63 ? -43.5 : -42.5);
+    });
     bird.visible = sim.won.size === trials.length;
     if (bird.visible) {
       bird.position.set(car.x+2.4*Math.cos(t*2),3.6+car.y+.26*Math.sin(t*5),car.z+2.4*Math.sin(t*2));
