@@ -14,8 +14,11 @@ const errors = [];
 async function open(width, height, options = {}) {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme: 'dark', ...options });
   page.setDefaultTimeout(12000);
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  page.on('pageerror', error => { console.error(error); errors.push(error.message); });
+  page.on('console', msg => {
+    if (msg.type() === 'error') errors.push(msg.text());
+    if (['error', 'warning'].includes(msg.type())) console.log(msg.text());
+  });
   page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
   page.on('request', request => {
     if (request.url().startsWith(`${url}game/`) && !request.isNavigationRequest() &&
@@ -48,6 +51,18 @@ async function checkPixels(page, selector, name) {
     if (r > 190 && g > 110 && b < 150) gold++;
   }
   console.log(name, { width, height, terrain, gold });
+  if (selector === 'canvas' && terrain === 0) {
+    console.log('Empty rendered surface:', await page.locator('.stage canvas').evaluate(el => {
+      const gl = el.getContext('webgl2');
+      const pixels = new Uint8Array(el.width * el.height * 4);
+      gl.readPixels(0, 0, el.width, el.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      return {
+        lost: gl.isContextLost(), error: gl.getError(), rect: el.getBoundingClientRect().toJSON(),
+        opaque: pixels.filter((v, i) => i % 4 === 3 && v > 0).length
+      };
+    }));
+    await capture(page, `${name}-diagnostic`);
+  }
   assert(terrain > width * height * .09, `${name}: missing relief`);
   assert(gold > width * height * .001, `${name}: missing Colombia`);
   return image;
@@ -193,6 +208,12 @@ try {
     await page.waitForFunction(() => document.querySelector('.stage').getBoundingClientRect().top >= 0);
     await capture(page, `${name}-full`, true);
     await checkPixels(page, 'canvas', `${name}-webgl`);
+    for (let i = 0; i < 3; i++) {
+      await page.locator('#contact').evaluate(el => el.scrollIntoView());
+      await page.waitForFunction(() => document.querySelector('.stage').getBoundingClientRect().bottom < 0);
+      await page.evaluate(() => scrollTo(0, 0));
+      await checkPixels(page, 'canvas', `${name}-return-${i}`);
+    }
     await checkWidth(page);
     await checkAccess(page, name);
     await checkPass(page, name);
