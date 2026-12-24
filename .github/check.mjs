@@ -14,6 +14,20 @@ const errors = [];
 async function open(width, height, options = {}) {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme: 'dark', ...options });
   page.setDefaultTimeout(12000);
+  await page.addInitScript(() => {
+    window.mapEvents = [];
+    const gl = WebGL2RenderingContext.prototype;
+    const draw = gl.drawElements;
+    gl.drawElements = function(...args) {
+      if (this.canvas.closest('.stage') && args[1] > 50000) {
+        const program = this.getParameter(this.CURRENT_PROGRAM);
+        const camera = this.getUniform(program, this.getUniformLocation(program, 'cameraPosition'));
+        window.mapEvents.push([scrollY, this.drawingBufferWidth, this.drawingBufferHeight, ...camera]);
+        if (window.mapEvents.length > 8) window.mapEvents.shift();
+      }
+      return draw.apply(this, args);
+    };
+  });
   page.on('pageerror', error => { console.error(error); errors.push(error.message); });
   page.on('console', msg => {
     if (msg.type() === 'error') errors.push(msg.text());
@@ -58,6 +72,7 @@ async function checkPixels(page, selector, name) {
       gl.readPixels(0, 0, el.width, el.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       return {
         lost: gl.isContextLost(), error: gl.getError(), rect: el.getBoundingClientRect().toJSON(),
+        camera: JSON.stringify(window.mapEvents), origin: document.querySelector('.origin').style.cssText,
         opaque: pixels.filter((v, i) => i % 4 === 3 && v > 0).length
       };
     }));

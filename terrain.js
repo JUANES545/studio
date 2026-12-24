@@ -137,7 +137,11 @@ export async function createTerrain(canvas, context, connections, requestDraw, p
     if (drag) {
       angle = clamp(drag.angle + (event.clientX - drag.x) * .12, -18, 18);
     } else if (!paused() && event.pointerType === 'mouse') {
-      pointer.set(2 * event.offsetX / canvas.clientWidth - 1, 1 - 2 * event.offsetY / canvas.clientHeight, 1);
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+      const y = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+      pointer.set(2 * x - 1, 1 - 2 * y, 1);
     }
     requestDraw();
   }, { signal });

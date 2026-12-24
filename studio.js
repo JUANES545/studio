@@ -241,8 +241,8 @@ function fallback(error) {
 }
 
 let started = false;
-const observer = new IntersectionObserver(async ([entry]) => {
-  visible = entry.isIntersecting;
+const observer = new IntersectionObserver(async entries => {
+  visible = entries.at(-1).isIntersecting;
   if (visible) terrain?.invalidate();
   requestDraw();
   if (!visible || started || navigator.connection?.saveData) return;
