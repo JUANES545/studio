@@ -190,6 +190,7 @@ function restoreNight() {
   dirty=true;
   $('#restore').hidden=true;
   $('#rain').disabled=false;
+  $('#rain').setAttribute('aria-pressed',String(raining));
   wake();
 }
 
@@ -201,7 +202,8 @@ function interact() {
     sim.sign.reset();
     park(plaza);
   } else if (zone === courtyard) {
-    sim.toggleFire();
+    if (sim.world.active) restoreNight();
+    else sim.toggleFire();
     audio.cue(sim.lit ? 82 : 221,sim.lit ? 221 : 82,.48);
     dirty = true;
     wake();

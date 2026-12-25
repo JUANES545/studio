@@ -667,6 +667,7 @@ async function plazaScreens(mobile=false) {
   };
   await visit('#monument');
   await wait(()=>window.readDrive().inspect && !document.querySelector('#action').hidden);
+  assert.equal((await state()).infernal,false);
   await shot(`${prefix}sculpture`);
   if (!mobile) {
     await page.screenshot({path:`${out}/sculpture-detail.png`,clip:{x:250,y:59,width:949,height:728}});
@@ -715,6 +716,7 @@ async function plazaScreens(mobile=false) {
   await shot(`${prefix}infernal-plaza`);
   await visit('#monument');
   await wait(()=>window.readDrive().inspect);
+  assert((await state()).infernal);
   await shot(`${prefix}protected-sculpture`);
   await click('#action');
   await visit('#circuit');
@@ -735,6 +737,10 @@ async function plazaScreens(mobile=false) {
   if (!mobile) await press('v');
   await wait(()=>window.readDrive().raining);
   await shot(`${prefix}restored`);
+  const s=await state();
+  assert.equal(s.infernal,false);
+  assert.equal(s.raining,true);
+  assert.equal(await page.locator('#rain').getAttribute('aria-pressed'),'true');
 }
 
 try {

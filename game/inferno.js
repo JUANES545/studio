@@ -76,7 +76,10 @@ export function inferno(scene,stops) {
   const sparks=new T.BufferGeometry();
   const pos=new T.BufferAttribute(new Float32Array(sparkCount*3),3).setUsage(T.DynamicDrawUsage);
   sparks.setAttribute('position',pos);
-  const embers=new T.Points(sparks,new T.PointsMaterial({color:0xff9942,size:.113,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+  const embers=new T.Points(sparks,new T.PointsMaterial({
+    map:firelight,color:0xffc576,size:7,sizeAttenuation:false,transparent:true,
+    depthWrite:false,blending:T.AdditiveBlending
+  }));
   embers.frustumCulled=false;
   root.add(embers);
   const scratch=new T.Object3D();

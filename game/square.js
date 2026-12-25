@@ -66,9 +66,11 @@ export function square(scene,sim) {
     } else if (Math.abs(car.x)<16.5 && car.z>=signZ-6 && car.z<39) {
       const span=Math.max(23.2,29/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect));
       const weight=Math.max(0,Math.min(1,(39-car.z)/6,(car.z-signZ+6)/5,(16.5-Math.abs(car.x))/5));
+      const target=camera.getWorldDirection(facing).multiplyScalar(15).add(camera.position);
+      const tx=target.x*(1-weight),ty=target.y*(1-weight)+1.54*weight,tz=target.z*(1-weight)+(signZ+4)*weight;
       facing.set(car.x*.37,6.3+span*(camera.aspect<.85 ? .42 : .16),signZ+span);
       camera.position.lerp(facing,weight);
-      camera.lookAt(car.x*(1-weight),1.54,car.z-1.5+(signZ+4-car.z+1.5)*weight);
+      camera.lookAt(tx,ty,tz);
     }
   }
   return update;
