@@ -452,7 +452,7 @@ function loop(now) {
     if (dirty) {
       city.render(0,true,true,false,true);
       hud();
-      dirty=false;
+      dirty=snap=false;
     }
     if (pad) wake();
     return;
@@ -525,6 +525,7 @@ function fallback(message) {
   city?.dispose();
   city = undefined;
   canvas.hidden = $('nav').hidden = $('#hud').hidden = true;
+  nearby.textContent='';
   document.body.classList.remove('playing','tactile','inspecting');
   $('#fallback').hidden = false;
   $('#fallback').textContent = message;
@@ -561,6 +562,7 @@ function fallbackNavigation() {
     if (!poll) poll=requestAnimationFrame(update);
   }
   window.addEventListener('gamepadconnected',scan);
+  window.addEventListener('gamepaddisconnected',event=>reader.disconnect(event.gamepad.index));
   window.addEventListener('focus',scan);
   window.addEventListener('blur',reader.clear);
   window.addEventListener('keydown',event=>{
@@ -867,12 +869,13 @@ start().catch(error => {
 
 // Read-only diagnostics for the browser checks. No shortcuts into the simulation.
 export function telemetry() {
+  const zone=sim.nearby(), active=sim.interaction();
   return {
-    ...sim.car, time: sim.time, zone: sim.nearby()?.id, won: [...sim.won],
+    ...sim.car, time: sim.time, zone: zone?.id, won: [...sim.won],
     device, absolute:input.absolute, heading:input.heading, throttle:input.gas,
     motion:city?.project(sim.car.vx*.02,sim.car.vz*.02),
-    circle:!snap && !inspect && sim.interaction() ? city?.circlePoint(sim.interaction()) : undefined,
-    roof:!snap && !inspect && sim.nearby() ? city?.circlePoint() : undefined,
+    circle:!snap && !inspect && active ? city?.circlePoint(active) : undefined,
+    roof:!snap && !inspect && zone ? city?.circlePoint() : undefined,
     east:city?.project(.01,0), south:city?.project(0,.01),
     nose:city?.project(Math.sin(sim.car.angle),-Math.cos(sim.car.angle)),
     goals: sim.goals, goalAge:sim.goalAge, raining:raining && !sim.world.active, flames:city?.flames,

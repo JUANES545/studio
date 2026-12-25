@@ -808,7 +808,10 @@ async function plazaScreens(mobile=false) {
   await shot(`${prefix}infernal-city`);
   if (mobile) {
     await visit('#courtyard');
-    await wait(()=>window.readDrive().zone==='courtyard' && window.readDrive().infernal);
+    await wait(()=>{
+      const car=window.readDrive();
+      return car.zone==='courtyard' && car.infernal && car.roof;
+    });
     const {roof}=await state();
     await page.touchscreen.tap(roof.x,roof.y);
     await press('e');
