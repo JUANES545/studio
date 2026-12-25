@@ -45,7 +45,8 @@ function bindStick() {
     const x = (event.clientX-center.x)/center.radius;
     const y = (center.y-event.clientY)/center.radius;
     const radius = Math.hypot(x,y);
-    const scale = radius <= .14 ? 0 : (radius-.14)/(.86*radius);
+    const deadZone = .14;
+    const scale = radius <= deadZone ? 0 : (radius-deadZone)/((1-deadZone)*radius);
     stickInput(x*scale,y*scale);
   }
   listen(stick,'pointerdown',event => {

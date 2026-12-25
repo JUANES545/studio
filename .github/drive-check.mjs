@@ -104,7 +104,9 @@ async function captureScene(name) {
   assert(sizes.buffer[0]*sizes.buffer[1] <= 2200000);
   checkCoupe(image,name);
   if (name==='arrival' || name==='phone') {
-    const {data,width,height} = image;
+    const isolate = await page.addStyleTag({content:'header,#hud,.playing::after{visibility:hidden}'});
+    const {data,width,height} = PNG.sync.read(await shot(`${name}-webgl`));
+    await isolate.evaluate(style=>style.remove());
     let cyan=0, pink=0, night=0;
     // Exclude the HUD and leave both the warm city lights and steel free to vary.
     for (let y=Math.floor(.26*height);y<.78*height;y++) {
@@ -174,6 +176,11 @@ async function stickDrive(cdp,name) {
   await send('touchStart',thumb(-1.3,1.75),button(turbo,2),button(jump,3));
   await wait(() => window.readDrive().y>2.5 && window.readDrive().turbo);
   await send('touchCancel');
+  await neutral();
+  await page.locator('#reset').tap();
+  await send('touchStart',thumb(.75,0));
+  await wait(() => window.readDrive().angle>.06);
+  await send('touchEnd');
   await neutral();
   await page.locator('#reset').tap();
   await send('touchStart',thumb(0,-1));
@@ -406,8 +413,11 @@ try {
   await page.locator('#stolas button').tap();
   const hold = async () => {
     const r=await page.locator('#stick').boundingBox();
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width*.5,y:r.y+r.height*.16,id:1}]});
-    await wait(() => document.querySelector('#pedal').valueAsNumber>90);
+    const t=await page.locator('[data-key="ShiftLeft"]').boundingBox();
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
+      {x:r.x+r.width*.5,y:r.y+r.height*.16,id:1},{x:t.x+t.width/2,y:t.y+t.height/2,id:2}
+    ]});
+    await wait(() => document.querySelector('#pedal').valueAsNumber>90 && window.readDrive().turbo);
   };
   const release = async () => {
     await wait(() => !document.querySelector('.held') && document.querySelector('#pedal').valueAsNumber===0);
@@ -427,9 +437,19 @@ try {
   await release();
   await click('#close');
   await page.setViewportSize({width:320,height:568});
-  await page.locator('#reset').tap();
+  await page.reload();
+  await page.locator('#route').waitFor();
+  await page.evaluate(async () => { window.readDrive = (await import('./drive.js')).telemetry; });
   await shot('small-phone');
   await stickDrive(cdp,'small-stick');
+  await page.locator('#route').tap();
+  await page.locator('#ramp').tap();
+  await page.locator('#action').waitFor();
+  await touchLayout();
+  await shot('small-trial');
+  await page.setViewportSize({width:568,height:320});
+  await touchLayout();
+  await shot('small-landscape');
   await page.close();
 
   const hybrid = await open(1280,800,{isMobile:false,hasTouch:true});
@@ -448,6 +468,10 @@ try {
   await page.keyboard.down('w');
   await wait(() => window.readDrive().speed>1);
   await page.keyboard.up('w');
+  await page.setViewportSize({width:320,height:800});
+  assert(await page.locator('#stick').isHidden());
+  assert(await page.locator('[data-key="ShiftLeft"]').isHidden());
+  await page.setViewportSize({width:768,height:1024});
   await press('i');
   for (const width of [320,383,384,385,927,928,929]) {
     await page.setViewportSize({width,height:800});

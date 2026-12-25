@@ -219,6 +219,7 @@ body.tactile {
 .tactile #hud :is(#hover,#action) { bottom: calc(var(--bottom) + var(--high) + 8px); }
 .tactile #hud #action { --accent: var(--gold); }
 .tactile #hud [data-key="ShiftLeft"] { --accent: #ff429e; }
+.tactile #hud [data-key="ShiftLeft"].held { --accent: #ff70b5; }
 .tactile #hud :is(#hover[aria-pressed="true"],#action,[data-key].held) {
   color: var(--night);
   background: var(--accent);
@@ -237,4 +238,8 @@ body.tactile {
   .tactile #hint { top: calc(max(env(safe-area-inset-top), var(--edge)) + 174px); bottom: auto; }
   .tactile #map { width: 65px; }
   .tactile #status:not(:empty) { padding-block: .25rem; }
+}
+@media (orientation: portrait) and (max-width: 27rem) {
+  .tactile #route { padding: .25rem .45rem; font-size: .875rem; }
+  .tactile #map { width: 68px; }
 }

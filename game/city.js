@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { model, decal, texture, halos } from './model.js';
-import { streets } from './streets.js';
+import { streets, plots } from './streets.js';
 import { trials, clamp, courtyard } from './physics.js';
 import { makeCourtyard } from './courtyard.js';
 
@@ -288,11 +288,11 @@ function monserrate(scene) {
   const hill = model(), lights = model();
   hill.tube(0x205266,0,3,0,6,18,14,9);
   hill.tube(0x377261,0,9,0,4.6,9,4,9);
-  hill.box(cream,0,12.1,0,4.6,2.6,6);
+  lights.box(0xf2bd82,0,12.1,0,4.6,2.6,6);
   hill.box(0x893633,0,13.46,-.24,4.9,.42,6.13);
-  hill.face(cream,[-2.3,13.3,3.02],[2.3,13.3,3.02],[0,15.27,3.02]);
+  lights.face(cream,[-2.3,13.3,3.02],[2.3,13.3,3.02],[0,15.27,3.02]);
   for (const s of [-1,1]) {
-    hill.box(cream,s*1.93,13.3,2.71,1.19,4.61,1.4);
+    lights.box(0xffdfaf,s*1.93,13.3,2.71,1.19,4.61,1.4);
     hill.tube(0x673538,s*1.93,16.16,2.71,0,1.04,1.28,4,0,pi/4);
     hill.box(navy,s*1.93,14.8,3.46,.61,1.07,.12);
     lights.box(sun,s*1.93,15.65,2.71,1.42,.12,1.66);
@@ -315,7 +315,7 @@ function monserrate(scene) {
     ctx.font = 'bold 78px "Space Grotesk", sans-serif';
     ctx.fillStyle = '#ffdc63';
     ctx.textAlign = 'center';
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 5;
     ctx.shadowColor = '#ffab1c';
     ctx.fillText('BOGOTÁ',256,79);
     ctx.shadowBlur = 0;
@@ -381,7 +381,7 @@ function valley(scene, random) {
 }
 
 function gardens(scene, random, walls) {
-  const plots = [];
+  const gardens = [];
   const halo = new T.SpriteMaterial({
     map:texture(64,64,ctx => {
       const g = ctx.createRadialGradient(32,32,0,32,32,32);
@@ -392,9 +392,7 @@ function gardens(scene, random, walls) {
       ctx.fillRect(0,0,64,64);
     }), blending:T.AdditiveBlending, transparent:true, depthWrite:false
   });
-  for (const x of [-48,-30,-10,10,30,48]) {
-    for (const z of [-28,-10,8,26,45]) {
-      if (z===-10 && [-48,-10,30].includes(x) || z===26 && [-48,-10,30].includes(x)) continue;
+  for (const {x,z} of plots) {
       const shrub = model(), glow = model();
       const height = 4.4+random()*3;
       shrub.tube(0x835341,0,height/2,0,.13,.26,height,8);
@@ -425,11 +423,9 @@ function gardens(scene, random, walls) {
       walls.push({x,z,w:.42,d:.42});
       shrub.mesh(group);
       glow.mesh(group,true);
-      decal(group,0,.042,0,5,7);
-      plots.push(group);
-    }
+      gardens.push(group);
   }
-  return plots;
+  return gardens;
 }
 
 function sports(scene, bodies) {
@@ -539,7 +535,7 @@ export function createCity(canvas, context, sim, stops, coupe) {
       shade.position.set(b.x,.055,b.z);
     }
     gondolas.forEach((g,i) => {
-      const phase = (t*3.2+i*42)%126;
+      const phase = (t*3.2+i*42+11)%126;
       g.position.set(31-Math.abs(phase-63)*62/63,0,phase<63 ? -43.5 : -42.5);
     });
     bird.visible = sim.won.size === trials.length;
@@ -550,7 +546,7 @@ export function createCity(canvas, context, sim, stops, coupe) {
     const instant = snap || reduced;
     const smooth = instant ? 1 : 1-Math.exp(-dt*6);
     const zone = sim.nearby();
-    const target = reduced ? .48 : clamp(car.speed/19,zone===courtyard ? .86 : zone?.goal ? .32 : 0,1);
+    const target = reduced ? .32 : clamp(car.speed/19,zone===courtyard ? .86 : zone?.goal ? .32 : 0,1);
     zoom += (target-zoom)*(instant ? 1 : 1-Math.exp(-dt*3.8));
     const dist = Math.max(1,.71/camera.aspect) * (1.04+zoom*.52);
     lead.set(car.vx,0,car.vz).multiplyScalar(reduced ? 0 : .18).clampLength(0,5.6);
@@ -563,7 +559,9 @@ export function createCity(canvas, context, sim, stops, coupe) {
     focus.y += (.95+car.y*.58-focus.y)*(instant ? 1 : 1-Math.exp(-dt*5));
     const parked = 1-zoom;
     camera.position.set(focus.x+8.4*dist,focus.y+(4.6+zoom*6.3)*dist,focus.z+8.8*dist);
-    camera.lookAt(focus.x,focus.y+1.74*parked*dist,focus.z-1.5);
+    const portrait = camera.aspect<.73;
+    const aim = portrait ? 1.5 : 1.74;
+    camera.lookAt(focus.x,focus.y+aim*parked*dist,focus.z-1.5);
     // Cut away only foreground roofs and palms crossing the sightline to the coupe.
     for (const group of scenery) {
       const x = group.position.x-car.x, z = group.position.z-car.z;

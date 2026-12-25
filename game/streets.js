@@ -2,6 +2,15 @@ import * as T from '../vendor/three.module.min.js';
 import { decal, texture, model } from './model.js';
 import { trials } from './physics.js';
 
+// Keep lamp highlights, contact patches and the physical garden plots aligned.
+export const plots = [];
+for (const x of [-48,-30,-10,10,30,48]) {
+  for (const z of [-28,-10,8,26,45]) {
+    if ((z===-10 || z===26) && [-48,-10,30].includes(x)) continue;
+    plots.push({x,z});
+  }
+}
+
 // The camera faces northwest. Bake broken reflections toward the viewer into
 // the street atlas; the car's lights move independently over this layer.
 function rain(ctx,stops) {
@@ -40,11 +49,18 @@ function rain(ctx,stops) {
       spill(x+Math.cos(a)*4.7,z+Math.sin(a)*4.7,'#00dbff',1.4,4,.26);
     }
   }
-  for (const x of [-48,-30,-10,10,30,48]) {
-    for (const z of [-28,-10,8,26,45]) {
-      if ((z===-10 || z===26) && [-48,-10,30].includes(x)) continue;
-      spill(x+.7,z+2.1,'#ff9539',2.8,8,.58);
-    }
+  for (const {x,z} of plots) {
+    spill(x+.7,z+2.1,'#ff9539',2.8,8,.58);
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.translate(x,z);
+    ctx.scale(1,1.55);
+    const shadow = ctx.createRadialGradient(0,0,.6,0,0,2.6);
+    shadow.addColorStop(0,'#000218dd');
+    shadow.addColorStop(1,'#00021800');
+    ctx.fillStyle = shadow;
+    ctx.fillRect(-3,-3,6,6);
+    ctx.restore();
   }
   ctx.restore();
 }

@@ -12,7 +12,7 @@ Start above a Bogotá intersection in a hovering DeLorean. Follow the cable cars
 | Projects / trials | I / M | Start, then D-pad and A |
 | Pause / resume | P or Esc | Start |
 
-Hover is on at the start. Press **H** to land and unfold the wheels. On touchscreens, hold a direction and a pedal together. Jumps recharge in two seconds. The speaker button enables synthesized sound. The motor and effects share a limit of two oscillator voices. The audio context starts only on request and suspends when muted, paused or out of focus.
+Hover is on at the start. Press **H** to land and unfold the wheels. On a touchscreen, drag the left stick up to accelerate, down to brake or reverse, and sideways to steer. Release to coast. Use the right thumb to hold **Turbo**, tap **Jump**, switch **Hover** or interact at a stop. Jumps recharge in two seconds. **Recover** returns you to your last start. The speaker button enables synthesized sound. The motor and effects share a limit of two oscillator voices. The audio context starts only on request and suspends when muted, paused or out of focus.
 
 Open the map to start bowling, score a goal, jump the stripe or scatter coffee crates. Complete all four gold trials in one visit to meet the hummingbird. Retrying resets the props but keeps completed trials. The red dot east of Mercado marks an optional detour, Patio de las Ánimas. Press Enter near the chalk circle to light or extinguish its flames. It does not affect the score. The game waits for you to resume after focus loss. Reduced motion stops idle animation, bobbing, camera zoom and flame movement.
 
@@ -21,6 +21,8 @@ Open the map to start bowling, score a goal, jump the stripe or scatter coffee c
 `drive.js` maps input to the 90 Hz simulation in `physics.js`. Four corner probes sample the ramp height field. Their compression and velocity relative to the slope drive lift, pitch and roll. With a 1,000 kg chassis and 12,500 N per support at full compression, the 2 m springs balance gravity at about 1.61 m. The center probe cuts thrust and lateral grip above 5 m while allowing rotation. The model uses damped angular motion. Turbo multiplies thrust by 2.5 before the circuit’s 36 m/s speed cap. The jump impulse adds 9 m/s. Disc impulses transfer momentum to pins, crates and the ball.
 
 `city.js`, `courtyard.js` and `streets.js` build the city locally. `model.js` merges painted triangles by block or moving part so Three.js can cull whole blocks. The drawing buffer caps at 2.2 million pixels and 1.65 DPR. No application build or CDN is required. Serve the parent Studio directory with its [Three.js r128](../vendor/three-LICENSE.txt), [Space Grotesk](../art/OFL.txt) and project icons intact.
+
+The night scene uses a fixed viewing direction. The street texture includes broken streaks of reflected light at storefronts and street lamps. Headlight and suspension pools move with the car. Small additive quads share one falloff texture for the neon halos. This keeps the scene in one render pass without a full-screen bloom filter. The DeLorean’s cyan seams follow its existing texture coordinates. Propulsion rings switch off on landing.
 
 ## Vehicle asset
 

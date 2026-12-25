@@ -45,10 +45,11 @@ function circuit(original) {
       ctx.shadowBlur = 2;
       ctx.stroke();
     }
-    trace([[305,92],[455,92],[466,104],[721,104]],'#00eaff',6);
-    trace([[352,22],[695,22]],'#00eaff',6);
+    trace([[305,92],[455,92],[466,104],[721,104]],'#00eaff',5);
+    trace([[352,22],[695,22]],'#00eaff',5);
     trace([[369,169],[720,170],[705,320]],'#00ceff',4);
-    trace([[155,843],[241,868],[416,868]],'#00cfff',4);
+    trace([[262,870],[416,870]],'#00cfff',4);
+    trace([[77,205],[318,205]],'#00ccff',4);
     trace([[71,103],[130,97]],'#ff2580',5);
     ctx.shadowColor = '#ff0049';
     ctx.shadowBlur = 8;
@@ -74,9 +75,9 @@ function propulsion(pivot,wheels) {
   glow.mesh(thrust);
   const accents = halos();
   for (const side of [-1,1]) {
-    accents.add(0x19bfff,side*1.34,.63,0,3.48,.68,Math.PI/2,.52);
+    accents.add(0x19bfff,side*1.34,.63,0,3.48,.56,Math.PI/2,.33);
     accents.add(0x76eaff,side*.86,.74,-2.86,1.69,.91,0,.94);
-    accents.add(0xff004d,side*.93,.81,2.87,1.73,1.25,0,1);
+    accents.add(0xff004d,side*.81,1.066,2.767,1.58,1.21,0,.9);
     accents.add(0x04dfff,side*1.22,.84,2.81,.59,1.91,0,.8);
     accents.add(0x06dfff,side*1.28,.82,2.46,1,1.8,Math.PI/2,.5);
   }
@@ -98,7 +99,7 @@ export async function loadCoupe() {
   map.anisotropy = 4;
   const material = new T.MeshPhongMaterial({
     map, emissiveMap:circuit(emissiveMap), emissive: 0xffffff, alphaTest: .5,
-    specular: 0x637a95, shininess: 26
+    specular: 0x30405b, shininess: 39
   });
   const [body,...tires] = unpack(buffer);
   const pivot = new T.Group();
