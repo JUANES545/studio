@@ -1,8 +1,8 @@
 # Cordillera Drive
 
-Start above a Bogotá intersection in the Cóndor GT. Follow the cable cars toward Monserrate or stop at the Stolas theater. Open **Pause** to change cars, toggle sound or rain, see **Controls** or contact Juan Mejía.
+Start above a Bogotá intersection in the Cóndor GT. Follow the cable cars toward Monserrate or stop at the Stolas theater. Open **Pause** to change cars, toggle sound or rain, or contact Juan Mejía. The gamepad icon opens a guide for the device you’re using.
 
-Drive to a cyan circle for Stolas Captions, Superior Controller, Amon View, DeckBridge or DeckBridge Agent. Tap the circle or the car inside it, or press Enter to watch the app in action. Use the player to pause or enable audio. **Resume** closes the video and returns you to the same spot. For direct access to all ten entries, visit [Studio](../#work). Without JavaScript or WebGL 2, the five app links remain available on the game page.
+Drive to a cyan circle for Stolas Captions, Superior Controller, Amon View, DeckBridge or DeckBridge Agent. Tap the circle or the car inside it, or press Enter to watch the app in action. Use the player to pause or enable audio. The close icon returns you to the same spot. For direct access to all ten entries, visit [Studio](../#work). Without JavaScript or WebGL 2, the five app links remain available on the game page.
 
 The game requests a local MP4 only when you open a stop. DeckBridge and its desktop Agent share the same presentation. Closing the dialog releases the player. If your browser blocks playback, use the play button. Project links remain available if a video fails. [Play Cordillera Drive](https://juanes545.github.io/studio/game/) or browse the [Three.js source](https://github.com/JUANES545/studio/tree/master/game).
 
@@ -16,7 +16,11 @@ The game requests a local MP4 only when you open a stop. DeckBridge and its desk
 | Toggle rain | V | Left stick click |
 | Map | M | Right stick click |
 | Pause / resume | P or Esc | Menu or Options |
-| Move through menus / close | Tab / Esc | D-pad / B or circle |
+| Move through menus | Arrows or Tab / Shift+Tab | D-pad or left stick |
+| Select / back | Enter or Space / Esc | A or cross / B or circle |
+| Video playback / sound | Native player controls | A or cross on the player / X or square |
+
+Arrows and the D-pad follow the layout on screen. Hold a direction to repeat. Back returns from the guide or map to the pause button that opened it. Opening the map directly from the road makes Back return to the car. Use Tab to leave the video player without changing playback. Outside the player, M toggles sound while a video is open.
 
 In hover mode, point the touch or controller stick toward a spot on the screen. The car turns the shorter way toward it. Stick travel controls speed, and releasing the stick slows the car.
 
@@ -67,6 +71,8 @@ Only when you select **Classic DeLorean** does `coupe.js` load the optimized ver
 The conversion keeps the 1,099 vertices, source normals, UV seams and all 1,090 distinct triangles. It removes duplicate triangles and unused tangents, maps the nose to −Z and packs the body and four wheel components in `delorean.bin`. The original material’s color and emission maps use 1024 px and 512 px WebP textures. Together these three files add 91,412 bytes. The wheels turn from horizontal to vertical on landing. The doors are part of the textured shell, with no separate door meshes or interior, so they stay closed.
 
 ## Review
+
+`menus-screens` covers spatial navigation, device-specific controls, controller changes and 320 px layouts. Its `metrics.json` counts HUD mutations and Gamepad API reads over 20 browser frames at the starting point and circuit grid. The live timer refreshes at most 20 times per second without changing the 90 Hz simulation or recorded lap times. With no controller, the game checks twice a second and responds immediately to connection events.
 
 `discovery-screens` includes the five approaches, video cards and decoding metrics. `touch-screens` covers mobile steering, pedal layouts and the no-WebGL fallback. The browser checks follow the roads with a simulated stick and tap the projected circle with emulated touch.
 

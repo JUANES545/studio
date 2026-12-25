@@ -501,6 +501,7 @@ async function mountainLap() {
       }
       return pads;
     }});
+    dispatchEvent(new Event('gamepadconnected'));
   });
   await page.waitForFunction(()=>window.readDrive().lap.next>=2,null,{timeout:90000});
   await shot('summit');
@@ -1023,6 +1024,27 @@ async function visitSuite() {
       await wait(()=>!document.querySelector('video').paused);
       await button(13);
       assert.equal(await page.evaluate(()=>document.activeElement.textContent),'GitHub');
+      await button(15);
+      assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Website');
+      await button(12);
+      assert(await page.locator('video').evaluate(v=>v===document.activeElement));
+      await page.evaluate(()=>{
+        document.addEventListener('keydown',event=>{
+          if (event.target===document.querySelector('video')) {
+            queueMicrotask(()=>{window.playerPrevented=event.defaultPrevented;});
+          }
+        });
+      });
+      await press('ArrowLeft');
+      assert.equal(await page.evaluate(()=>window.playerPrevented),false);
+      assert(await page.locator('video').evaluate(v=>v===document.activeElement));
+      await page.locator('#amon a').first().focus();
+      await press('m');
+      assert(await page.locator('video').evaluate(v=>v.muted));
+      await press('ArrowRight');
+      assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Website');
+      await press('ArrowLeft');
+      assert.equal(await page.evaluate(()=>document.activeElement.textContent),'GitHub');
     }
     assert.equal((await state()).time,paused.time);
     await button(1);
@@ -1104,6 +1126,8 @@ async function menus() {
   const paused=(await state()).time;
   await shot('desktop-pause');
   await access('pause');
+  await move('Shift+Tab','classic');
+  await move('Tab','close');
   await move('ArrowDown','rain');
   await move('ArrowLeft','sound');
   await move('ArrowDown','classic');
@@ -1236,6 +1260,7 @@ async function menus() {
   await shot('small-pause');
   await page.locator('#bindings').tap();
   assert.equal(await page.locator('#shortcuts span:visible').count(),12);
+  assert.equal(await page.locator('#shortcuts svg:visible').count(),11);
   assert.equal(await page.locator('#shortcuts kbd:visible,#shortcuts b:visible').count(),0);
   await reflow();
   await shot('small-controls');
@@ -1246,6 +1271,41 @@ async function menus() {
   await page.locator('#close').tap();
   await page.locator('#close').tap();
   await wait(()=>!document.querySelector('dialog').open);
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().zone==='stolas');
+  await page.keyboard.up('w');
+  await press('Enter');
+  await playing('stolas');
+  await reflow();
+  await shot('small-presentation');
+  await press('Escape');
+  await page.close();
+
+  await open(320,568,{},'fallback');
+  await page.locator('#stolas summary').focus();
+  await press('ArrowDown');
+  assert(await page.locator('#superior summary').evaluate(el=>el===document.activeElement));
+  await page.evaluate(()=>{
+    const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+    window.fallbackPad={buttons,axes:[0,0],id:'Xbox',mapping:'standard'};
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[window.fallbackPad]});
+    dispatchEvent(new Event('gamepadconnected'));
+  });
+  await wait(()=>document.body.dataset.pad==='xbox');
+  await page.evaluate(()=>{window.fallbackPad.buttons[0].pressed=true;});
+  await page.locator('#superior[open]').waitFor();
+  await page.evaluate(()=>{
+    window.fallbackPad.buttons[0].pressed=false;
+    window.fallbackPad.buttons[13].pressed=true;
+  });
+  await wait(()=>document.activeElement.tagName==='A');
+  await page.evaluate(()=>{
+    window.fallbackPad.buttons[13].pressed=false;
+    window.fallbackPad.buttons[1].pressed=true;
+  });
+  await wait(()=>!document.querySelector('#superior').open);
+  assert(await page.locator('#superior summary').evaluate(el=>el===document.activeElement));
+  assert.deepEqual(media,[]);
   await page.close();
 }
 

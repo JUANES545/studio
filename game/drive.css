@@ -67,7 +67,7 @@ h1 { font-size: clamp(1rem, 2vw, 1.5rem); letter-spacing: -.04em; }
 .home { text-decoration: none; }
 nav { margin-left: auto; }
 #guide, #sound, #rain, #hover, #reset, .home { padding: .5rem; }
-:is(#options,#hover,#reset,#action,#courses,#close,[data-key]) svg, #folded-map {
+:is(#options,#hover,#reset,#action,#courses,#close,[data-key],[data-icons]) svg, #folded-map {
   width: 24px; height: 24px; fill: none; stroke: currentColor;
   stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
 }
@@ -100,7 +100,7 @@ dialog.map #folded-map { display:block; color:var(--cyan); }
 #context { font-size:.93rem; color:var(--mist); text-align:right; margin-left:auto; overflow-wrap:anywhere; }
 #context:empty, [data-input="touch"] #context { display:none; }
 #context:not(:empty) + #close { margin-left:0; }
-#courses { display:grid; grid-template-columns:repeat(4,1fr); gap:.5rem; }
+#courses { grid-template-columns:repeat(4,1fr); }
 #courses > button { min-height:56px; padding:.5rem 0; }
 #courses > button svg { width:28px; height:28px; }
 #courses button:focus-visible { outline-offset:1px; }
@@ -219,6 +219,8 @@ p, dd { color: var(--mist); }
 #shortcuts { display:grid; grid-template-columns:1fr 1fr; margin:0; overflow-wrap:anywhere; }
 #shortcuts :is(dt,dd) { margin:0; padding:.32rem 0; border-top:1px solid #153154; }
 #shortcuts dd { text-align:right; color:var(--cyan); }
+#shortcuts svg { vertical-align:middle; margin-inline-start:.4rem; }
+#shortcuts :is(.off,.dismiss) { display:none; }
 #shortcuts dd :is(span,b,kbd:not([data-pad])) { display:none; }
 [data-input="keyboard"] #shortcuts dd kbd:not([data-pad]),
 [data-input="touch"] #shortcuts dd span,
@@ -229,13 +231,14 @@ summary { padding: .75rem; }
 :is(summary,#title) svg { fill: none; stroke: var(--cyan); stroke-width: 2; }
 details[open] { padding-bottom: .75rem; }
 details p { padding: .25rem .9rem; }
-details > a { display: inline-flex; align-items: center; margin: 0 .9rem; }
+details > a { display: inline-flex; align-items: center; vertical-align:middle; margin: 0 .9rem; }
 details a[href$="/releases/latest"]::before {
   content:""; width:1rem; height:1rem; margin-right:.45rem; flex:none;
   background:currentColor;
   clip-path:polygon(44% 0,56% 0,56% 52%,78% 32%,86% 42%,50% 77%,14% 42%,22% 32%,44% 52%,44% 0,0 0,0 88%,100% 88%,100% 100%,0 100%,0 0);
 }
-#options, #garage { display:grid; gap:.5rem; }
+#options, #garage, #courses { display:grid; gap:.5rem; }
+#courses, #options, #presentation { padding-top:5px; }
 #options { grid-template-columns:repeat(5,minmax(44px,1fr)); }
 #options button { min-height:50px; padding:.4rem; }
 #rain:disabled { display:none; }
@@ -437,6 +440,7 @@ body:not(.tactile.road) :is([data-key="Brake"],[data-key="Gas"]) { display:none;
   .tactile #map { width: 58px; }
 }
 #pad-menu { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin-top:.9rem; color:var(--mist); font-size:.875rem; }
+dialog:has(#shortcuts:not([hidden])) #pad-menu { display:none; }
 #pad-menu kbd[data-pad="1"], #mute-hint { margin-left:auto; }
 body[data-pad]:not([data-pad=""]) #touch {
   position: fixed; display: flex; align-items: center; gap: .5rem; z-index: 1;
@@ -460,7 +464,7 @@ body[data-pad="playstation"] kbd[data-pad="2"] { color:#ff92cc; }
 body[data-pad="xbox"] kbd[data-pad="3"] { color:var(--gold); }
 kbd[data-pad="1"] { color:#ff8986; }
 body[data-pad]:not([data-pad=""]) button:focus { outline:3px solid var(--gold); outline-offset:2px; }
-body[data-pad]:not([data-pad=""]) dialog :is(video,a):focus { outline:3px solid var(--gold); outline-offset:2px; }
+body[data-pad]:not([data-pad=""]) :is(video,a,summary):focus { outline:3px solid var(--gold); outline-offset:2px; }
 @media (max-width:58rem) {
   body[data-pad]:not([data-pad=""]) #touch { bottom:max(var(--edge),env(safe-area-inset-bottom)); }
   body[data-pad]:not([data-pad=""]) #hint { bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 54px); }

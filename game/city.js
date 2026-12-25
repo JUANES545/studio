@@ -436,10 +436,14 @@ function gardens(scene, random, walls) {
 
 function sports(scene, bodies) {
   const prototypes = new Map();
-  return bodies.map(b => {
+  const shade=decal(scene,0,.05,0,3.3,3.3);
+  scene.remove(shade);
+  const shadows=new T.InstancedMesh(shade.geometry,shade.material,bodies.length);
+  scene.add(shadows);
+  const pieces=bodies.map(b => {
     const id = b.zone.id;
-    let mesh = prototypes.get(id);
-    if (!mesh) {
+    let batch=prototypes.get(id);
+    if (!batch) {
       const m = model();
       if (id === 'bowling') {
         m.tube(cream,0,.43,0,.53,.36,.86);
@@ -461,14 +465,49 @@ function sports(scene, bodies) {
           m.box(cream,s*.88,0,0,.04,.14,1.97,s*.69);
         }
       }
-      mesh = m.mesh(scene);
-      prototypes.set(id,mesh);
-    } else {
-      mesh = mesh.clone();
-      scene.add(mesh);
+      const source=m.mesh(scene);
+      scene.remove(source);
+      batch=new T.InstancedMesh(source.geometry,source.material,bodies.filter(item=>item.zone===b.zone).length);
+      prototypes.set(id,batch);
+      scene.add(batch);
     }
-    return { mesh, shade: decal(scene,b.x,.05,b.z,3.3,3.3), b };
+    return {batch,b,mesh:new T.Mesh(batch.geometry,batch.material),shadow:shade.clone()};
   });
+  const batches=[shadows,...prototypes.values()];
+  const frustum=new T.Frustum(), view=new T.Matrix4(), previous=new T.Matrix4();
+  for (const batch of batches) {
+    batch.frustumCulled=false;
+    batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  }
+  // Three r128 cannot cull individual instances. Keep the original per-piece bounds
+  // and only rebuild the visible batches when the camera or a prop moves.
+  return (camera,visible)=>{
+    let changed=false;
+    for (const {mesh,b,shadow} of pieces) {
+      const pin=b.zone===trials[0], tilt=pin ? -b.tilt : b.zone===trials[1] ? -b.spin : 0;
+      if (mesh.position.x===b.x && mesh.position.z===b.z && mesh.rotation.x===tilt && mesh.rotation.y===b.spin*.7) continue;
+      mesh.position.set(b.x,pin ? .04+.42*Math.sin(b.tilt) : b.radius,b.z);
+      mesh.rotation.set(tilt,b.spin*.7,0,'YXZ');
+      shadow.position.set(b.x,.055,b.z);
+      mesh.updateMatrixWorld();
+      shadow.updateMatrixWorld();
+      changed=true;
+    }
+    camera.updateMatrixWorld();
+    view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    if (!changed && view.equals(previous)) return;
+    previous.copy(view);
+    frustum.setFromProjectionMatrix(view);
+    for (const batch of batches) batch.count=0;
+    if (visible) for (const {mesh,batch,shadow} of pieces) {
+      if (frustum.intersectsObject(mesh)) batch.setMatrixAt(batch.count++,mesh.matrixWorld);
+      if (frustum.intersectsObject(shadow)) shadows.setMatrixAt(shadows.count++,shadow.matrixWorld);
+    }
+    for (const batch of batches) {
+      batch.visible=batch.count>0;
+      if (batch.visible) batch.instanceMatrix.needsUpdate=true;
+    }
+  };
 }
 
 function hummingbird(scene) {
@@ -631,14 +670,6 @@ export function createCity(canvas, context, sim, stops) {
     }
     celebrate(sim.goalAge,reduced);
     fire(sim.lit,t);
-    for (const {mesh,b,shade} of toys) {
-      mesh.visible=shade.visible=car.x<65;
-      if (!mesh.visible) continue;
-      const pin = b.zone === trials[0];
-      mesh.position.set(b.x,pin ? .04+.42*Math.sin(b.tilt) : b.radius,b.z);
-      mesh.rotation.set(pin ? -b.tilt : b.zone===trials[1] ? -b.spin : 0,b.spin*.7,0,'YXZ');
-      shade.position.set(b.x,.055,b.z);
-    }
     gondolas.forEach((g,i) => {
       const phase = (t*3.2+i*42+11)%126;
       g.position.set(31-Math.abs(phase-63)*62/63,0,phase<63 ? -43.5 : -42.5);
@@ -686,6 +717,7 @@ export function createCity(canvas, context, sim, stops) {
       previousX=car.x; previousZ=car.z; previousDistance=dist;
     }
     plazaView(camera,car,inspect);
+    toys(camera,car.x<65);
     renderer.render(scene,camera);
   }
   function dispose() {

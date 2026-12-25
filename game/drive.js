@@ -293,18 +293,25 @@ const actions = {
 };
 
 const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
-function navigate(direction) {
+function padDirection(mask) {
+  return mask&(1<<12) ? 0 : mask&(1<<13) ? 1 : mask&(1<<14) ? 2 : 3;
+}
+
+function navigate(direction,root=dialog) {
   const current=document.activeElement;
-  if (!shortcuts.hidden) {
+  if (root===dialog && !shortcuts.hidden) {
     dialog.scrollBy(0,direction%2 ? 88 : -88);
     return;
   }
-  if (!dialog.contains(current) || current===dialog) return closeButton.focus();
+  if (!root.contains(current) || current===root) {
+    (root===dialog ? closeButton : root.querySelector('summary')).focus();
+    return;
+  }
   const origin=current.getBoundingClientRect();
   const horizontal=direction>=2;
   const sign=direction%2 ? 1 : -1;
   let nearest, distance=Infinity;
-  for (const item of dialog.querySelectorAll('button:enabled,video,a')) {
+  for (const item of root.querySelectorAll('button:enabled,video,a,summary')) {
     if (item===current) continue;
     const r=item.getBoundingClientRect();
     if (!r.width || !r.height) continue;
@@ -315,8 +322,8 @@ function navigate(direction) {
     const offset=horizontal ? Math.abs(dy) : Math.abs(dx);
     const gap=offset-(horizontal ? r.height+origin.height : r.width+origin.width)/2;
     if (gap>0 && (horizontal || offset>ahead*2 && item!==closeButton)) continue;
-    const cost=ahead+Math.max(0,gap)*4+(current===video ? 0 : offset*.5);
-    if (cost<distance) { nearest=item; distance=cost; }
+    const cost=ahead+Math.max(0,gap)*4+(current===video || current.tagName==='SUMMARY' ? 0 : offset*.5);
+    if (cost<distance-1) { nearest=item; distance=cost; }
   }
   nearest?.focus();
 }
@@ -334,7 +341,7 @@ function padAction(mask) {
     else if (pressed(2) && !video.hidden && video.hasAttribute('src')) video.muted=!video.muted;
     else if (pressed(0)) dialog.querySelector(':focus')?.click();
     else if (mask & 0xf000) {
-      navigate(pressed(12)?0:pressed(13)?1:pressed(14)?2:3);
+      navigate(padDirection(mask));
     }
   } else {
     if (pressed(0)) interact();
@@ -550,6 +557,52 @@ function fallback(message) {
   for (const item of stops) item.hidden = item.open = false;
   catalog.hidden=false;
   $('#fallback').after(catalog);
+  fallbackNavigation();
+}
+
+function fallbackNavigation() {
+  function leave() {
+    const item=document.activeElement.closest('details[open]');
+    if (item) {
+      item.open=false;
+      item.querySelector('summary').focus();
+    } else $('.home').focus();
+  }
+  const reader=controller(type=>glyphs(type),mask=>{
+    const active=document.activeElement;
+    if (mask&2) leave();
+    else if (mask&1) {
+      if (active.matches('a,summary')) active.click();
+      else catalog.querySelector('summary').focus();
+    } else if (mask&0xf000) navigate(padDirection(mask),$('main'));
+  });
+  let poll;
+  function update(now) {
+    poll=undefined;
+    if (document.hasFocus() && reader.poll(false,true,now)) poll=requestAnimationFrame(update);
+  }
+  function scan() {
+    reader.connect();
+    if (!poll) poll=requestAnimationFrame(update);
+  }
+  window.addEventListener('gamepadconnected',scan);
+  window.addEventListener('focus',scan);
+  window.addEventListener('blur',reader.clear);
+  window.addEventListener('keydown',event=>{
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    reader.clear();
+    if (document.body.dataset.pad) glyphs(null);
+    const index=arrows.indexOf(event.code);
+    if (index>=0) {
+      event.preventDefault();
+      navigate(index,$('main'));
+    } else if (event.code==='Escape') leave();
+    else if (event.code==='Space' && event.target.closest('a')) {
+      event.preventDefault();
+      if (!event.repeat) event.target.closest('a').click();
+    }
+  });
+  scan();
 }
 
 function bind() {
@@ -571,6 +624,12 @@ function bind() {
   });
   if (touch) {
     document.body.classList.add('tactile');
+    for (const hint of shortcuts.querySelectorAll('[data-icons]')) {
+      hint.setAttribute('role','img');
+      hint.setAttribute('aria-label',hint.textContent);
+      hint.replaceChildren(...hint.dataset.icons.split(' ').map(key=>
+        $(`:is(#${key},[data-key="${key}"]) svg`).cloneNode(true)));
+    }
     bindStick();
     if (screen.orientation) listen(screen.orientation,'change',clearInput);
   }
@@ -629,10 +688,10 @@ function bind() {
   for (const option of document.querySelectorAll('#garage button')) {
     listen(option,'click',async () => {
       if (option.getAttribute('aria-pressed')==='true') return;
+      if (option.getAttribute('aria-busy')==='true') return;
       const classic = option.id==='classic';
       const state = $('#vehicle-state');
       state.textContent = classic ? 'Loading Classic…' : '';
-      if (option.getAttribute('aria-busy')==='true') return;
       option.setAttribute('aria-busy','true');
       try {
         await city.selectClassic(classic);
@@ -687,6 +746,14 @@ function bind() {
     if (inspect && !['KeyP','KeyM'].includes(key)) return;
     if (dialog.open) {
       if (event.defaultPrevented || event.target===video) return;
+      if (key==='Tab') {
+        const items=[...dialog.querySelectorAll('button:enabled,a,video')].filter(item=>item.getClientRects().length);
+        if (event.shiftKey ? event.target===items[0] : event.target===items.at(-1)) {
+          event.preventDefault();
+          items[event.shiftKey ? items.length-1 : 0].focus();
+        }
+        return;
+      }
       const direction=arrows.indexOf(key);
       if (direction>=0) {
         event.preventDefault();
@@ -701,6 +768,7 @@ function bind() {
       return;
     }
     if (key==='Tab') clearInput();
+    if (event.target.closest('a,button') && arrows.includes(key)) return;
     if (key==='ShiftLeft' || key==='ShiftRight') {
       if (event.repeat || (event.target!==canvas && event.target!==document.body)) return;
       if (!down('ShiftLeft','ShiftRight')) shiftReady=performance.now()+150;
