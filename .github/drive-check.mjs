@@ -689,6 +689,7 @@ async function plazaScreens(mobile=false) {
   await wait(()=>window.readDrive().zone==='plaza' && window.readDrive().letters>=2);
   await page.waitForFunction(t=>window.readDrive().time>t+.8,(await state()).time);
   await shot(`${prefix}scattered`);
+  assert((await state()).letters>=2);
   await visit('#rebuild');
   await wait(()=>window.readDrive().letters===0);
   await visit('#football');
@@ -712,6 +713,10 @@ async function plazaScreens(mobile=false) {
   await shot(`${prefix}circle-awake`);
   await visit('#plaza');
   await shot(`${prefix}infernal-plaza`);
+  await visit('#monument');
+  await wait(()=>window.readDrive().inspect);
+  await shot(`${prefix}protected-sculpture`);
+  await click('#action');
   await visit('#circuit');
   await shot(`${prefix}infernal-pass`);
   await visit('#city-return');

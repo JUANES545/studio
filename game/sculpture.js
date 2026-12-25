@@ -174,7 +174,8 @@ export function sculpture(scene) {
   dog(.37,2.36,false);
 
   // A sport bike in profile, with separate forks, brake rotors and fairings.
-  const wheelRing=new T.TorusGeometry(.69,.142,7,24);
+  const wheelRing=new T.TorusGeometry(.69,.142,6,20);
+  const pinstripe=new T.RingGeometry(.525,.576,24);
   for (const cx of [1.89,4.24]) {
     m.shape(wheelRing,black,cx,1.536,-.72,1,1,1);
     m.tube(graphite,cx,1.536,-.72,.557,.557,.132,20,pi/2);
@@ -184,7 +185,7 @@ export function sculpture(scene) {
       rod(steel,[cx,1.536,-.548],[cx+.51*Math.cos(a),1.536+.51*Math.sin(a),-.548],.05);
     }
     m.tube(gold,cx,1.536,-.51,.147,.147,.16,12,pi/2);
-    lights.shape(wheelRing,aqua,cx,1.536,-.532,.78,.78,.1);
+    lights.shape(pinstripe,aqua,cx,1.536,-.529,1,1,1);
     m.tube(0xc19b62,cx,1.536,-.468,.29,.29,.045,20,pi/2);
     m.tube(dark,cx,1.536,-.419,.123,.123,.071,12,pi/2);
     for (let i=0;i<8;i++) {

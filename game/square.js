@@ -35,15 +35,21 @@ export function square(scene,sim) {
   const prototype=new Map();
   const letters=sim.sign.pieces.map(b=>{
     const key=`${b.letter}${b.home< -2}`;
-    if (!prototype.has(key)) prototype.set(key,letter(group,b));
-    else group.add(prototype.get(key).clone());
-    return {b,mesh:group.children.at(-1)};
+    let mesh=prototype.get(key);
+    if (mesh) {
+      mesh=mesh.clone();
+      group.add(mesh);
+    } else {
+      mesh=letter(group,b);
+      prototype.set(key,mesh);
+    }
+    return {b,mesh};
   });
   const facing=new T.Vector3();
   function update(camera,car,inspect) {
     const distance=Math.hypot(car.x-monument.x,car.z-monument.z);
     const dx=monument.x-car.x, dz=monument.z-car.z;
-    art.visible=inspect || (distance<46 && !(dx+dz>0 && Math.abs(dx-dz)<11 && distance<24));
+    art.visible=inspect || (distance<38 && !(dx+dz>0 && Math.abs(dx-dz)<11 && distance<24));
     group.visible=!inspect && Math.abs(car.x)<36 && Math.abs(car.z-signZ)<38;
     if (group.visible) for (const {mesh,b} of letters) {
       const upright=Math.cos(b.tilt);
@@ -58,7 +64,7 @@ export function square(scene,sim) {
       camera.position.set(facing.x+Math.sin(angle)*dist,6.54,facing.z+Math.cos(angle)*dist);
       camera.lookAt(facing);
     } else if (Math.abs(car.x)<16.5 && car.z>=signZ-6 && car.z<39) {
-      const span=Math.max(22,29/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect));
+      const span=Math.max(23.2,29/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect));
       const weight=Math.max(0,Math.min(1,(39-car.z)/6,(car.z-signZ+6)/5,(16.5-Math.abs(car.x))/5));
       facing.set(car.x*.37,6.3+span*(camera.aspect<.85 ? .42 : .16),signZ+span);
       camera.position.lerp(facing,weight);

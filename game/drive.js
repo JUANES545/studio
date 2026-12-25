@@ -412,7 +412,7 @@ function loop(now) {
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
     Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
     sim.goalAge<1.55 || !$('#goal').hidden || sim.lap.running || sim.world.changing ||
-    sim.sign.pieces.some(b=>b.hit && (b.tilt<1.57 || Math.abs(b.vx)+Math.abs(b.vz)>.02)) ||
+    sim.sign.moving ||
     sim.world.blend!==city.blend ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
   if (dirty || active || (!reduced && now-lastDraw >= 1000/24)) {

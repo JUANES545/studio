@@ -49,7 +49,8 @@ export function inferno(scene,stops) {
   }
   function batch(part) {
     const proto=part.mesh(root,true);
-    const mesh=new T.InstancedMesh(proto.geometry,proto.material,sites.length);
+    const mesh=new T.InstancedMesh(proto.geometry,proto.material.clone(),sites.length);
+    mesh.material.fog=false;
     root.remove(proto);
     mesh.frustumCulled=false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -57,6 +58,20 @@ export function inferno(scene,stops) {
     return mesh;
   }
   const fire=batch(flame), horns=batch(skull);
+  const firelight=texture(64,64,ctx=>{
+    const g=ctx.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,'#ff9900cc');
+    g.addColorStop(.45,'#ff4c0058');
+    g.addColorStop(1,'#ff160000');
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,64,64);
+  });
+  const glow=new T.InstancedMesh(new T.PlaneGeometry(6,6),new T.MeshBasicMaterial({
+    map:firelight,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false
+  }),sites.length);
+  glow.frustumCulled=false;
+  glow.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  root.add(glow);
   const sparkCount=175;
   const sparks=new T.BufferGeometry();
   const pos=new T.BufferAttribute(new Float32Array(sparkCount*3),3).setUsage(T.DynamicDrawUsage);
@@ -109,12 +124,14 @@ export function inferno(scene,stops) {
       scratch.rotation.y=.74;
       scratch.scale.set(scale*level,scale*level*(1+.15*Math.sin(t*3+i)),scale*level);
       scratch.updateMatrix();fire.setMatrixAt(count,scratch.matrix);
+      scratch.position.y=y+1.15*level;
+      scratch.updateMatrix();glow.setMatrixAt(count,scratch.matrix);
       scratch.position.y=y+level*(2.3+.17*Math.cos(t*1.4+i));
       scratch.scale.setScalar(scale*level*.84);
       scratch.updateMatrix();horns.setMatrixAt(count++,scratch.matrix);
     }
-    horns.count=fire.count=count;
-    horns.instanceMatrix.needsUpdate=fire.instanceMatrix.needsUpdate=true;
+    glow.count=horns.count=fire.count=count;
+    glow.instanceMatrix.needsUpdate=horns.instanceMatrix.needsUpdate=fire.instanceMatrix.needsUpdate=true;
     embers.material.opacity=level;
     for (let i=0;i<sparkCount;i++) {
       const x=car.x+(i*13.763)%32-16+Math.sin(t+i);

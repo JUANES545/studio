@@ -645,7 +645,8 @@ export function createCity(canvas, context, sim, stops) {
     camera.position.set(focus.x+8.4*dist,focus.y+(4.6+zoom*6.3)*dist,focus.z+8.8*dist);
     const portrait = camera.aspect<.73;
     const aim = portrait ? 1.5 : 1.74;
-    camera.lookAt(focus.x,focus.y+aim*parked*dist,focus.z-1.5);
+    const arrival=portrait ? 0 : Math.max(0,1-Math.hypot(car.x,car.z-10)/9)*parked;
+    camera.lookAt(focus.x-1.77*arrival,focus.y+aim*parked*dist,focus.z-1.5+1.38*arrival);
     // Cut away only foreground roofs and palms crossing the sightline to the coupe.
     const facingSquare=Math.abs(car.x)<16.5 && car.z>=signZ-6 && car.z<39;
     for (const group of scenery) {

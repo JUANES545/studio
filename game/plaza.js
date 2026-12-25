@@ -11,16 +11,17 @@ export function signPhysics() {
     const x=(index++-7.5)*1.65;
     if (letter!==' ') pieces.push({letter,home:x,radius:.78});
   }
-  let moved=false;
+  let moved=false, moving=false;
   function reset() {
-    moved=false;
+    moved=moving=false;
     for (const b of pieces) {
       Object.assign(b,{x:b.home,z:signZ,vx:0,vz:0,tilt:0,spin:0,hit:false});
     }
   }
   reset();
   function advance(car,dt,bump) {
-    if (!moved && (Math.abs(car.z-signZ)>4 || Math.abs(car.x)>16)) return;
+    if (!moving && (Math.abs(car.z-signZ)>12 || Math.abs(car.x)>19)) return;
+    moving=false;
     for (let i=0;i<pieces.length;i++) {
       const b=pieces[i];
       const first=!b.hit;
@@ -42,12 +43,13 @@ export function signPhysics() {
       const drag=Math.exp(-2.9*dt);
       b.vx*=drag;
       b.vz*=drag;
+      if (b.tilt<Math.PI/2 || Math.abs(b.vx)+Math.abs(b.vz)>.02) moving=true;
       // Keep loose pieces inside the plaza, away from the plinth and trial lanes.
       if (Math.abs(b.x)>16) {b.x=Math.sign(b.x)*16;b.vx*=-.45;}
       if (b.z<16.8 || b.z>31) {b.z=Math.min(31,Math.max(16.8,b.z));b.vz*=-.4;}
     }
   }
-  return {pieces,reset,advance,get moved(){return moved;}};
+  return {pieces,reset,advance,get moved(){return moved;},get moving(){return moving;}};
 }
 
 export function ritual(circle) {
