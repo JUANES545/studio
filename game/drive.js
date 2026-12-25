@@ -22,7 +22,7 @@ function formatTime(seconds) {
 const input = {gas:0, turn:0, turbo:false, absolute:false, analog:false, heading:0};
 const keys = new Set(), pointers = new Map();
 const controls = new AbortController();
-const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: controls.signal });
+const listen = (target, type, fn, capture=false) => target.addEventListener(type, fn, { signal: controls.signal, capture });
 const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space'];
 function down(a,b) {
   if (keys.has(a) || (b && keys.has(b))) return true;
@@ -46,8 +46,8 @@ function setDevice(type) {
   if (device===type) return;
   device=type;
   document.body.dataset.input=type;
+  clearManual();
   if (type==='keyboard' || type==='touch') padReader.clear();
-  else clearManual();
   input.absolute=false;
   glyphs(type);
   $('#pad-menu').hidden=!document.body.dataset.pad;
@@ -109,7 +109,7 @@ function bindStick() {
 
 function clearManual() {
   keys.clear();
-  if (touch) releaseStick();
+  if (touch && (stickId!==undefined || gas || turn)) releaseStick();
   for (const [id,key] of pointers) {
     const button = $(`[data-key="${key}"]`);
     if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
@@ -149,9 +149,9 @@ function panel(which, title, stop) {
   }
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
-  if (stop) {
-    stop.querySelector('a').focus();
-  } else $('#close').focus();
+  if (device==='touch') dialog.focus({preventScroll:true});
+  else if (stop) stop.querySelector('a').focus();
+  else $('#close').focus();
 }
 
 function resume() {
@@ -334,7 +334,7 @@ function loop(now) {
   const magnitude=Math.min(1,Math.hypot(x,up));
   input.analog=device!=='keyboard';
   input.absolute=car.hover && input.analog && (magnitude>0 || (!trigger && input.absolute));
-  input.turbo=down('ShiftLeft','ShiftRight') || (padActive && pad?.turbo) || false;
+  input.turbo=down('ShiftLeft','ShiftRight') || keys.has('TurboTap') || (padActive && pad?.turbo) || false;
   if (input.absolute) {
     if (magnitude) input.heading=city.heading(x,up);
     input.gas=magnitude*(1+Math.min(0,trigger));
@@ -392,7 +392,7 @@ function bind() {
       const selection=window.getSelection();
       if (selection?.anchorNode && document.querySelector('#hud').contains(selection.anchorNode)) selection.removeAllRanges();
     }
-  });
+  },true);
   listen(document,'click',event=>{
     if (event.detail && event.target.closest(ui) && document.activeElement?.matches('button,summary,a')) {
       document.activeElement.blur();
@@ -449,7 +449,7 @@ function bind() {
         state.textContent = 'Could not load Classic. Cóndor GT is still selected.';
       } finally {
         option.disabled = false;
-        if (dialog.open && !$('#help').hidden) option.focus();
+        if (dialog.open && !$('#help').hidden && device!=='touch') option.focus();
       }
     });
   }
@@ -525,8 +525,8 @@ function bind() {
       if (e.detail !== 0) return;
       if (b.dataset.key === 'Space') sim.jump();
       else {
-        keys.add(b.dataset.key);
-        setTimeout(() => keys.delete(b.dataset.key),280);
+        keys.add('TurboTap');
+        setTimeout(() => keys.delete('TurboTap'),280);
       }
       wake();
     });

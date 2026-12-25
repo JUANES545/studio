@@ -111,7 +111,7 @@ async function captureScene(name) {
   assert(sizes.buffer[0]*sizes.buffer[1] <= 2200000);
   checkCoupe(image,name);
   if (name==='arrival' || name==='phone') {
-    const isolate = await page.addStyleTag({content:'header,#hud,.playing::after{visibility:hidden}'});
+    const isolate = await page.addStyleTag({content:'header,#hud,.playing main::after{visibility:hidden}'});
     const {data,width,height} = PNG.sync.read(await shot(`${name}-webgl`));
     await isolate.evaluate(style=>style.remove());
     let cyan=0, pink=0, night=0;
@@ -475,6 +475,10 @@ async function displayChecks() {
 
 async function inputChecks(cdp) {
   const frame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.deepEqual(await page.evaluate(async()=>{
+    const {family}=await import('./controller.js');
+    return ['Sony DualSense','DualShock 4','054c-09cc','Wireless Controller','XInput','Xbox','Vendor: 045e'].map(family);
+  }),['playstation','playstation','playstation','generic','xbox','xbox','xbox']);
   await page.evaluate(()=>{
     window.pads=[];
     window.connectPad=(id,mapping='standard')=>{
@@ -503,7 +507,7 @@ async function inputChecks(cdp) {
   for (const [id,type,select,back,jump,mode] of [
     ['Wireless Controller (Vendor: 054c Product: 0ce6)','playstation','×','○','□','△'],
     ['045e-02fd Controller','xbox','A','B','X','Y'],
-    ['USB controller','generic','1','2','3','4']
+    ['Wireless Controller','generic','1','2','3','4']
   ]) {
     await page.evaluate(name=>window.connectPad(name),id);
     await frame();
@@ -793,6 +797,8 @@ try {
   await page.evaluate(() => { window.pad.buttons[3].pressed=true; });
   await wait(() => !window.readDrive().hover);
   await page.evaluate(() => { window.pad.buttons[3].pressed=false; window.pad.axes[0]=0; window.pad.buttons[7].value=0; });
+  // Resume and device switches require one observed neutral sample, not just a DOM update.
+  await wait(()=>window.readDrive().throttle===0);
   await press('i');
   await page.locator('#amon summary').focus();
   await page.evaluate(() => { window.pad.buttons[0].pressed=true; });
@@ -809,6 +815,15 @@ try {
 
   const cdp = await open(390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await captureScene('phone');
+  await page.evaluate(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false,configurable:true}));
+  await page.locator('#expand').tap();
+  await wait(()=>document.querySelector('#expand').dataset.mode==='expanded' && !document.fullscreenElement);
+  await touchLayout();
+  await shot('phone-expanded');
+  await page.locator('#expand').tap();
+  await wait(()=>document.querySelector('#expand').dataset.mode==='window');
+  await page.evaluate(()=>{delete document.fullscreenEnabled;});
+  assert.equal(await page.evaluate(()=>document.activeElement.matches('button,summary,a')),false);
   await page.locator('#guide').tap();
   await page.locator('#rain').tap();
   assert.equal(await page.locator('#rain').getAttribute('aria-pressed'),'false');

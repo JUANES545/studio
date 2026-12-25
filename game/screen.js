@@ -22,7 +22,7 @@ export function displayMode(button, status, listen, resize) {
       } else if (document.body.classList.contains('expanded')) {
         document.body.classList.remove('expanded');
       } else {
-        if (document.fullscreenEnabled && root.requestFullscreen) await root.requestFullscreen();
+        if (document.fullscreenEnabled && root.requestFullscreen) await root.requestFullscreen({navigationUI:'hide'});
         else document.body.classList.add('expanded');
       }
     } catch (error) {

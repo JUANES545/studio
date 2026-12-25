@@ -142,7 +142,7 @@ nav { margin-left: auto; }
     from { transform: translate(-50%,.3em) skewX(-9deg) scale(.76); }
   }
 }
-.playing::after {
+.playing main::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -388,6 +388,7 @@ body[data-pad="playstation"] kbd[data-pad="2"] { color:#ff92cc; }
 body[data-pad="xbox"] kbd[data-pad="3"] { color:var(--gold); }
 kbd[data-pad="1"] { color:#ff8986; }
 body[data-pad]:not([data-pad=""]) button:focus { outline:3px solid var(--gold); outline-offset:2px; }
+body[data-pad]:not([data-pad=""]) dialog :is(summary,a):focus { outline:3px solid var(--gold); outline-offset:2px; }
 @media (max-width:58rem) {
   body[data-pad]:not([data-pad=""]) #touch { bottom:max(var(--edge),env(safe-area-inset-bottom)); }
   body[data-pad]:not([data-pad=""]) #hint { bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 54px); }
