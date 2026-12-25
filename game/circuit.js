@@ -73,6 +73,7 @@ export function lapTimer() {
   function reset() {
     previous = undefined;
     reverse = 0;
+    lap.last = 0;
     lap.running = lap.wrong = false;
     lap.next = lap.speed = 0;
   }
@@ -93,6 +94,7 @@ export function lapTimer() {
     if (reverse>2) {
       lap.running=false;
       lap.next=0;
+      lap.last=0;
       lap.wrong=true;
     } else if (!reverse) lap.wrong=false;
     if (delta<=0 || lap.wrong) return;
@@ -101,7 +103,7 @@ export function lapTimer() {
         lap.last=time-lap.start;
         lap.best=lap.best ? Math.min(lap.best,lap.last) : lap.last;
         lap.laps++;
-      }
+      } else lap.last=0;
       lap.start=time;
       lap.speed=0;
       lap.running=true;

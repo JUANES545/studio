@@ -20,6 +20,8 @@ function formatTime(seconds) {
 const input = {gas:0, turn:0, turbo:false};
 const padInput = {gas:0, turn:0, turbo:false};
 const neutral = {gas:0, turn:0, turbo:false};
+const axis = value => Math.abs(value) > .16 ? value : 0;
+const standard = pad => pad?.mapping==='standard';
 const keys = new Set(), pointers = new Map();
 const controls = new AbortController();
 const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: controls.signal });
@@ -30,7 +32,8 @@ function down(a,b) {
   return false;
 }
 let city, frame, last, lastDraw = 0, dirty = true, snap = true, lastZone, lastScore = -1;
-let padButtons = [], padReleased = true, started = false;
+const padButtons = [];
+let padReleased = true, started = false;
 let lastGoals = 0;
 const panels = [$('#help'), $('#courses'), $('#list')];
 const touch = navigator.maxTouchPoints > 0;
@@ -177,7 +180,7 @@ const actions = {
 };
 
 function gamepad() {
-  const pad = navigator.getGamepads?.().find(p => p?.mapping === 'standard');
+  const pad = navigator.getGamepads?.().find(standard);
   if (!pad) {
     padButtons.length = 0;
     return null;
@@ -198,13 +201,13 @@ function gamepad() {
     else if (pressed(2)) sim.jump();
     else if (pressed(3)) toggle();
     else if (pressed(8)) actions.KeyR();
+    else if (pressed(10)) changeRain();
   }
   let used=false;
   for (let i=0;i<held.length;i++) {
     padButtons[i]=held[i].pressed;
     used ||= padButtons[i];
   }
-  const axis = value => Math.abs(value) > .16 ? value : 0;
   const gas = axis(pad.buttons[7].value - pad.buttons[6].value) || -axis(pad.axes[1]);
   const turn = axis(pad.axes[0]);
   if (!gas && !turn && !used) padReleased = true;
@@ -250,12 +253,15 @@ function lapHud() {
   }
   lastGate=lap.next;
   const elapsed=sim.time-lap.start;
-  const finished=lap.laps && lap.running && elapsed<3;
+  const finished=lap.laps && lap.running && elapsed<3 && lap.next===1 && lap.last>0;
   clock.textContent=lap.wrong ? 'Wrong way' : !lap.running ? car.x<80 ? 'East pass' : 'Start line'
     : finished ? `Lap ${formatTime(lap.last)}` : formatTime(elapsed);
-  sector.textContent=!lap.running ? '↑ Clockwise' : lap.next===gates.length ? 'Finish' : `Gate ${lap.next}/4`;
-  best.textContent=lap.speed && lap.next===3 ? `Trap ${lap.speed} km/h` : lap.best ? `Best ${formatTime(lap.best)}` : '';
-  $('#score').textContent=`${Math.round(car.speed*3.6)} km/h`;
+  const destination=!lap.running ? '↑ Clockwise' : lap.next===gates.length ? 'Finish' : `Gate ${lap.next}/4`;
+  const record=lap.speed && lap.next===3 ? `Trap ${lap.speed} km/h` : lap.best ? `Best ${formatTime(lap.best)}` : '';
+  if (sector.textContent!==destination) sector.textContent=destination;
+  if (best.textContent!==record) best.textContent=record;
+  const progress=`${Math.round(car.speed*3.6)} km/h`;
+  if ($('#score').textContent!==progress) $('#score').textContent=progress;
 }
 
 function hud() {

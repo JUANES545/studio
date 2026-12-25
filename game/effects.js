@@ -127,7 +127,7 @@ export function exhaust(scene) {
         const h=ground(x,z), twist=Math.sin(k*3.71+s*17);
         scratch.position.set(x,h+.07,z);
         scratch.rotation.set(.15+twist*.19,.73+twist*.74,.36*twist);
-        scratch.scale.set((1.26+.24*twist)*fade,(1.6+.63*Math.sin(k*2.36+s))*fade,1);
+        scratch.scale.set((1.18+.29*twist)*fade,(1.69+.66*Math.sin(k*2.36+s))*fade,1);
         scratch.updateMatrix();
         trail.setMatrixAt(total++,scratch.matrix);
         const n=(k+5)%path.length;
@@ -139,7 +139,7 @@ export function exhaust(scene) {
         const span=Math.hypot(dx,dz);
         scratch.position.set(x+dx/2,h+dh/2+.069,z+dz/2);
         scratch.rotation.set(-Math.PI/2+Math.atan2(dh,span),Math.atan2(-dx,-dz),0,'YXZ');
-        scratch.scale.set(2.28*fade,Math.hypot(span,dh)+.09,1);
+        scratch.scale.set(2.28*fade,Math.hypot(span,dh)+.025,1);
         scratch.updateMatrix();
         ribbon.setMatrixAt(strips++,scratch.matrix);
       }

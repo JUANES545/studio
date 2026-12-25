@@ -422,9 +422,11 @@ async function mountainLap() {
   });
   await page.waitForFunction(()=>window.readDrive().lap.next>=2,null,{timeout:90000});
   await shot('summit');
-  await page.waitForFunction(()=>window.readDrive().lap.next>=3 && window.readDrive().z>7,null,{timeout:90000});
+  await page.waitForFunction(()=>document.querySelector('#best').textContent.includes('Trap '),null,{timeout:90000});
+  assert.match(await page.locator('#best').innerText(),/^Trap [1-9]\d+ km\/h$/);
   await shot('speed-trap');
   await page.waitForFunction(()=>window.readDrive().lap.laps>0,null,{timeout:120000});
+  await touchLayout();
   await shot('lap-finish');
   await page.evaluate(()=>{delete navigator.getGamepads;});
   assert((await state()).lap.best>10);
@@ -470,6 +472,17 @@ try {
   await click('#sound');
   await wait(() => window.voices.length===2 && window.voices[0].context.state==='running');
   assert(await page.evaluate(()=>window.noise.length===1 && window.noise[0].loop && window.noise[0].buffer.duration===3));
+  await page.evaluate(()=>{
+    const source=window.noise[0];
+    const analyser=source.context.createAnalyser();
+    source.connect(analyser);
+    window.samples=new Float32Array(analyser.fftSize);
+    window.rainMeter=analyser;
+  });
+  await wait(()=>{
+    window.rainMeter.getFloatTimeDomainData(window.samples);
+    return window.samples.some(v=>Math.abs(v)>.05);
+  });
   await press('h');
   await wait(() => !window.readDrive().hover && window.readDrive().y===0);
   await shot('landed');

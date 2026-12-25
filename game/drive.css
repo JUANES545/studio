@@ -94,6 +94,14 @@ nav { margin-left: auto; }
 #route.racing #map { width: clamp(76px, 8vw, 115px); }
 #route.racing #markers { display: none; }
 #route.racing #score { color: var(--cyan); }
+@media (min-width: 58.01rem) {
+  #timing { top: max(env(safe-area-inset-top),var(--edge)); display: flex; gap: .85rem; min-height: 44px; }
+  #timing :empty { display: none; }
+}
+@media (min-width: 58.01rem) and (max-width: 78rem) {
+  .playing:has(#route.racing) h1 { display: none; }
+  #timing { left: 42%; }
+}
 #city { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; outline-offset: -4px; }
 .playing :is(#city, header, #hud, button, summary, details > a, #title img) {
   user-select: none;

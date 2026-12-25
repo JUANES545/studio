@@ -132,7 +132,8 @@ export function mountainPass(scene) {
     board(pass,i ? `GATE ${i}` : 'START',x,y+5.3,z,.69,'#59ffff');
   }
   const speed=pointAt(trap);
-  board(pass,'SPEED TRAP',speed.x-9,12.3,speed.z,0,'#ffcd45');
+  board(pass,'SPEED TRAP',speed.x-10.2,12.3,speed.z,.74,'#ffcd45');
+  asphalt.box(0x204478,speed.x-10.2,9.5,speed.z,.26,5.25,.26);
   for (const dz of [-2,0,2]) for (let j=-8;j<8;j++) {
     markers.face(gold,at(speed,j,dz,.08),at(speed,j+1,dz,.08),at(speed,j+1,dz+.23,.08),at(speed,j,dz+.23,.08));
   }
@@ -147,9 +148,12 @@ export function mountainPass(scene) {
     const z=i*5.2-62;
     const peak=6+i%6;
     if (Math.abs(z)>17) hills.tube(i%2 ? 0x103668 : 0x0a3251,track.x-22,1,z,1.2,9,peak+4,7,0,i);
-    if (Math.abs(z)>10 && i%2) {
+    if (Math.abs(z)>15 && i%2) {
       for (let j=0;j<6;j++) {
-        markers.box(j%3 ? 0xffaa46 : aqua,track.x-17,1+j*.61,z+Math.sin(j)*2,.35,.18,.28);
+        const x=track.x-17-j*.29, y=1+j*.61, base=z+Math.sin(j)*2;
+        hills.box(0x624144,x,y-.3,base,1.6,1.53,1.45);
+        hills.box(0x24274b,x,y+.52,base,1.77,.14,1.67);
+        markers.box(j%3 ? 0xffaa46 : aqua,x+.82,y,base,.04,.31,.54);
       }
     }
   }

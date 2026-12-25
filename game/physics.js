@@ -65,6 +65,15 @@ function suspend(car,fx,fz,dt) {
   car.contact = contact;
   car.grounded = car.y-floor <= 5;
   car.wheelContact = !car.hover && car.y-floor<.025 && car.vy-car.vx*grade(car.x)<.25;
+  // The centre can be on a lip while one or both rear tires are still in the air.
+  if (car.wheelContact) {
+    const rearX=car.x-fx*1.78, rearZ=car.z-fz*1.78;
+    const axle=car.y-1.78*Math.sin(car.pitch);
+    for (let side=-1;side<=1;side+=2) {
+      const surface=ground(rearX-fz*side*1.39,rearZ+fx*side*1.39);
+      if (Math.abs(axle+side*1.39*Math.sin(car.roll)-surface)>.17) car.wheelContact=false;
+    }
+  }
   const clearance = clamp((car.y-floor)/rideHeight,0,1);
   car.fold = car.hover ? Math.max(car.fold,clearance) : Math.min(car.fold,clearance);
 }
@@ -111,8 +120,8 @@ export function simulation(stops) {
   park();
   function nearby() {
     if (Math.hypot(car.x-courtyard.x,car.z-courtyard.z)<8.5) return courtyard;
-    return stops.find(s => Math.hypot(car.x - s.x, car.z - s.z) < 5.2)
-      ?? trials.find(t => Math.abs(car.x - t.x) < 8 && Math.abs(car.z - t.z) < 13.5);
+    for (const s of stops) if (Math.hypot(car.x-s.x,car.z-s.z)<5.2) return s;
+    for (const t of trials) if (Math.abs(car.x-t.x)<8 && Math.abs(car.z-t.z)<13.5) return t;
   }
   function jump() {
     if (time < reload || !car.grounded) return;
@@ -166,7 +175,8 @@ export function simulation(stops) {
   }
 
   function objects(dt) {
-    for (const [i, b] of bodies.entries()) {
+    for (let i=0;i<bodies.length;i++) {
+      const b=bodies[i];
       const prevX = b.x, prevZ = b.z;
       const top = b.zone === trials[0] ? 2.3 : b.zone === trials[1] ? 2 : 1.8;
       if (car.y <= top) bump(car, b, 1.85 + b.radius);
@@ -194,7 +204,7 @@ export function simulation(stops) {
           }
         }
       }
-      for (const axis of ['x', 'z']) {
+      for (const axis of axes) {
         const limit = (axis === 'x' ? 7.7 : 12) - b.radius;
         const d = b[axis] - b.zone[axis];
         if (Math.abs(d) > limit) {
@@ -212,6 +222,7 @@ export function simulation(stops) {
     }
   }
 
+  const axes=['x','z'];
   function step(dt, input) {
     time += dt;
     const { gas, turn, turbo } = input;
