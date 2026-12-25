@@ -29,9 +29,37 @@ async function open(width, height, options = {}) {
   return page;
 }
 
-async function capture(page, name, fullPage = false) {
+async function capture(page, name) {
+  await page.screenshot({ path: `screens/${name}.png` });
+}
+
+async function readyHero(page) {
+  await page.locator('.stage canvas').waitFor();
+  await page.evaluate(async () => {
+    const ocean = new Image();
+    ocean.src = 'art/ocean.svg';
+    await Promise.all([document.fonts.ready, ...[ocean, ...document.querySelectorAll('header img, .stage img')].map(img => img.decode())]);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  // Scroll changes the camera, which reprojects Bogotá until the terrain settles.
+  await page.waitForFunction(async () => {
+    const marker = document.querySelector('.origin');
+    const start = marker.style.cssText;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return scrollY === 0 && start && start === marker.style.cssText;
+  });
+}
+
+async function captureFull(page, name) {
+  await page.evaluate(() => scrollTo(0, 0));
+  await readyHero(page);
+  const box = await page.locator('.stage').boundingBox();
   // Keep long mobile pages below SwiftShader's 8192-pixel texture limit.
-  await page.screenshot({ path: `screens/${name}.png`, fullPage, scale: fullPage ? 'css' : 'device' });
+  const shot = await page.screenshot({ path: `screens/${name}-full.png`, fullPage: true, scale: 'css' });
+  const image = PNG.sync.read(shot);
+  const area = new PNG({ width: Math.floor(box.width), height: Math.floor(box.height) });
+  PNG.bitblt(image, area, Math.floor(box.x), Math.floor(box.y), area.width, area.height, 0, 0);
+  checkRelief(area, `${name}-full`, true);
 }
 
 async function checkStill(page, locator, name) {
@@ -55,16 +83,8 @@ async function checkPixels(page, selector, name, checkIdle = false) {
   const image = PNG.sync.read(await surface.screenshot({ path: `screens/${name}.png` }));
   if (checkIdle) await checkStill(page, surface, `${name}-isolated`);
   await style.evaluate(el => el.remove());
-  const { data, width, height } = image;
-  let terrain = 0, gold = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-    if (b > 95 && g > 55 && b > r + 35) terrain++;
-    if (r > 190 && g > 110 && b < 150) gold++;
-  }
-  console.log(name, { width, height, terrain, gold });
-  if (selector === 'canvas' && terrain === 0) {
-    console.log('Empty rendered surface:', await page.locator('.stage canvas').evaluate(el => {
+  if (selector === 'canvas' && !image.data.some((value, i) => i % 4 === 2 && value > 95)) {
+    console.log('Empty rendered surface:', await surface.evaluate(el => {
       const gl = el.getContext('webgl2');
       const pixels = new Uint8Array(el.width * el.height * 4);
       gl.readPixels(0, 0, el.width, el.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -76,9 +96,20 @@ async function checkPixels(page, selector, name, checkIdle = false) {
     }));
     await capture(page, `${name}-diagnostic`);
   }
+  checkRelief(image, name);
+  return image;
+}
+
+function checkRelief({ data, width, height }, name, composed = false) {
+  let terrain = 0, gold = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    if (b > 95 && g > (composed ? 85 : 55) && b > r + 35) terrain++;
+    if (r > 190 && g > 110 && b < 150) gold++;
+  }
+  console.log(name, { width, height, terrain, gold });
   assert(terrain > width * height * .09, `${name}: missing relief`);
   assert(gold > width * height * .001, `${name}: missing Colombia`);
-  return image;
 }
 
 async function checkWidth(page) {
@@ -226,6 +257,7 @@ try {
     const page = await open(width, height, { hasTouch: phone, isMobile: phone, deviceScaleFactor: phone ? 2 : 1 });
     const canvas = page.locator('.stage canvas');
     await page.locator('.tools').waitFor();
+    await readyHero(page);
     assert(await canvas.evaluate(el => el.getContext('webgl2').getContextAttributes().preserveDrawingBuffer));
     assert.match(await page.title(), /Senior Software Engineer/);
     assert.equal(await page.locator('.role').innerText(), 'Senior Software Engineer');
@@ -256,9 +288,9 @@ try {
     await checkDemo(page, name, phone);
     await checkContact(page, name);
     await page.evaluate(() => scrollTo(0, 0));
-    await page.waitForFunction(() => document.querySelector('.stage').getBoundingClientRect().top >= 0);
+    await readyHero(page);
     await checkPixels(page, 'canvas', `${name}-before-full`);
-    await capture(page, `${name}-full`, true);
+    await captureFull(page, name);
     await checkPixels(page, 'canvas', `${name}-webgl`);
     for (let i = 0; i < 3; i++) {
       await page.locator('#contact').evaluate(el => el.scrollIntoView());
@@ -333,19 +365,16 @@ try {
   }
   const page = await open(1440, 900, { reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'Resume motion' }).waitFor();
+  await readyHero(page);
   await capture(page, 'reduced-motion');
-  await page.locator('.stage canvas').waitFor();
   // Compare the composed map before checkPixels hides and repaints the ocean SVG.
-  await page.evaluate(async () => {
-    const ocean = new Image();
-    ocean.src = 'art/ocean.svg';
-    await Promise.all([ocean, ...document.querySelectorAll('.stage img')].map(img => img.decode()));
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  });
   const connections = await page.locator('.paths').innerHTML();
   await checkStill(page, page.locator('.stage'), 'paused');
   await checkPixels(page, 'canvas', 'reduced-webgl', true);
   assert.equal(await page.locator('.paths').innerHTML(), connections);
+  for (const img of await page.locator('img[loading=lazy]:visible').all()) await img.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => [...document.images].every(img => img.hidden || (img.complete && img.naturalWidth)));
+  await captureFull(page, 'reduced-motion');
   for (const width of [320, 559, 560, 561, 959, 960, 961, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await checkWidth(page);
