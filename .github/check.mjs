@@ -184,22 +184,19 @@ async function checkRoundTrip(page, name) {
   await capture(page, `${name}-game-article`);
   await page.locator(name === 'desktop' ? '.drive' : '#cat').click();
   await page.waitForURL(`${url}game/`);
-  await page.locator('#projects').click();
-  await page.locator('#catalog').waitFor();
+  await page.locator('#route').waitFor();
+  assert.equal(await page.locator('#projects, #browse, #all').count(),0);
+  assert(await page.locator('#catalog').isHidden());
   const stops = await page.locator('#catalog details').evaluateAll(entries => entries.map(el => ({
     id: el.id, title: el.querySelector('summary').textContent,
     source: el.querySelector(':scope > a[href^="https://github.com/"]').href
   })));
-  assert.deepEqual(stops, projects);
-  await capture(page, `${name}-game-catalog`);
-  for (const [id,urls] of Object.entries(websites)) {
-    await page.locator(`#${id} summary`).click();
-    assert.equal(await page.locator('#catalog details:visible').count(),1);
-    for (const link of urls) assert(await page.locator(`#${id} a[href="${link}"]`).isVisible());
-    if (id==='amon') await capture(page,`${name}-amon-detail`);
-    await page.locator('#all').click();
-    assert.equal(await page.locator('#catalog details:visible').count(),10);
-  }
+  assert.equal(projects.length,10);
+  assert.deepEqual(stops,projects.filter(p=>['stolas','superior','amon','deck','agent'].includes(p.id)));
+  for (const link of websites.amon) assert.equal(await page.locator(`#amon a[href="${link}"]`).count(),1);
+  await capture(page, `${name}-game-street`);
+  await page.locator('#guide').click();
+  assert.equal(await page.locator('#catalog details:visible').count(),0);
   await page.getByRole('link', { name: 'Contact', exact: true }).click();
   await page.waitForURL(`${url}#contact`);
   await page.waitForFunction(() => {

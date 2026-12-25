@@ -7,6 +7,8 @@ import { plaza, monument } from './plaza.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('#city'), catalog = $('#catalog'), dialog = $('dialog');
+const video = $('video'), mediaStatus = $('#media-status');
+const driveLabel = canvas.getAttribute('aria-label');
 const stops = [...catalog.querySelectorAll('details')].map(item => Object.assign(item, {
   x: Number(item.dataset.x), z: Number(item.dataset.z)
 }));
@@ -32,7 +34,7 @@ function down(a,b) {
 }
 let city, frame, last, lastDraw = 0, dirty = true, snap = true, lastZone, lastScore = -1;
 let lastGoals = 0;
-const panels = [$('#help'), $('#courses'), $('#list')];
+const panels = [$('#help'), $('#courses'), $('#presentation')];
 const touch = navigator.maxTouchPoints > 0;
 let device=touch ? 'touch' : 'keyboard';
 let expand;
@@ -59,6 +61,7 @@ function setDevice(type) {
 }
 
 function stickInput(x,y) {
+  if (!sim.car.hover) y=0;
   const length = Math.max(1,Math.hypot(x,y));
   turn = x/length;
   gas = y/length;
@@ -80,7 +83,7 @@ function bindStick() {
   function move(event) {
     if (event.pointerId !== stickId) return;
     const x = (event.clientX-center.x)/center.radius;
-    const y = (center.y-event.clientY)/center.radius;
+    const y = sim.car.hover ? (center.y-event.clientY)/center.radius : 0;
     const radius = Math.hypot(x,y);
     const deadZone = .14;
     const scale = radius <= deadZone ? 0 : (radius-deadZone)/((1-deadZone)*radius);
@@ -126,6 +129,22 @@ function clearInput() {
   last = undefined;
 }
 
+function releaseVideo() {
+  if (!video.hasAttribute('src')) return;
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  mediaStatus.textContent='';
+}
+
+function playVideo() {
+  video.play().catch(error=>{
+    if (error.name==='AbortError' || !video.hasAttribute('src')) return;
+    mediaStatus.textContent=error.name==='NotAllowedError'
+      ? 'Press play to start the video.' : 'Video unavailable. Open the project below.';
+  });
+}
+
 function panel(which, title, stop) {
   if (inspect) viewArt(false);
   clearInput();
@@ -133,7 +152,6 @@ function panel(which, title, stop) {
   for (const element of panels) element.hidden = element.id !== which;
   if (stop) $('#title').replaceChildren(...[...stop.querySelector('summary').childNodes].map(node=>node.cloneNode(true)));
   else $('#title').textContent = title;
-  $('#all').hidden = !stop;
   if (which==='courses') {
     const {best,record}=sim.lap;
     $('#records').textContent=`Best lap: ${best ? formatTime(best) : '—'} · Top speed: ${record} km/h`;
@@ -142,21 +160,24 @@ function panel(which, title, stop) {
     $('#bindings').setAttribute('aria-expanded','false');
     $('#shortcuts').hidden=true;
   }
-  if (which === 'list') {
-    catalog.classList.toggle('single',Boolean(stop));
+  if (stop) {
     for (const item of stops) {
-      item.hidden = Boolean(stop && item!==stop);
+      item.hidden = item!==stop;
       item.open = item === stop;
     }
+    video.muted=true;
+    video.src=`./media/${stop.id==='agent' ? 'deck' : stop.id}.mp4`;
   }
   if (!dialog.open) dialog.showModal();
+  if (stop) playVideo();
   dialog.scrollTop = 0;
   if (device==='touch') dialog.focus({preventScroll:true});
-  else if (stop) stop.querySelector('a').focus();
+  else if (stop) video.focus({preventScroll:true});
   else $('#close').focus();
 }
 
 function resume() {
+  releaseVideo();
   dialog.close();
   audio.pause(false);
   clearInput();
@@ -178,7 +199,7 @@ function viewArt(active) {
   inspect=active;
   document.body.classList.toggle('inspecting',active);
   canvas.setAttribute('aria-label',active ? 'Bronze sculpture of Juan with two dogs and a motorcycle. Back to return.' :
-    'Cordillera Drive. Use arrows or WASD to drive, Enter at a stop, or browse Projects.');
+    driveLabel);
   clearInput();
   audio.pause(active);
   dirty=snap=true;
@@ -208,10 +229,11 @@ function interact() {
     dirty = true;
     wake();
   } else if (zone.goal) park(zone);
-  else panel('list','Project',zone);
+  else panel('presentation','',zone);
 }
 
 function toggle() {
+  clearInput();
   sim.car.hover = !sim.car.hover;
   audio.cue(sim.car.hover ? 120 : 440,sim.car.hover ? 440 : 120,.32);
   $('#hover').setAttribute('aria-pressed',String(sim.car.hover));
@@ -229,7 +251,7 @@ function changeRain() {
 
 const actions = {
   KeyP: () => panel('help','Paused'), Escape: () => panel('help','Paused'),
-  KeyI: () => panel('list','Projects'), KeyM: () => panel('courses','Explore Bogotá'),
+  KeyM: () => panel('courses','Explore Bogotá'),
   Enter: interact, KeyH: toggle, KeyV:changeRain, KeyF:()=>expand(), Space: () => sim.jump(),
   KeyR: () => { sim.recover(); snap = dirty = true; clearInput(); wake(); }
 };
@@ -243,9 +265,11 @@ function padAction(mask) {
   if (pressed(9)) dialog.open ? resume() : actions.KeyP();
   else if (dialog.open) {
     if (pressed(1)) resume();
+    else if (pressed(0) && document.activeElement===video) video.paused ? playVideo() : video.pause();
+    else if (pressed(2) && video.hasAttribute('src')) video.muted=!video.muted;
     else if (pressed(0)) dialog.querySelector(':focus')?.click();
     else if (mask & 0xf000) {
-      const items = [...dialog.querySelectorAll('button:enabled, summary, a')].filter(el => el.getClientRects().length);
+      const items = [...dialog.querySelectorAll('button:enabled, video, a')].filter(el => el.getClientRects().length);
       const next = items.indexOf(document.activeElement)+(pressed(12)||pressed(14) ? -1 : 1);
       items[(next+items.length)%items.length]?.focus();
     }
@@ -253,7 +277,6 @@ function padAction(mask) {
     if (pressed(0)) interact();
     else if (pressed(2)) sim.jump();
     else if (pressed(3)) toggle();
-    else if (pressed(4)) actions.KeyI();
     else if (pressed(8)) actions.KeyR();
     else if (pressed(10)) changeRain();
     else if (pressed(11)) actions.KeyM();
@@ -326,12 +349,16 @@ function hud() {
   lastZone = zone;
   lastScore = won.size;
   $('#hover').setAttribute('aria-pressed',String(car.hover));
+  document.body.classList.toggle('road',!car.hover);
+  pedal.hidden=!car.hover;
+  stick.setAttribute('aria-label',car.hover ? 'Drive joystick' : 'Steering');
   if (!wasRacing) $('#score').textContent = `${won.size}/4 trials`;
   for (const t of trials) {
     t.button.textContent = `${won.has(t.id)?'✓ ':''}${t.name}`;
     t.marker.setAttribute('fill',won.has(t.id)?'#80ffa2':'#ffdb5c');
   }
   $('#action').hidden = !zone;
+  $('#action').classList.toggle('visit',stops.includes(zone));
   const status = $('#status');
   if (zone===monument) {
     status.textContent='';
@@ -349,7 +376,7 @@ function hud() {
   } else if (zone) {
     const name = zone.querySelector('summary').textContent;
     status.textContent = '';
-    $('#action span').textContent = name;
+    $('#action span').textContent = `Watch ${name}`;
   } else {
     status.textContent = '';
   }
@@ -384,11 +411,14 @@ function loop(now) {
   const magnitude=Math.min(1,Math.hypot(x,up));
   input.analog=device!=='keyboard';
   input.absolute=car.hover && input.analog && (magnitude>0 || (!trigger && input.absolute));
-  input.turbo=down('ShiftLeft','ShiftRight') || keys.has('TurboTap') || (padActive && pad?.turbo) || false;
+  input.turbo=down('ShiftLeft','ShiftRight') || (padActive && pad?.turbo) || false;
   if (input.absolute) {
     if (magnitude) input.heading=city.heading(x,up);
     input.gas=magnitude*(1+Math.min(0,trigger));
     input.turn=0;
+  } else if (!car.hover && !padActive && (device==='touch' || down('Gas') || down('Brake'))) {
+    input.gas=down('Brake') ? -1 : Number(down('Gas') || input.turbo);
+    input.turn=x;
   } else if (input.analog) {
     input.gas=trigger || up;
     input.turn=x;
@@ -431,6 +461,7 @@ function fallback(message) {
   cancelAnimationFrame(frame);
   controls.abort();
   audio.dispose();
+  releaseVideo();
   if (dialog.open) dialog.close();
   city?.dispose();
   city = undefined;
@@ -439,8 +470,8 @@ function fallback(message) {
   $('#fallback').hidden = false;
   $('#fallback').textContent = message;
   catalog.classList.remove('single');
-  for (const item of stops) item.hidden = false;
-  for (const b of catalog.querySelectorAll('button')) b.remove();
+  for (const item of stops) item.hidden = item.open = false;
+  catalog.hidden=false;
   $('#fallback').after(catalog);
 }
 
@@ -466,18 +497,29 @@ function bind() {
     bindStick();
     if (screen.orientation) listen(screen.orientation,'change',clearInput);
   }
-  for (const stop of stops) {
-    marker(stop);
-    listen(stop.querySelector('summary'),'click',event => {
-      event.preventDefault();
-      panel('list','Project',stop);
-    });
-    const b = document.createElement('button');
-    b.textContent = 'Park here';
-    listen(b,'click',() => park(stop));
-    stop.append(b);
+  for (const stop of stops) marker(stop);
+  for (const link of catalog.querySelectorAll('details a')) {
+    link.target='_blank';
+    link.rel='noopener';
   }
-  listen($('#all'),'click',actions.KeyI);
+  listen(video,'playing',()=>{ mediaStatus.textContent=''; });
+  listen(video,'error',()=>{
+    if (video.error && video.hasAttribute('src')) mediaStatus.textContent='Video unavailable. Open the project below.';
+  });
+  let tap;
+  listen(canvas,'pointerdown',event=>{
+    const stop=sim.nearby();
+    tap=event.button===0 && event.isPrimary && stops.includes(stop) &&
+      city.onCircle(stop,event.clientX,event.clientY) ? {stop,id:event.pointerId,x:event.clientX,y:event.clientY} : null;
+  });
+  listen(canvas,'pointercancel',()=>{ tap=null; });
+  listen(canvas,'pointerup',event=>{
+    const start=tap;
+    tap=null;
+    if (start?.id===event.pointerId && start.stop===sim.nearby() &&
+        Math.hypot(event.clientX-start.x,event.clientY-start.y)<12 &&
+        city.onCircle(start.stop,event.clientX,event.clientY)) interact();
+  });
   listen($('#bindings'),'click',()=>{
     const list=$('#shortcuts');
     list.hidden=!list.hidden;
@@ -488,6 +530,9 @@ function bind() {
   listen($('#rebuild'),'click',()=>{sim.sign.reset();park(plaza);});
   listen($('#monument'),'click',()=>{park(monument);viewArt(true);});
   listen($('#restore'),'click',restoreNight);
+  listen($('#hover'),'pointerup',event=>{
+    if (event.pointerType==='touch' && !event.isPrimary) toggle();
+  });
   marker(monument).setAttribute('fill','#54ffcc');
   listen($('#city-return'),'click',()=>park(cityExit));
   for (const gate of gatePoints) {
@@ -537,7 +582,7 @@ function bind() {
     wake();
   });
   for (const [selector,code] of Object.entries({
-    '#guide':'KeyP','#projects':'KeyI','#browse':'KeyI','#route':'KeyM',
+    '#guide':'KeyP','#route':'KeyM',
     '#trials':'KeyM','#hover':'KeyH','#reset':'KeyR','#action':'Enter','#rain':'KeyV'
   })) listen($(selector),'click',() => {
     actions[code]();
@@ -554,10 +599,9 @@ function bind() {
       if (!event.repeat) viewArt(false);
       return;
     }
-    if (inspect && !['KeyF','KeyP','KeyI','KeyM'].includes(key)) return;
+    if (inspect && !['KeyF','KeyP','KeyM'].includes(key)) return;
     if (dialog.open) {
       if (key === 'KeyP' && !event.repeat) resume();
-      if (key === 'KeyI' && !event.repeat) actions.KeyI();
       return;
     }
     if (key==='Escape' && (document.fullscreenElement || document.body.classList.contains('expanded'))) {
@@ -596,13 +640,15 @@ function bind() {
       if (e.detail !== 0) return;
       if (b.dataset.key === 'Space') sim.jump();
       else {
-        keys.add('TurboTap');
-        setTimeout(() => keys.delete('TurboTap'),280);
+        const key=b.dataset.key;
+        keys.add(key);
+        setTimeout(() => keys.delete(key),280);
       }
       wake();
     });
   }
   function pause() {
+    if (video.hasAttribute('src')) video.pause();
     clearInput();
     if (!dialog.open) actions.KeyP();
     cancelAnimationFrame(frame);
@@ -630,6 +676,7 @@ function bind() {
   expand=displayMode($('#expand'),$('#screen-state'),listen,resize);
   listen(motion,'change',() => { dirty = true; wake(); });
   listen(window,'pagehide',e => {
+    releaseVideo();
     if (e.persisted) pause();
     else {
       cancelAnimationFrame(frame);
@@ -642,8 +689,9 @@ function bind() {
 }
 
 async function start() {
+  catalog.hidden=true;
   const context = canvas.getContext('webgl2',{ alpha:false, antialias:true });
-  if (!context) return fallback('WebGL 2 is unavailable. All ten projects are below.');
+  if (!context) return fallback('WebGL 2 is unavailable. Explore the five apps below.');
   const [{ createCity }] = await Promise.all([
     import('./city.js'),
     document.fonts.load('700 16px "Space Grotesk"')
@@ -653,7 +701,9 @@ async function start() {
   city = createCity(canvas,context,sim,stops);
   listen(canvas,'webglcontextlost',() => fallback('Graphics interrupted. Reload to drive again.'));
   bind();
-  $('#list').prepend(catalog);
+  catalog.classList.add('single');
+  $('#presentation').append(catalog);
+  catalog.hidden=false;
   $('#fallback').hidden = true;
   $('nav').hidden = $('#hud').hidden = false;
   document.body.classList.add('playing');
@@ -664,7 +714,7 @@ async function start() {
 }
 start().catch(error => {
   console.error('Cordillera Drive:',error);
-  fallback('The 3D city could not load. Browse all ten projects below.');
+  fallback('The 3D city could not load. Explore the five apps below.');
 });
 
 // Read-only diagnostics for the browser checks. No shortcuts into the simulation.
@@ -673,6 +723,8 @@ export function telemetry() {
     ...sim.car, time: sim.time, zone: sim.nearby()?.id, won: [...sim.won], lit: sim.lit,
     device, absolute:input.absolute, heading:input.heading, throttle:input.gas,
     motion:city?.project(sim.car.vx*.02,sim.car.vz*.02),
+    circle:stops.includes(sim.nearby()) ? city?.circlePoint(sim.nearby()) : undefined,
+    east:city?.project(.01,0), south:city?.project(0,.01),
     nose:city?.project(Math.sin(sim.car.angle),-Math.cos(sim.car.angle)),
     goals: sim.goals, goalAge:sim.goalAge, raining:raining && !sim.world.active, flames:city?.flames,
     inspect, infernal:sim.world.active, blend:sim.world.blend, dwell:sim.world.dwell,

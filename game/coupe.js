@@ -74,8 +74,11 @@ function propulsion({pivot,wheels,material}) {
   }
   const thrust = new T.Group();
   pivot.add(thrust);
-  light.mesh(thrust,true);
-  glow.mesh(thrust);
+  for (const part of [light.mesh(thrust,true),glow.mesh(thrust)]) {
+    part.material=part.material.clone();
+    part.material.transparent=true;
+    part.material.depthWrite=false;
+  }
   if (!material) return thrust;
   const accents = halos();
   for (const side of [-1,1]) {
@@ -165,22 +168,24 @@ export function coupe(scene) {
       if (hidden) return;
       const { x, y, z, pitch, roll, angle, fold, brake, turbo } = car;
       const floor = ground(x,z);
-      const bob = reduced ? 0 : fold*.045*Math.sin(t*2.7);
+      const drift = reduced ? 0 : fold/(1+car.speed*.1);
+      const bob = drift*(.104*Math.sin(t*2.7)+.047*Math.sin(t*1.37));
       pivot.position.set(x,y+.04+bob,z);
-      pivot.rotation.set(pitch,-angle,reduced ? 0 : roll,'YXZ');
+      pivot.rotation.set(pitch+drift*.018*Math.sin(t*1.6),-angle,reduced ? 0 : roll+drift*.023*Math.sin(t*2),'YXZ');
       for (const {wheel,side,y} of wheels) {
         const road = 1-fold;
         wheel.position.y = y + road*((current===gt ? .5 : .46)-y);
         wheel.rotation.set(car.wheels, wheel.position.z < 0 ? -car.steer*.32*road : 0,
           -side*road*Math.PI/2,'YXZ');
       }
-      thrust.visible = fold>.7;
-      thrust.scale.y = turbo ? 1.22 : 1;
+      thrust.visible = fold>.01;
+      thrust.scale.y = fold*(turbo ? 1.22 : 1);
+      for (const part of thrust.children) part.material.opacity=fold;
       material?.emissive.setRGB(brake ? 3 : 1.25, turbo ? 2.2 : 1.2, turbo ? 3 : 1.45);
       shade.material.opacity = 1/(1+.09*(y-floor));
       beam.material.opacity = .49;
       tail.material.opacity = brake ? .97 : .48;
-      lift.material.opacity = fold*(turbo ? 1 : .77)/(1+Math.max(0,y-floor-1.61));
+      lift.material.opacity = fold*(turbo ? 1 : .77+.21*(1-fold)-bob)/(1+Math.max(0,y-floor-1.61));
       lift.scale.y = turbo ? 16 : 9;
       offsets[3] = turbo ? -2.75 : 0;
       const fx = Math.sin(angle), fz = -Math.cos(angle);

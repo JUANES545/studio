@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { model, decal, texture, halos } from './model.js';
 import { streets, plots } from './streets.js';
-import { trials, clamp, courtyard } from './physics.js';
+import { trials, clamp, courtyard, blocks } from './physics.js';
 import { makeCourtyard } from './courtyard.js';
 import { coupe } from './coupe.js';
 import { mountainPass } from './pass.js';
@@ -22,8 +22,8 @@ function landmark(stop, wall, parent) {
   parent.add(group);
   const trim = stop.dataset.color;
   const m = model(), l = model(), glow = halos();
-  const tiled = ['focus','vinilos','deck'].includes(stop.id);
-  const brick = ['stolas','focus','vinilos'].includes(stop.id);
+  const tiled = ['clock','records','deck'].includes(stop.id);
+  const brick = ['stolas','clock','records'].includes(stop.id);
   const disk = (color,x,y,z,r,d=.2) => m.tube(color,x,y,z,r,r,d,24,front);
   m.box(brick ? 0x9d4934 : trim,0,2,0,10.4,4,6.2);
   m.box(navy,0,.32,0,11,.64,6.7);
@@ -161,7 +161,7 @@ function landmark(stop, wall, parent) {
       [sun,aqua,0xff6688,0xc58aff].forEach((c,i) => disk(c,1.72+.58*Math.sin(i*front),7.6+.58*Math.cos(i*front),.83,.25));
       break;
     case 'amon':
-    case 'solventa-web':
+    case 'exchange':
       if (stop.id==='amon') {
         for (let i=-2;i<=2;i++) {
           m.box(0x412b59,i*2,4.18,0,1.97,3.8-i*.56,5.8);
@@ -221,7 +221,7 @@ function landmark(stop, wall, parent) {
         }
       }
       break;
-    case 'game':
+    case 'arcade':
       for (const s of [-1,1]) {
         m.box(ink,4.68*s,4.8,0,1.48,3.16,6.83);
         l.box(trim,4.68*s,6.43,0,1.62,.16,6.99);
@@ -236,7 +236,7 @@ function landmark(stop, wall, parent) {
         [...bits].forEach((v,j) => (v==='1'?l:m).box(v==='1'?trim:navy,(j-3)*.72,9.96-row*.72,0,.73,.73,1.53));
       }
       break;
-    case 'focus':
+    case 'clock':
       m.box(0x9e4932,0,6.62,0,5.4,5,4.73);
       m.tube(navy,0,10.06,0,.04,4.16,3.38,4,0,pi/4);
       m.box(sun,0,11.78,0,.17,1.6,.17);
@@ -247,7 +247,7 @@ function landmark(stop, wall, parent) {
       m.box(ink,0,8.72,3.48,.18,1.5,.2);
       l.box(trim,.64,8,3.5,1.36,.25,.23);
       break;
-    case 'solventa':
+    case 'clinic':
       for (const s of [-1,1]) {
         m.tube(navy,s*4.15,3.17,1.73,1.34,1.34,6.34,12);
         m.tube(trim,s*4.15,6.46,1.73,.61,1.51,.74,12);
@@ -259,7 +259,7 @@ function landmark(stop, wall, parent) {
       m.box(trim,0,8,.45,2.9,4.66,.15);
       for (const s of [-1,1]) m.box(navy,s*.53,8.08,.6,1.71,.46,.31,0,0,s*.8);
       break;
-    case 'vinilos':
+    case 'records':
       for (const s of [-1,1]) {
         m.box(ink,4.5*s,3.2,3.45,1.43,6.4,1.24);
         for (let i=0;i<4;i++) {
@@ -542,7 +542,7 @@ export function createCity(canvas, context, sim, stops) {
   const random = () => ((seed = Math.imul(seed,1664525)+1013904223 >>> 0) / 4294967296);
   streets(scene,stops,random);
   const gondolas = valley(scene,random);
-  const buildings = stops.map((s,i) => landmark(s,sim.walls[i],scene));
+  const buildings = [...stops,...blocks].map((s,i) => landmark(s,sim.walls[i],scene));
   const palms = gardens(scene,random,sim.walls);
   const scenery = [...buildings,...palms];
   const toys = sports(scene,sim.bodies);
@@ -560,6 +560,18 @@ export function createCity(canvas, context, sim, stops) {
   let zoom = 0;
   const focus = new T.Vector3(), lead = new T.Vector3();
   const ray = new T.Vector3(), tangent = new T.Vector3(), projected = new T.Vector3();
+  function onCircle(stop,x,y) {
+    const box=canvas.getBoundingClientRect();
+    ray.set(2*(x-box.left)/box.width-1,1-2*(y-box.top)/box.height,.5)
+      .unproject(camera).sub(camera.position);
+    if (ray.y>=0) return false;
+    ray.multiplyScalar(-camera.position.y/ray.y).add(camera.position);
+    return Math.hypot(ray.x-stop.x,ray.z-stop.z)<=5;
+  }
+  function circlePoint(stop) {
+    projected.set(stop.x-2.3,0,stop.z-2.3).project(camera);
+    return {x:(1+projected.x)*canvas.clientWidth/2,y:(1-projected.y)*canvas.clientHeight/2};
+  }
   function heading(x,up) {
     const {car}=sim;
     // Remove the screen vector's height along the actual perspective ray at the car.
@@ -629,11 +641,16 @@ export function createCity(canvas, context, sim, stops) {
     const instant = snap || reduced;
     const smooth = instant ? 1 : 1-Math.exp(-dt*6);
     const zone = sim.nearby();
+    const visiting=stops.includes(zone);
     const target = car.x>52 ? (reduced ? .84 : clamp(.64+car.speed/68,.64,1.15))
-      : reduced ? .32 : clamp(car.speed/19,zone===courtyard ? .86 : zone?.goal ? .32 : 0,1);
+      : reduced ? .32 : clamp(car.speed/19,visiting ? .58 : zone===courtyard ? .86 : zone?.goal ? .32 : 0,1);
     zoom += (target-zoom)*(instant ? 1 : 1-Math.exp(-dt*3.8));
     const dist = Math.max(1,.71/camera.aspect) * (1.04+zoom*.52);
     lead.set(car.vx,0,car.vz).multiplyScalar(reduced ? 0 : .18).clampLength(0,5.6);
+    if (visiting && !reduced) {
+      lead.x+=(zone.x-car.x)*.37;
+      lead.z+=(zone.z-car.z)*.37;
+    }
     if (zone===courtyard && !reduced) {
       lead.x += (courtyard.x-car.x)*.36;
       lead.z += (courtyard.z-car.z)*.36;
@@ -671,7 +688,7 @@ export function createCity(canvas, context, sim, stops) {
     for (const item of resources) item.dispose();
     renderer.dispose();
   }
-  return { render, resize, dispose, heading, project, selectClassic:vehicle.selectClassic, info:renderer.info,
+  return { render, resize, dispose, heading, project, onCircle, circlePoint, selectClassic:vehicle.selectClassic, info:renderer.info,
     get blend(){return blend;},
     get flames(){return flames;} };
 }

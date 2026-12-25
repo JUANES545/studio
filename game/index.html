@@ -4,22 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Cordillera Drive · Juan Mejía · Senior Software Engineer</title>
-  <meta name="description" content="Drive through a miniature Andean city or browse ten projects by Juan Mejía, Senior Software Engineer in Bogotá, Colombia.">
+  <meta name="description" content="Drive through Bogotá and discover five apps by Juan Mejía, Senior Software Engineer.">
   <link rel="icon" href="../art/jm.svg">
   <link rel="stylesheet" href="drive.css">
   <script type="module" src="drive.js"></script>
 </head>
 <body>
   <main>
-    <canvas hidden id="city" aria-label="Cordillera Drive. Use arrows or WASD to drive, Enter at a stop, or browse Projects." tabindex="0"></canvas>
+    <canvas hidden id="city" aria-label="Cordillera Drive. Use arrows or WASD to drive and Enter at a stop." tabindex="0"></canvas>
     <header>
       <a href="../" class="home" aria-label="Studio" title="Studio"><img src="../art/jm.svg" width="30" height="30" alt=""></a>
       <h1>Cordillera Drive</h1>
       <nav hidden aria-label="Drive">
-        <button id="projects" title="Projects (I)" aria-label="Projects">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          <kbd data-pad="4" hidden></kbd>
-        </button>
         <button id="expand" aria-label="Full screen" aria-pressed="false" title="Full screen (F)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><path class="on" d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/></svg>
         </button>
@@ -70,11 +66,17 @@
           </svg>
           <span id="thumb"></span>
         </div>
+        <button data-key="Brake" aria-label="Brake and reverse" title="Brake and reverse">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16M12 8v13m-6-6 6 6 6-6"/></svg>
+        </button>
+        <button data-key="Gas" aria-label="Accelerate" title="Accelerate">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7M5 20l7-7 7 7"/></svg>
+        </button>
         <button data-key="Space" aria-label="Jump" title="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M12 16V3M5 10l7-7 7 7"/></svg><kbd data-pad="2" hidden></kbd></button>
         <button data-key="ShiftLeft" aria-label="Turbo" title="Hold for turbo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-10 12h7l-1 8 10-12h-7z"/></svg><kbd data-pad="5" hidden></kbd></button>
       </div>
     </div>
-    <p id="fallback" role="status">Browse the projects below, with or without WebGL.</p>
+    <p id="fallback" role="status">Explore the apps below or visit <a href="../#work">Studio</a> for the full portfolio.</p>
     <section id="catalog" aria-labelledby="work">
       <h2 id="work">Projects</h2>
       <p>Juan Mejía · Senior Software Engineer · Bogotá, Colombia · <a href="../#contact">Contact</a></p>
@@ -112,37 +114,6 @@
         <a href="../#bridge">Try controls</a>
         <a href="https://github.com/JUANES545/DeckBridgeAgent/releases/latest">Windows and Mac downloads</a>
       </details>
-      <details id="game" data-x="40" data-z="0" data-sign="Arcade" data-color="#ff3cd1">
-        <summary><img src="../art/cat.svg" loading="lazy" alt="">Cordillera Drive</summary>
-        <p>Explore Bogotá in a Three.js hover car.</p>
-        <a href="https://github.com/JUANES545/studio/tree/master/game">GitHub</a>
-        <a href="../">Studio</a>
-      </details>
-      <details id="focus" data-x="-26" data-z="-54" data-sign="F.O.C.U.S." data-color="#ab9bff">
-        <summary><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="M16 8v9l6 3"/></svg>F.O.C.U.S.</summary>
-        <p>Plan your schedule on Android and iOS.</p>
-        <a href="https://github.com/JUANES545/FOCUS-App">GitHub</a>
-        <a href="https://github.com/JUANES545/FOCUS-App/releases/latest">Android download</a>
-      </details>
-      <details id="solventa" data-x="-49" data-z="54" data-sign="Solventa" data-color="#53ddd8">
-        <summary><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 11 4v8q-1 9-11 14Q6 24 5 15V7ZM10 15l4 4 8-8"/></svg>Solventa Android PF2</summary>
-        <p>Insurance claims on Android, built by our team at Universidad de los Andes.</p>
-        <a href="https://github.com/JUANES545/solventa-app-pf2">GitHub</a>
-        <a href="https://appetize.io/app/b_gtzqvlruilrgvlrll4wschl6wy">Android demo</a>
-        <a href="https://github.com/JUANES545/solventa-app-pf2/releases/latest">Android download</a>
-      </details>
-      <details id="solventa-web" data-x="0" data-z="54" data-sign="Solventa Web" data-color="#a7eb69">
-        <summary><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="3"/><path d="M3 11h26M9 19l4 4 8-8"/></svg>Solventa Web</summary>
-        <p>Try an Angular insurance quote with simulated payments.</p>
-        <a href="https://github.com/JUANES545/solventa-web">GitHub</a>
-        <a href="https://juanes545.github.io/solventa-web/">Website</a>
-      </details>
-      <details id="vinilos" data-x="40" data-z="54" data-sign="Vinilos" data-color="#ff757e">
-        <summary><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="4"/><path d="M7 16a9 9 0 0 1 9-9m0 18a9 9 0 0 0 9-9"/></svg>VinilosMobileApp</summary>
-        <p>Browse artists and manage a vinyl collection on Android.</p>
-        <a href="https://github.com/JUANES545/VinilosMobileApp">GitHub</a>
-        <a href="https://github.com/JUANES545/VinilosMobileApp/releases/latest">Android download</a>
-      </details>
     </section>
     <dialog aria-labelledby="title">
       <div class="bar"><h2 id="title">Paused</h2><button id="close"><kbd data-pad="1" hidden></kbd>Resume</button></div>
@@ -165,18 +136,18 @@
         </div>
         <p id="vehicle-state" role="status"></p>
         <button id="trials">Explore map</button>
-        <button id="browse">Browse projects</button>
+        <a href="../#contact">Contact</a>
         <button id="bindings" aria-expanded="false" aria-controls="shortcuts">Controls</button>
         <dl id="shortcuts" hidden>
           <dt>Hover</dt><dd>Point the stick where you want to go on screen.</dd>
-          <dt>Wheels</dt><dd>Steer sideways. Push forward to drive, pull back to brake and reverse.</dd>
+          <dt>Wheels</dt><dd>Slide to steer. Hold the chevrons to drive or the down arrow to brake and reverse. The bolt accelerates with turbo.</dd>
           <dt>Drive / steer</dt><dd>WASD, arrows or left stick</dd>
           <dt>Gas / brake</dt><dd>W / S <kbd data-pad="7" hidden></kbd> <kbd data-pad="6" hidden></kbd></dd>
-          <dt>Visit / retry</dt><dd>Enter <kbd data-pad="0" hidden></kbd></dd>
+          <dt>Visit / retry</dt><dd>Tap a nearby circle or press Enter <kbd data-pad="0" hidden></kbd></dd>
           <dt>Hover / land</dt><dd>H <kbd data-pad="3" hidden></kbd></dd>
           <dt>Jump / turbo</dt><dd>Space / Shift <kbd data-pad="2" hidden></kbd> <kbd data-pad="5" hidden></kbd></dd>
           <dt>Recover</dt><dd>R <kbd data-pad="8" hidden></kbd></dd>
-          <dt>Projects / map</dt><dd>I / M <kbd data-pad="4" hidden></kbd> <kbd data-pad="11" hidden></kbd></dd>
+          <dt>Map</dt><dd>M <kbd data-pad="11" hidden></kbd></dd>
           <dt>Rain</dt><dd>V <kbd data-pad="10" hidden></kbd></dd>
           <dt>Pause / resume</dt><dd>P or Esc <kbd data-pad="9" hidden></kbd></dd>
           <dt>Full screen</dt><dd>F</dd>
@@ -192,7 +163,10 @@
         <p id="records"></p>
         <button id="city-return">Return to Bogotá</button>
       </div>
-      <div id="list" hidden><button id="all" hidden>← All projects</button></div>
+      <div id="presentation" hidden>
+        <video controls playsinline muted preload="none" width="960" height="540" aria-labelledby="title"></video>
+        <p id="media-status" role="status"></p>
+      </div>
     </dialog>
   </main>
 </body>

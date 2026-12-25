@@ -8,6 +8,13 @@ export const trials = [
   { id: 'crates', name: 'Market', goal: 'Scatter three coffee crates', x: 26, z: 22 }
 ];
 export const courtyard = { id: 'courtyard', x: 48, z: 16 };
+export const blocks = [
+  ['arcade',40,0,'Arcade','#ff3cd1'],
+  ['clock',-26,-54,'Clock tower','#ab9bff'],
+  ['clinic',-49,54,'Clinic','#53ddd8'],
+  ['exchange',0,54,'Exchange','#a7eb69'],
+  ['records',40,54,'Records','#ff757e']
+].map(([id,x,z,sign,color])=>({id,x,z,dataset:{sign,color}}));
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const decay = (value, target, rate, dt) => target + (value - target) * Math.exp(-rate * dt);
 const ramp = trials[2];
@@ -24,8 +31,14 @@ export function ground(x, z) {
   return Math.abs(x - ramp.x) <= 4 && run >= 0 && run <= 7 ? run * .36 : 0;
 }
 
-function suspend(car,fx,fz,dt) {
+function suspend(car,fx,fz,dt,ax,az) {
   const floor = ground(car.x,car.z);
+  car.lift=clamp(car.lift+(car.hover ? 1 : -1)*dt*1.55,0,1);
+  const lift=car.lift*car.lift*(3-2*car.lift);
+  const surge=clamp((ax*fx+az*fz)/55,-1,1);
+  const sway=clamp((az*fx-ax*fz)/45,-1,1);
+  const trim=lift*(.16*Math.min(1,car.speed/25)+.09*surge-.1*Math.abs(sway));
+  const extension=reach-rideHeight*(1-lift)+trim;
   let up = -gravity, pitch = 0, roll = 0;
   let contact = 0;
   // The probe origin is 20 cm ahead of the midpoint between the two axles.
@@ -34,10 +47,10 @@ function suspend(car,fx,fz,dt) {
     const x = car.x+forward*fx-side*fz, z = car.z+forward*fz+side*fx;
     const height = ground(x,z);
     const distance = car.y + arm*Math.sin(car.pitch) + side*Math.sin(car.roll) - height;
-    if (distance >= reach || !car.hover) continue;
+    if (distance >= extension || !lift) continue;
     const speed = car.vy + arm*car.pitchRate + side*car.rollRate +
       (x>track.x ? -car.vx*grade(x) : height ? car.vz*.36 : 0);
-    const force = clamp(spring*(1-distance/reach) - 1.3*speed,0,2*spring);
+    const force = clamp(spring*(extension-distance)/reach - 1.3*speed,0,2*spring);
     if (!force) continue;
     up += force;
     pitch += arm*force;
@@ -46,7 +59,10 @@ function suspend(car,fx,fz,dt) {
   }
   const slope = floor && car.x<track.x ? Math.atan(.36) : 0;
   const hill = Math.atan(grade(car.x));
-  if (!car.hover && car.y <= floor+.08) {
+  if (contact) {
+    pitch+=4*surge*lift;
+    roll+=3*sway*lift;
+  } else if (!car.hover && car.y <= floor+.08) {
     pitch += 52*(-fz*slope+fx*hill-car.pitch);
     roll += 52*(-fx*slope-fz*hill-car.roll);
   } else if (!contact) {
@@ -65,7 +81,7 @@ function suspend(car,fx,fz,dt) {
   }
   car.contact = contact;
   car.grounded = car.y-floor <= 5;
-  car.wheelContact = !car.hover && car.y-floor<.025 && car.vy-car.vx*grade(car.x)<.25;
+  car.wheelContact = !car.hover && !lift && car.y-floor<.025 && car.vy-car.vx*grade(car.x)<.25;
   // The centre can be on a lip while one or both rear tires are still in the air.
   if (car.wheelContact) {
     const rearX=car.x-fx*1.78, rearZ=car.z-fz*1.78;
@@ -75,8 +91,8 @@ function suspend(car,fx,fz,dt) {
       if (Math.abs(axle+side*1.39*Math.sin(car.roll)-surface)>.17) car.wheelContact=false;
     }
   }
-  const clearance = clamp((car.y-floor)/rideHeight,0,1);
-  car.fold = car.hover ? Math.max(car.fold,clearance) : Math.min(car.fold,clearance);
+  // Extend the wheels before touchdown, even when switching modes mid-jump.
+  car.fold = Math.min(lift,clamp((car.y-floor)/.65,0,1));
 }
 
 export function simulation(stops) {
@@ -86,7 +102,7 @@ export function simulation(stops) {
   let goals = 0, lastGoal = -Infinity;
   const won = new Set();
   const bodies = [];
-  const walls = stops.map(s => ({ x: s.x - 9, z: s.z - 12, w: 5.6, d: 3.6 }));
+  const walls = [...stops,...blocks].map(s => ({ x: s.x - 9, z: s.z - 12, w: 5.6, d: 3.6 }));
   let launch = false;
   let checkpoint;
   let time = 0;
@@ -113,7 +129,7 @@ export function simulation(stops) {
       z: zone===track || zone===cityExit || zone===plaza ? zone.z
         : zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : zone===monument ? 4.8 : 1) : 10,
       y: rideHeight, vy: 0, vx: 0, vz: 0, angle: zone===cityExit ? -Math.PI/2 : 0, steer: 0, roll: 0, pitch: 0,
-      yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1,
+      yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1, lift: 1,
       hover: true, brake: false, turbo: false, speed: 0, wheels: 0, wheelContact:false,
       spawn:(car.spawn??0)+1
     });
@@ -252,7 +268,7 @@ export function simulation(stops) {
       const speed=gas*(car.turbo ? 36 : 23);
       car.brake=!gas && car.speed>2;
       if (car.grounded) {
-        const response=gas ? 5.5 : 6.25;
+        const response=gas ? 4.6 : 4.9;
         car.vx=decay(car.vx,speed*Math.sin(input.heading),response,dt);
         car.vz=decay(car.vz,-speed*Math.cos(input.heading),response,dt);
       } else {
@@ -273,25 +289,27 @@ export function simulation(stops) {
     const fx = Math.sin(car.angle), fz = -Math.cos(car.angle);
     let forward = car.vx * fx + car.vz * fz;
     const drag = car.grounded ? 1.5 : .2;
-    const grip = car.grounded ? (car.hover ? 2 : 9) : 0;
+    const grip = car.grounded ? 9-7*car.lift : 0;
     const slide = (car.vx * -fz + car.vz * fx) * Math.exp(-dt * (drag+grip));
     car.brake = car.grounded && (gas < 0 || (gas === 0 && forward > 2));
     const braking=road && forward*gas<0;
+    if (braking) car.turbo=false;
     const thrust = car.grounded ? 35000/1000*gas*(braking ? 1.6 : car.turbo ? 2.5 : 1) : 0;
-    forward = (forward+thrust*dt)*Math.exp(-dt*drag);
+    forward = braking && Math.abs(forward)<Math.abs(thrust*dt) ? 0 : (forward+thrust*dt)*Math.exp(-dt*drag);
     if (car.grounded) forward = clamp(forward,-12,36);
     car.vx = forward * fx - slide * fz;
     car.vz = forward * fz + slide * fx;
   }
   function step(dt, input) {
     time += dt;
+    const vx=car.vx,vz=car.vz;
     drive(dt,input);
     const fx=Math.sin(car.angle), fz=-Math.cos(car.angle);
     const previousX=car.x, previousZ=car.z;
     car.x += car.vx * dt;
     car.z += car.vz * dt;
     collide(previousX,previousZ);
-    suspend(car,fx,fz,dt);
+    suspend(car,fx,fz,dt,(car.vx-vx)/dt,(car.vz-vz)/dt);
     const floor = ground(car.x,car.z);
     if (Math.abs(car.x-ramp.x)<=4 && floor > 2 && car.vz < -5 && car.y-floor <= reach) launch = true;
     // Rear probes can still push on the lip after the centre clears it.

@@ -52,11 +52,11 @@ button, .home {
   padding: .5rem .9rem;
 }
 button:hover, summary:hover, .home:hover { background: var(--button); }
-button:active, button.held, button[aria-pressed="true"], #projects, #action, #close {
+button:active, button.held, button[aria-pressed="true"], #action, #close {
   background: var(--cyan);
   color: var(--night);
 }
-#projects:hover, #close:hover, #action:hover { background: var(--gold); }
+#close:hover, #action:hover { background: var(--gold); }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 header, .bar, nav, .home, #dash { display: flex; align-items: center; gap: .5rem; }
 header, #dash, #hint, #route { position: fixed; z-index: 1; }
@@ -71,8 +71,8 @@ h1 { font-size: clamp(1rem, 2vw, 1.5rem); letter-spacing: -.04em; }
 .playing :is(#action,#hover[aria-pressed="true"]) { box-shadow: 0 0 18px #00e5ff4d; }
 .home { text-decoration: none; }
 nav { margin-left: auto; }
-#guide, #sound, #rain, #expand, #projects, #hover, #reset, .home { padding: .5rem; }
-:is(#projects,#rain,#sound,#expand,#hover,#reset,#action,[data-key]) svg {
+#guide, #sound, #rain, #expand, #hover, #reset, .home { padding: .5rem; }
+:is(#rain,#sound,#expand,#hover,#reset,#action,[data-key]) svg {
   width: 24px; height: 24px; fill: none; stroke: currentColor;
   stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
 }
@@ -187,7 +187,18 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog::backdrop { background: #030712af; }
-.bar { position: sticky; top: 0; padding: 1rem 0; background: var(--night); justify-content: space-between; flex-wrap: wrap; }
+.bar { position: sticky; z-index: 1; top: 0; padding: 1rem 0; background: var(--night); justify-content: space-between; flex-wrap: wrap; }
+dialog:has(#presentation:not([hidden])) { width: min(60rem, 94vw); }
+#presentation video { display:block; width:100%; height:auto; max-height:54dvh; background:black; border-radius:.5rem; }
+#media-status:not(:empty) { margin-top:.5rem; color:var(--gold); }
+#help a { display:inline-flex; align-items:center; padding-inline:.75rem; }
+@media (max-height: 520px) and (min-width: 32rem) {
+  #presentation { display:grid; grid-template-columns: minmax(0,1.5fr) minmax(12rem,1fr); gap:.75rem; }
+  #media-status { grid-column:1; }
+  #presentation #catalog { grid-area:1/2/3/3; }
+  #presentation video { max-height:60dvh; }
+  .bar { padding:.5rem 0; }
+}
 dialog h2 { font-size: 1.4rem; }
 dialog #work { display: none; }
 dialog #catalog { margin: 0; }
@@ -202,17 +213,14 @@ summary { padding: .75rem; }
 details[open] { padding-bottom: .75rem; }
 details p { padding: .25rem .9rem; }
 details > a { display: inline-flex; align-items: center; margin: 0 .9rem; }
-details button { background: var(--button); margin: .4rem .9rem 0; }
 #garage, #options { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .65rem; }
 #vehicle-state:not(:empty) { color: var(--cyan); margin-block: .5rem; }
 #catalog.single > p { display: none; }
 #catalog.single summary { display: none; }
 #title { overflow-wrap: anywhere; }
-#all { background: transparent; color: var(--mist); padding-left: 0; }
-#all:hover { color: var(--cyan); }
 #catalog.single details { background: transparent; }
 #catalog.single p { padding: 0 0 .75rem; }
-#catalog.single :is(button,a) {
+#catalog.single a {
   background: var(--button);
   color: var(--ice);
   text-decoration: none;
@@ -220,7 +228,7 @@ details button { background: var(--button); margin: .4rem .9rem 0; }
   padding: .5rem .8rem;
   border-radius: .35rem;
 }
-#catalog.single :is(a:first-of-type,a:hover,button:hover) { color: var(--night); background: var(--cyan); }
+#catalog.single :is(a:first-of-type,a:hover) { color: var(--night); background: var(--cyan); }
 #catalog.single p { user-select: text; -webkit-user-select: text; }
 #courses button { display: block; text-align: left; margin-top: .75rem; width: 100%; }
 #help button { margin-block: .3rem; }
@@ -253,6 +261,12 @@ body.tactile {
   --high: clamp(46px, 14vw, 62px);
 }
 .tactile #touch { display: contents; }
+.tactile #hud #action.visit:not(:focus-visible) {
+  width: 1px; height: 1px; min-width: 0; min-height: 0; overflow: hidden;
+  padding: 0; border: 0; pointer-events: none; clip-path: inset(50%);
+}
+.tactile #action.visit:focus-visible span { position:static; width:auto; height:auto; clip-path:none; }
+.tactile #hud #action.visit:focus-visible { width:auto; max-width:64vw; padding-inline:.75rem; }
 .tactile #action span {
   position: absolute;
   width: 1px;
@@ -324,11 +338,35 @@ body.tactile {
 .tactile #hud :is(#hover,[data-key="Space"]) { right: calc(var(--right) + var(--key) + 8px); }
 .tactile #hud :is(#hover,#action) { bottom: calc(var(--bottom) + var(--high) + 8px); }
 .tactile #hud #action { --accent: var(--gold); }
-.tactile #hud [data-key="ShiftLeft"] { --accent: #ff429e; }
-.tactile #hud [data-key="ShiftLeft"].held { --accent: #ff70b5; }
+.tactile #hud #touch [data-key="ShiftLeft"] { --accent: #ff429e; }
+.tactile #hud #touch [data-key="ShiftLeft"].held { --accent: #ff70b5; }
 .tactile #hud :is(#hover[aria-pressed="true"],#action,[data-key].held) {
   color: var(--night);
   background: var(--accent);
+}
+body:not(.tactile.road) :is([data-key="Brake"],[data-key="Gas"]) { display:none; }
+.tactile.road #stick {
+  height: var(--high);
+  width: min(44vw, 205px);
+  border-radius: 4rem;
+  bottom: calc(var(--bottom) + var(--high)*.5);
+  background: linear-gradient(90deg,#143968ed,#031129ed 46% 54%,#143968ed);
+}
+.road #stick svg { display:none; }
+.road #stick::before {
+  content:""; width:85%; height:8px;
+  background:repeating-linear-gradient(90deg, var(--cyan) 0 2px, transparent 2px 8%);
+}
+.road #thumb { height:92%; width:39%; aspect-ratio:auto; border-radius:3rem; }
+.tactile.road #hud #touch [data-key="Gas"] { --accent:#55ffbe; color:var(--accent); }
+.tactile.road #hud #touch [data-key="Brake"] { --accent:#ff766e; color:var(--accent); right:calc(var(--right) + var(--key) + 8px); }
+.tactile.road #hud #touch [data-key].held { color:var(--night); }
+.tactile.road #hud #touch :is([data-key="Space"],[data-key="ShiftLeft"]) {
+  bottom:calc(var(--bottom) + var(--high) + 8px);
+}
+.tactile.road #hud :is(#hover,#action) { bottom:calc(var(--bottom) + var(--high)*2 + 16px); }
+@media (orientation:portrait) {
+  .tactile.road #hint { bottom:calc(var(--bottom) + var(--high)*3 + 24px); }
 }
 @media (orientation: landscape) and (min-width: 32rem) {
   .tactile #hint {
@@ -347,7 +385,7 @@ body.tactile {
 }
 @media (orientation: portrait) and (max-width: 23rem) and (max-height: 675px) {
   .tactile #route { left: auto; right: var(--right); }
-  .tactile #dash { top: auto; bottom: calc(var(--bottom) + var(--high)*2 + 16px); }
+  .tactile #dash { top: auto; bottom: calc(var(--bottom) + var(--high)*3 + 24px); }
   .tactile .speed { position: fixed; top: calc(max(env(safe-area-inset-top), var(--edge)) + 56px); right: calc(var(--right) + 96px); width: auto; }
   .tactile #reset { width: 44px; padding: 0; gap: 0; }
 }
@@ -391,7 +429,7 @@ body[data-pad="playstation"] kbd[data-pad="2"] { color:#ff92cc; }
 body[data-pad="xbox"] kbd[data-pad="3"] { color:var(--gold); }
 kbd[data-pad="1"] { color:#ff8986; }
 body[data-pad]:not([data-pad=""]) button:focus { outline:3px solid var(--gold); outline-offset:2px; }
-body[data-pad]:not([data-pad=""]) dialog :is(summary,a):focus { outline:3px solid var(--gold); outline-offset:2px; }
+body[data-pad]:not([data-pad=""]) dialog :is(video,a):focus { outline:3px solid var(--gold); outline-offset:2px; }
 @media (max-width:58rem) {
   body[data-pad]:not([data-pad=""]) #touch { bottom:max(var(--edge),env(safe-area-inset-bottom)); }
   body[data-pad]:not([data-pad=""]) #hint { bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 54px); }

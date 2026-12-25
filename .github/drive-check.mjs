@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 
 const url = 'http://127.0.0.1:8080/studio/game/';
-const gameSource = 'https://github.com/JUANES545/studio/tree/master/game';
+const discovery = process.argv[2]==='discovery';
 const out = 'drive-screens';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({
@@ -12,7 +12,8 @@ const browser = await chromium.launch({
 });
 const errors = [];
 const metrics = { sha: process.env.GITHUB_SHA, chrome: browser.version() };
-const slugs = ['stolas','superior','amon','deck','agent','game','focus','solventa','solventa-web','vinilos'];
+const slugs = ['stolas','superior','amon','deck','agent'];
+let media;
 let page;
 const state = () => page.evaluate(() => window.readDrive());
 const wait = fn => page.waitForFunction(fn);
@@ -22,6 +23,10 @@ const click = selector => page.locator(selector).click();
 
 async function open(width, height, options = {}, mode = 'drive') {
   page = await browser.newPage({ viewport: { width, height }, colorScheme: 'dark', ...options });
+  media=[];
+  page.on('request',request=>{
+    if (request.resourceType()==='media' || request.url().includes('/media/')) media.push(request.url());
+  });
   page.setDefaultTimeout(25000);
   page.on('pageerror', error => { console.error(error.stack); errors.push(error.message); });
   page.on('console', message => {
@@ -61,13 +66,14 @@ async function open(width, height, options = {}, mode = 'drive') {
   await page.evaluate(() => document.fonts.ready);
   assert.deepEqual(await page.locator('details').evaluateAll(nodes => nodes.map(n => n.id)), slugs);
   assert.doesNotMatch(await page.content(), /WebJuan|PortfolioGame|\bUnity\b|Portfolio Game/i);
-  assert.equal(await page.locator('#game summary').textContent(),'Cordillera Drive');
-  assert.deepEqual(await page.locator('#game a').evaluateAll(links => links.map(a => a.href)),[gameSource,new URL('../',url).href]);
+  assert.equal(await page.locator('#projects,#browse,#all').count(),0);
   if (mode === 'drive') {
     await page.locator('#route').waitFor();
     await page.evaluate(async () => { window.readDrive = (await import('./drive.js')).telemetry; });
     await wait(() => window.readDrive().calls > 0);
+    assert(await page.locator('#catalog').isHidden());
   }
+  assert.deepEqual(media,[]);
   return cdp;
 }
 
@@ -194,15 +200,30 @@ async function stickDrive(cdp,name) {
   await page.locator('#reset').tap();
   await page.locator('#hover').tap();
   await wait(()=>window.readDrive().wheelContact);
-  await send('touchStart',thumb(.52,.78));
+  await touchLayout();
+  const rail=await page.locator('#stick').boundingBox();
+  const right={id:1,x:rail.x+.8*rail.width,y:rail.y+.35*rail.height};
+  const gas=button(await page.locator('[data-key="Gas"]').boundingBox(),2);
+  const brake=button(await page.locator('[data-key="Brake"]').boundingBox(),3);
+  const boost=button(await page.locator('[data-key="ShiftLeft"]').boundingBox(),4);
+  await send('touchStart',right);
+  await wait(()=>document.querySelector('#steer').valueAsNumber>60);
+  assert.equal((await state()).speed,0);
+  await send('touchStart',right,gas);
   await wait(()=>window.readDrive().angle>.07 && window.readDrive().vz<0);
+  await shot(`${name}-steer`);
   await send('touchEnd');
   await page.locator('#reset').tap();
   await page.locator('#hover').tap();
   await wait(()=>window.readDrive().wheelContact);
-  await send('touchStart',thumb(0,-1));
+  await send('touchStart',boost);
+  await wait(()=>window.readDrive().turbo && window.readDrive().speed>10);
+  await send('touchStart',boost,brake);
+  await wait(()=>!window.readDrive().turbo && window.readDrive().brake && window.readDrive().throttle<0);
   await wait(() => window.readDrive().brake && window.readDrive().vz>1);
+  await send('touchStart',boost,brake,button(await page.locator('#hover').boundingBox(),5));
   await send('touchEnd');
+  await wait(()=>window.readDrive().hover && !window.readDrive().turbo && window.readDrive().throttle===0);
   await neutral();
   await page.locator('#reset').tap();
 }
@@ -743,7 +764,147 @@ async function plazaScreens(mobile=false) {
   assert.equal(await page.locator('#rain').getAttribute('aria-pressed'),'true');
 }
 
-try {
+async function playing(id) {
+  await page.locator(`#${id}[open]`).waitFor();
+  await wait(()=>{
+    const v=document.querySelector('video');
+    return !v.paused && v.currentTime>.2 && v.videoWidth>0 && v.getVideoPlaybackQuality().totalVideoFrames>0;
+  });
+  const file=id==='agent'?'deck':id;
+  const info=await page.locator('video').evaluate(v=>({
+    src:v.currentSrc,muted:v.muted,inline:v.playsInline,controls:v.controls,
+    duration:v.duration,width:v.videoWidth,height:v.videoHeight,frames:v.getVideoPlaybackQuality().totalVideoFrames
+  }));
+  assert.equal(info.src,`${url}media/${file}.mp4`);
+  assert(info.controls && info.inline && info.muted && info.duration>15);
+  assert.equal(await page.locator('details:visible').count(),1);
+  assert(await page.locator(`#${id} a[href^="https://github.com/"]`).first().isVisible());
+  assert.equal(await page.locator('#title img').count(),1);
+  assert.equal(await page.locator('#title').textContent(),await page.locator(`#${id} summary`).textContent());
+  assert((await page.locator(`#${id} p`).innerText()).length<90);
+  console.log(id,info);
+  metrics[id]=info;
+}
+
+async function released() {
+  const before=media.length;
+  await wait(()=>{
+    const v=document.querySelector('video');
+    return v.paused && !v.currentSrc && !v.hasAttribute('src') && !v.readyState;
+  });
+  await page.waitForFunction(t=>window.readDrive().time>t+.22,(await state()).time);
+  assert.equal(media.length,before);
+}
+
+async function touchVisit(cdp) {
+  const r=await page.locator('#stick').boundingBox();
+  const {south}=await state();
+  const size=r.width*.18/Math.hypot(south.x,south.up);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
+    {x:r.x+r.width/2-size*south.x,y:r.y+r.height/2+size*south.up,id:1}
+  ]});
+  await wait(()=>window.readDrive().zone==='stolas');
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await wait(()=>window.readDrive().speed<.05);
+  assert.deepEqual(media,[]);
+  assert.equal((await state()).zone,'stolas');
+  assert(await page.locator('#action').evaluate(b=>getComputedStyle(b).pointerEvents==='none' && b.offsetWidth<=1));
+  await shot('touch-circle');
+  await page.touchscreen.tap(12,Math.round(page.viewportSize().height*.4));
+  assert(await page.locator('dialog').isHidden());
+  const {x,y}=(await state()).circle;
+  await page.touchscreen.tap(x,y);
+  await playing('stolas');
+}
+
+async function visitSuite() {
+  await open(1080,720);
+  await press('i');
+  assert(await page.locator('dialog').isHidden());
+  await page.evaluate(()=>{
+    const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+    const pad={mapping:'standard',id:'Xbox Wireless Controller',buttons,axes:[0,0],index:0};
+    window.remote=pad;
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{
+      const c=window.readDrive();
+      const target=window.destination;
+      if (target) {
+        const dx=target.x-c.x, dz=target.z-c.z;
+        const x=dx*c.east.x+dz*c.south.x, up=dx*c.east.up+dz*c.south.up;
+        const distance=Math.hypot(dx,dz);
+        const power=distance<.6 ? 0 : Math.min(.95,.17+distance*.087);
+        const scale=power/Math.max(.0000001,Math.hypot(x,up));
+        pad.axes=[x*scale,-up*scale];
+      }
+      return [pad];
+    }});
+    dispatchEvent(new Event('gamepadconnected'));
+  });
+  await wait(()=>window.readDrive().device==='xbox');
+  const button=async index=>{
+    await page.evaluate(async i=>{
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+      window.remote.buttons[i].pressed=true;
+      await frame(); await frame();
+      window.remote.buttons[i].pressed=false;
+      await frame(); await frame();
+    },index);
+  };
+  await button(4);
+  assert(await page.locator('dialog').isHidden());
+  for (const id of slugs) {
+    console.log('Approaching',id);
+    const count=media.length;
+    await page.evaluate(id=>{
+      const stop=document.getElementById(id).dataset;
+      window.destination={x:Number(stop.x),z:Number(stop.z)-(id==='stolas'||id==='superior'?2.7:0)};
+    },id);
+    await page.waitForFunction(id=>window.readDrive().zone===id && window.readDrive().speed<.15,id,{timeout:60000});
+    assert.equal(media.length,count);
+    checkCoupe(PNG.sync.read(await shot(id)),id);
+    await button(0);
+    await playing(id);
+    const paused=await state();
+    await shot(`${id}-card`);
+    if (id==='amon') {
+      await button(0);
+      assert(await page.locator('video').evaluate(v=>v.paused));
+      await button(2);
+      assert(await page.locator('video').evaluate(v=>!v.muted));
+      await button(0);
+      await wait(()=>!document.querySelector('video').paused);
+      await button(13);
+      assert.equal(await page.evaluate(()=>document.activeElement.textContent),'GitHub');
+    }
+    assert.equal((await state()).time,paused.time);
+    await button(1);
+    await released();
+    assert.equal((await state()).zone,id);
+  }
+  await page.evaluate(()=>{
+    delete navigator.getGamepads;
+    dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:window.remote}));
+    window.play=HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play=()=>Promise.reject(new DOMException('Blocked','NotAllowedError'));
+  });
+  await press('Enter');
+  await page.getByText('Press play to start the video.').waitFor();
+  await page.evaluate(()=>{ HTMLMediaElement.prototype.play=window.play; });
+  await press('Space');
+  await playing('agent');
+  await press('Escape');
+  await released();
+  await page.route('**/media/deck.mp4',route=>route.fulfill({contentType:'video/mp4',body:'bad video'}));
+  await press('Enter');
+  await page.getByText(/Video unavailable/).waitFor();
+  assert(await page.locator('#agent a').first().isVisible());
+  await shot('video-unavailable');
+  await press('Escape');
+  await released();
+  await page.close();
+}
+
+async function driveSuite() {
   await open(1440,900);
   await captureScene('arrival');
   await plazaScreens();
@@ -833,9 +994,10 @@ try {
   await press('Enter');
   await page.locator('#stolas[open]').waitFor();
   assert.equal(await page.locator('details:visible').count(),1);
-  assert(await page.locator('#stolas a').first().evaluate(el => el === document.activeElement));
+  assert(await page.locator('video').evaluate(el => el === document.activeElement));
+  await playing('stolas');
   await shot('stolas-card');
-  await access('index');
+  await access('presentation');
   await press('Escape');
   await wait(() => document.activeElement.id === 'city');
   await press('r');
@@ -859,24 +1021,6 @@ try {
   await wait(() => window.voices[0].context.state==='suspended');
   await click('#close');
   await drivePass();
-  for (const id of slugs) {
-    await press('i');
-    assert.equal(await page.locator('#catalog details:visible').count(),10);
-    await click(`#${id} summary`);
-    assert.equal(await page.locator('#catalog details:visible').count(),1);
-    assert(await page.locator(`#${id} a[href^="https://github.com/"]`).first().isVisible());
-    assert.equal(await page.locator('#title :is(img,svg)').count(),1);
-    assert.equal(await page.locator('#title').textContent(),await page.locator(`#${id} summary`).textContent());
-    assert((await page.locator(`#${id} p`).innerText()).length<90);
-    if (id==='amon' || id==='solventa-web') await shot(`${id}-card`);
-    await click(`#${id} button`);
-    await page.waitForFunction(slug => window.readDrive().zone === slug,id);
-    await press('Enter');
-    await page.locator(`#${id}[open]`).waitFor();
-    assert.equal(await page.locator('details:visible').count(),1);
-    await press('Escape');
-    checkCoupe(PNG.sync.read(await shot(id)),id);
-  }
   await page.setViewportSize({width:960,height:650});
   await mountainLap();
   await press('m');
@@ -960,20 +1104,23 @@ try {
   await page.evaluate(() => { window.pad.buttons[3].pressed=false; window.pad.axes[0]=0; window.pad.buttons[7].value=0; });
   // Resume and device switches require one observed neutral sample, not just a DOM update.
   await wait(()=>window.readDrive().throttle===0);
-  await press('i');
-  await page.locator('#amon summary').focus();
+  await press('m');
+  await page.locator('#football').focus();
   await page.evaluate(() => { window.pad.buttons[0].pressed=true; });
-  await page.locator('#amon[open]').waitFor();
-  assert.equal(await page.locator('#catalog details:visible').count(),1);
+  await wait(()=>window.readDrive().zone==='football');
   await page.evaluate(() => { window.pad.buttons[0].pressed=false; });
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await press('p');
+  await page.locator('dialog').waitFor();
   await page.evaluate(() => { window.pad.buttons[1].pressed=true; });
   await page.locator('dialog').waitFor({state:'hidden'});
   await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.getByText(/Graphics interrupted/).waitFor();
-  assert.equal(await page.locator('details:visible').count(),10);
+  assert.equal(await page.locator('details:visible').count(),5);
   await page.close();
+}
 
+async function mobileSuite() {
   const cdp = await open(390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await captureScene('phone');
   await page.evaluate(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false,configurable:true}));
@@ -996,32 +1143,29 @@ try {
   await wait(() => !window.readDrive().hover && window.readDrive().y===0);
   await page.locator('#hover').tap();
   await wait(() => window.readDrive().hover && window.readDrive().y>1);
-  await page.locator('#projects').tap();
-  await page.locator('#game summary').tap();
+  await touchVisit(cdp);
   assert.equal(await page.locator('#catalog details:visible').count(),1);
   await page.locator('#title').tap();
-  assert(await page.locator('#game[open] p').isVisible());
+  assert(await page.locator('#stolas[open] p').isVisible());
   assert(await page.evaluate(()=>{
     const allowed=(selector,event)=>document.querySelector(selector).firstChild
       .dispatchEvent(new Event(event,{bubbles:true,cancelable:true}));
     return ['selectstart','dragstart','contextmenu'].every(name=>
-      !allowed('#close',name) && !allowed('#game a',name) && allowed('#game p',name));
+      !allowed('#close',name) && !allowed('#stolas a',name) && allowed('#stolas p',name));
   }));
-  const text = await page.locator('#game p').boundingBox();
+  const text = await page.locator('#stolas p').boundingBox();
   await page.mouse.move(text.x+2,text.y+10);
   await page.mouse.down();
   await page.mouse.move(text.x+125,text.y+10,{steps:6});
   await page.mouse.up();
-  assert.match(await page.evaluate(()=>getSelection().toString()),/xplore/);
+  assert.match(await page.evaluate(()=>getSelection().toString()),/English/);
   await page.evaluate(()=>getSelection().removeAllRanges());
-  assert(await page.locator('#hud button, header button, #game > a').evaluateAll(buttons =>
+  assert(await page.locator('#hud button, header button, #stolas > a').evaluateAll(buttons =>
     buttons.every(el=>getComputedStyle(el).userSelect==='none')));
-  await shot('phone-index');
+  await shot('phone-video');
   await reflow();
-  await page.locator('#all').tap();
-  await page.locator('#amon summary').tap();
-  await shot('phone-amon');
   await page.locator('#close').tap();
+  await released();
   assert(await page.evaluate(()=>!document.activeElement.matches('button,a,summary') && !getSelection().toString()));
   await page.locator('#route').tap();
   await page.locator('#circuit').tap();
@@ -1036,9 +1180,8 @@ try {
   await shot('phone-courtyard');
   await page.locator('#action').tap();
   await wait(() => !window.readDrive().lit);
-  await page.locator('#projects').tap();
-  await page.locator('#stolas summary').tap();
-  await page.locator('#stolas button').tap();
+  await page.locator('#route').tap();
+  await page.locator('#city-return').tap();
   const hold = async () => {
     const r=await page.locator('#stick').boundingBox();
     const t=await page.locator('[data-key="ShiftLeft"]').boundingBox();
@@ -1060,7 +1203,7 @@ try {
   await shot('landscape');
   await stickDrive(cdp,'landscape-stick');
   await hold();
-  await press('i');
+  await press('p');
   await release();
   await press('Escape');
   await hold();
@@ -1079,6 +1222,9 @@ try {
   await touchLayout();
   await shot('small-trial');
   await page.setViewportSize({width:568,height:320});
+  await touchLayout();
+  await page.locator('#hover').tap();
+  await wait(()=>window.readDrive().wheelContact);
   await touchLayout();
   await shot('small-landscape');
   await page.close();
@@ -1106,12 +1252,12 @@ try {
   assert(await page.locator('#stick').isHidden());
   assert(await page.locator('[data-key="ShiftLeft"]').isHidden());
   await page.setViewportSize({width:768,height:1024});
-  await press('i');
+  await press('p');
   for (const width of [320,383,384,385,927,928,929]) {
     await page.setViewportSize({width,height:800});
     assert(await page.locator('#stick').isHidden());
     await reflow();
-    if (width===320) await shot('small-index');
+    if (width===320) await shot('small-pause');
   }
   await page.addStyleTag({content:'html{font-size:200%}'});
   await reflow();
@@ -1120,16 +1266,23 @@ try {
   for (const mode of ['fallback','no-script']) {
     await open(320,800,{javaScriptEnabled:mode!=='no-script'},mode);
     if (mode==='fallback') await page.getByText(/WebGL 2 is unavailable/).waitFor();
-    assert.equal(await page.locator('details:visible').count(),10);
-    await page.locator('#game summary').focus();
+    assert.equal(await page.locator('details:visible').count(),5);
+    await page.locator('#amon summary').focus();
     await press('Enter');
-    await page.locator(`#game[open] a[href="${gameSource}"]`).waitFor();
+    await page.locator('#amon[open] a[href="https://juanes545.github.io/amon-view/"]').waitFor();
     assert.equal(await page.locator('.home').getAttribute('href'),'../');
     await reflow();
     await shot(mode);
     if (mode==='fallback') await access(mode);
     await page.close();
   }
+}
+
+try {
+  if (discovery) {
+    await visitSuite();
+    await mobileSuite();
+  } else await driveSuite();
   assert.deepEqual(errors,[]);
 } catch (error) {
   if (!page.isClosed()) {

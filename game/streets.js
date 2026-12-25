@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { decal, texture, model } from './model.js';
-import { trials } from './physics.js';
+import { trials, blocks } from './physics.js';
 import { avenues, streets as crossStreets, cityBounds, monument, signZ } from './plaza.js';
 
 // Keep lamp highlights, contact patches and the physical garden plots aligned.
@@ -40,13 +40,15 @@ function rain(ctx,stops) {
     ctx.restore();
   }
   ctx.globalCompositeOperation = 'lighter';
-  for (const {x,z,dataset} of stops) {
+  for (const stop of [...stops,...blocks]) {
+    const {x,z,dataset}=stop;
     spill(x-9,z-7.7,dataset.color,8,11,.46);
     for (const s of [-1,1]) {
       spill(x-9+s*4.8,z-8,dataset.color,1.65,14,.73);
       spill(x-9+s*2.2,z-7.7,'#ff944e',1.5,6,.44);
     }
     spill(x-3.3,z-11.5,'#00bdff',2.8,12,.53);
+    if (blocks.includes(stop)) continue;
     for (let i=0;i<8;i++) {
       const a = i*Math.PI/4;
       spill(x+Math.cos(a)*4.7,z+Math.sin(a)*4.7,'#00dbff',1.4,4,.26);
@@ -133,8 +135,10 @@ export function streets(scene, stops, random) {
     for (const r of [11.6,12.2,15]) ring('#396887',0,signZ,r,.1,[1.8,.27]);
     line('#52dfdb',.16,[-14,signZ+.7,14,signZ+.7]);
     for (let i=-6;i<=6;i++) rect('#6998aa',i,signZ+13.5,.53,1.47);
-    for (const { x,z, dataset } of stops) {
+    for (const { x,z } of [...stops,...blocks]) {
       rect('#111a3a',x-9,z-12,12.6,8.4);
+    }
+    for (const { x,z, dataset } of stops) {
       ring('#061425',x,z,4.7,1.05);
       ctx.shadowBlur = 15;
       ctx.shadowColor = '#00eaff';
@@ -147,6 +151,18 @@ export function streets(scene, stops, random) {
         rect('#b5fafa',x+Math.cos(a)*3.82,z+Math.sin(a)*3.82,.14,.14);
       }
       lettering(dataset.sign.toUpperCase(),x,z+.38,1.06,'#b3fbff');
+      for (const side of [-1,1]) {
+        ctx.save();
+        ctx.translate(x,z+side*2.42);
+        ctx.rotate(-.76);
+        ring(dataset.color,0,0,.93,.14);
+        ctx.beginPath();
+        ctx.moveTo(-.28,-.52);
+        ctx.lineTo(.53,0);
+        ctx.lineTo(-.28,.52);
+        ctx.fill();
+        ctx.restore();
+      }
     }
     for (const [i, t] of trials.entries()) {
       const {x,z} = t;

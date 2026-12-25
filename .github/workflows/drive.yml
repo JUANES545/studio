@@ -1,7 +1,7 @@
 name: Cordillera Drive
 on:
   push:
-    branches: [feature/portfolio-drive, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, feature/adaptive-drive, feature/juanes-plaza, develop, master]
+    branches: [feature/portfolio-drive, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, feature/adaptive-drive, feature/juanes-plaza, feature/drive-discovery, develop, master]
   pull_request:
     branches: [develop, master]
     paths: ['game/**', 'vendor/**', 'art/**', '.github/drive-check.mjs', '.github/workflows/drive.yml']
@@ -11,6 +11,10 @@ permissions:
 
 jobs:
   drive:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [drive, discovery]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -27,10 +31,10 @@ jobs:
           python3 -m http.server 8080 --bind 127.0.0.1 > "$RUNNER_TEMP/http.log" 2>&1 &
           trap 'kill "$!"' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/studio/game/ -o /dev/null
-          node studio/.github/drive-check.mjs
+          node studio/.github/drive-check.mjs ${{ matrix.suite }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: drive-screens
+          name: ${{ matrix.suite }}-screens
           path: drive-screens/
           if-no-files-found: error
