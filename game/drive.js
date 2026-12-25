@@ -430,7 +430,7 @@ function bind() {
     if (event.target.closest('#hud, header, #city, button')) event.preventDefault();
   });
   listen(document,'contextmenu',event => {
-    if (touch && event.target.closest('#hud, header button, #city, dialog button')) event.preventDefault();
+    if (touch && event.target.closest('#hud, header button, #city, dialog button, details > a')) event.preventDefault();
   });
   listen(motion,'change',() => { dirty = true; wake(); });
   listen(window,'pagehide',e => {

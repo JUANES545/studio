@@ -126,7 +126,9 @@ async function captureScene(name) {
 }
 
 async function closeUp(name) {
-  await page.screenshot({path:`${out}/${name}.png`,clip:{x:294,y:390,width:774,height:437}});
+  const style = await page.addStyleTag({content:'#hud{visibility:hidden}'});
+  await page.screenshot({path:`${out}/${name}.png`,clip:{x:286,y:404,width:830,height:490}});
+  await style.evaluate(el=>el.remove());
 }
 
 async function touchLayout() {
@@ -298,6 +300,7 @@ try {
   await page.keyboard.down('d');
   await wait(() => window.readDrive().angle>1.53);
   await page.keyboard.up('d');
+  await wait(() => Math.abs(window.readDrive().yawRate)<.02);
   await shot('front');
   await closeUp('front-close');
   await press('r');
@@ -428,6 +431,14 @@ try {
   await wait(() => window.readDrive().angle>.1 && window.readDrive().speed>2);
   await page.evaluate(() => { window.pad.buttons[3].pressed=true; });
   await wait(() => !window.readDrive().hover);
+  await page.evaluate(() => { window.pad.buttons[3].pressed=false; window.pad.axes[0]=0; window.pad.buttons[7].value=0; });
+  await press('i');
+  await page.locator('#amon summary').focus();
+  await page.evaluate(() => { window.pad.buttons[0].pressed=true; });
+  await page.locator('#amon[open]').waitFor();
+  assert.equal(await page.locator('#catalog details:visible').count(),1);
+  await page.evaluate(() => { window.pad.buttons[0].pressed=false; window.pad.buttons[1].pressed=true; });
+  await page.locator('dialog').waitFor({state:'hidden'});
   await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.getByText(/Graphics interrupted/).waitFor();
   assert.equal(await page.locator('details:visible').count(),10);

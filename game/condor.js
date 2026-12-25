@@ -8,12 +8,18 @@ const half = Math.PI/2;
 
 function turbine() {
   const hub = model();
-  hub.tube(0x0a0d17,0,0,0,.494,.494,.34,28);
-  hub.tube(0x191e30,0,.18,0,.444,.48,.05,28);
-  hub.tube(edge,0,.21,0,.373,.387,.03,28);
-  hub.tube(intake,0,.23,0,.331,.331,.018,24);
-  hub.tube(cyan,0,.23,0,.32,.32,.02,24);
-  hub.tube(carbon,0,.242,0,.28,.28,.015,24);
+  hub.tube(0x0a0d17,0,0,0,.494,.494,.34,24);
+  // Revolve the turbine lip as one stepped profile without hidden end caps.
+  const profile = [[.49,.17],[.44,.214],[.372,.23],[.331,.237],[.32,.241],[.28,.245],[.075,.249]];
+  const colors = [0x191e30,edge,intake,cyan,carbon,intake];
+  for (let i=0;i<24;i++) {
+    function point(j,angle) {
+      const [r,y] = profile[j];
+      return [r*Math.cos(angle),y,r*Math.sin(angle)];
+    }
+    const a=i*Math.PI/12, b=(i+1)*Math.PI/12;
+    for (let j=0;j<colors.length;j++) hub.face(colors[j],point(j,a),point(j,b),point(j+1,b),point(j+1,a));
+  }
   for (let i=0;i<7;i++) {
     const a = i*Math.PI*2/7;
     hub.face(silver,[0,.27,0],[.36*Math.cos(a),.261,.36*Math.sin(a)],
@@ -85,7 +91,8 @@ export function condor() {
     shell.face(intake,p(0,.46,-3.19),p(.74,.41,-3.19),p(.74,.17,-3.21),p(0,.16,-3.21));
     shell.face(carbon,p(.74,.41,-3.19),p(1.34,.55,-3.045),p(1.37,.23,-3.06),p(.74,.17,-3.21));
     shell.face(ruby,p(.58,.19,-3.25),p(1.43,.22,-3.08),p(1.53,.23,-2.5),p(.47,.2,-3.18));
-    strip(lamps,cyan,[0,.166,-3.24],[1.45,.225,-3.09],.04);
+    strip(lamps,cyan,[0,.166,-3.24],[.74,.186,-3.24],.04);
+    strip(lamps,cyan,[.74,.186,-3.24],[1.43,.225,-3.1],.04);
     strip(lamps,ice,[.58,.429,-3.221],[1.27,.536,-3.062],.065);
     strip(lamps,cyan,[1.27,.536,-3.062],[1.46,.717,-2.57],.047);
     for (let j=0;j<3;j++) {

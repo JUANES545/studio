@@ -63,10 +63,11 @@ function circuit(original) {
 
 function propulsion({pivot,wheels,material}) {
   const light = model(), glow = halos();
-  const rim = new T.TorusGeometry(material ? .464 : .5,.024,4,24);
+  const radius = material ? .464 : .5;
+  const rim = new T.CylinderGeometry(radius,radius,.038,24,1,true);
   for (const {wheel} of wheels) {
     const {x,z} = wheel.position;
-    for (const y of [.02,.27]) light.shape(rim,y>.1 ? 0x28faff : 0x1297ff,x,y,z,1,1,1,Math.PI/2);
+    for (const y of [.057,.29]) light.shape(rim,y>.1 ? 0x28faff : 0x1297ff,x,y,z,1,1,1);
     glow.add(0x00edff,x,-.13,z,1.95,1.58,.75,.94);
     glow.add(0x096fff,x,-.47,z,1.46,2.4,.75,.67);
   }
@@ -170,7 +171,7 @@ export function coupe(scene) {
           -side*road*Math.PI/2,'YXZ');
       }
       thrust.visible = fold>.7;
-      thrust.scale.y = turbo ? 1.48 : 1;
+      thrust.scale.y = turbo ? 1.22 : 1;
       material?.emissive.setRGB(brake ? 3 : 1.25, turbo ? 2.2 : 1.2, turbo ? 3 : 1.45);
       shade.material.opacity = 1/(1+.09*(y-floor));
       beam.material.opacity = .49;
