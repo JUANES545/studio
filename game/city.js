@@ -590,7 +590,7 @@ export function createCity(canvas, context, sim, stops) {
     blend=sim.world.blend;
     const intensity=inspect ? 0 : blend;
     if (intensity>0 && !hell) hell=inferno(scene,stops);
-    hell?.update(car,intensity,t,inspect);
+    hell?.update(car,intensity,t,inspect,camera.aspect);
     ambient.intensity=inspect ? .89 : .36;
     key.color.copy(nightKey).lerp(hotKey,intensity);
     key.intensity=inspect ? .96 : .56+intensity*.44;

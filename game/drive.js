@@ -234,7 +234,10 @@ const actions = {
 
 function padAction(mask) {
   const pressed = i => mask & (1<<i);
-  if (inspect && (pressed(0) || pressed(1))) return viewArt(false);
+  if (inspect && !pressed(9)) {
+    if (pressed(0) || pressed(1)) viewArt(false);
+    return;
+  }
   if (pressed(9)) dialog.open ? resume() : actions.KeyP();
   else if (dialog.open) {
     if (pressed(1)) resume();

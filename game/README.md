@@ -21,6 +21,12 @@ In hover mode, point the touch or controller stick toward a spot on the screen. 
 
 The game uses the browser’s standard Gamepad API layout. Sony and Microsoft identifiers select PlayStation and Xbox prompts. Other standard pads use neutral button numbers. Unknown raw layouts are not guessed. The last active input takes over; return held controls to neutral after switching or closing a menu. When the browser cannot enter full screen, the same button switches to a reduced HUD inside the current tab. Browser controls may remain visible.
 
+## Central Plaza
+
+Open the map and choose **Central Plaza**. Hit the letters of **JUANES DEVELOPER** in either drive mode to scatter them. The map’s **Reset letters** action returns the sign and the car to their starting positions. **Sculpture** opens a close view of Juan, his two dogs and a motorcycle. Select **Back** or press **Escape** to drive again. The raised bronze base keeps vehicles away.
+
+`plaza.js` tracks the independent letter bodies and the hidden courtyard state. `square.js` builds the sign from solid glyphs. `sculpture.js` combines the bronze forms and turquoise inlays into two meshes. The dogs, crown, wings and bike are original geometry.
+
 ## Andes Circuit
 
 Take the east road past the Arcade or open the map and select **Andes Circuit**. Cross the checkered line heading north. Follow the arrows clockwise through four gates and return to the line. The cyan ring on the minimap marks the next crossing. The far straight has a speed trap. The map shows your best lap and speed for this visit.
@@ -29,7 +35,9 @@ The 351 m loop climbs 8 m. The timer checks signed travel along the course at ev
 
 Open the map to start bowling, score a goal, jump the stripe or scatter coffee crates. When the ball crosses the goal line between the posts, a tricolor burst marks the goal. Retrying resets the props but keeps completed trials. Complete all four gold trials in one visit to meet the hummingbird.
 
-The red dot east of the Market marks an optional detour, the Courtyard of Spirits. Press Enter near the chalk circle to light or extinguish its flames. It does not affect the score. The game waits for you to resume after focus loss. Reduced motion stops idle animation, rain streaks, turbo trails, bobbing, camera zoom and flame movement, and replaces the goal burst with a static message.
+The red dot east of the Market marks the Courtyard of Spirits. Press Enter nearby to light or extinguish the circle. Stay inside for six uninterrupted seconds of play to change the city and circuit. Pausing stops the countdown. Leaving early cancels it. Choose **Return to night** at the circle or in the pause menu to restore your previous rain setting. Leave the circle before triggering it again. The transition keeps the same roads, projects, scores and lap records.
+
+`inferno.js` builds the fire, horned skulls and embers on first activation. The sculpture has its own lighting for close viewing. Reduced motion stops ambient animation, rain streaks, turbo trails, bobbing, camera zoom and flame movement, and replaces the goal burst with a static message.
 
 ## Implementation
 

@@ -668,12 +668,19 @@ async function plazaScreens(mobile=false) {
   await visit('#monument');
   await wait(()=>window.readDrive().inspect && !document.querySelector('#action').hidden);
   await shot(`${prefix}sculpture`);
+  if (!mobile) {
+    await page.screenshot({path:`${out}/sculpture-detail.png`,clip:{x:250,y:59,width:949,height:728}});
+  }
   await click('#action');
   await wait(()=>!window.readDrive().inspect);
   await shot(`${prefix}plinth`);
   await visit('#plaza');
   await wait(()=>window.readDrive().zone==='plaza');
   await shot(`${prefix}letters`);
+  if (mobile) {
+    await press('h');
+    await wait(()=>window.readDrive().wheelContact);
+  }
   await page.keyboard.down('w');
   await wait(()=>window.readDrive().letters>=2);
   await page.keyboard.up('w');
@@ -709,9 +716,15 @@ async function plazaScreens(mobile=false) {
   await shot(`${prefix}infernal-pass`);
   await visit('#city-return');
   await shot(`${prefix}infernal-city`);
-  await press('p');
-  await click('#restore');
-  await press('Escape');
+  if (mobile) {
+    await visit('#courtyard');
+    await wait(()=>window.readDrive().zone==='courtyard' && window.readDrive().infernal);
+    await click('#action');
+  } else {
+    await press('p');
+    await click('#restore');
+    await press('Escape');
+  }
   await wait(()=>window.readDrive().blend===0 && !window.readDrive().infernal);
   assert.equal((await state()).raining,mobile);
   if (!mobile) await press('v');

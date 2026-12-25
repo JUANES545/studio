@@ -80,12 +80,11 @@ export function inferno(scene,stops) {
   const skyCanvas=texture(512,256,()=>{});
   const ctx=skyCanvas.image.getContext('2d');
   let last=-1;
-  function update(car,blend,t,inspect) {
+  function update(car,blend,t,inspect,aspect) {
     const level=inspect ? 0 : blend;
     const step=Math.round(level*36);
     if (step!==last) {
       scene.fog.color.copy(original).lerp(red,level);
-      scene.fog.density=.0072+level*.011;
       if (step===0) scene.background=sky;
       else {
         ctx.globalAlpha=1;
@@ -97,6 +96,7 @@ export function inferno(scene,stops) {
       }
       last=step;
     }
+    scene.fog.density=.0072+level*(aspect<.85 && Math.abs(car.x)<16.5 && car.z>=16 && car.z<39 ? .0005 : .008);
     root.visible=level>0;
     if (!root.visible) return;
     let count=0;

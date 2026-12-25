@@ -53,7 +53,7 @@ export function square(scene,sim) {
     }
     if (inspect) {
       const angle=art.rotation.y;
-      const dist=Math.max(12.3,11.8/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect));
+      const dist=Math.max(12.8,11.8/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect));
       facing.set(monument.x,2.96,monument.z);
       camera.position.set(facing.x+Math.sin(angle)*dist,6.54,facing.z+Math.cos(angle)*dist);
       camera.lookAt(facing);
