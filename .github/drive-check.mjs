@@ -590,7 +590,133 @@ async function inputChecks(cdp) {
   await page.locator('#reset').tap();
 }
 
+async function plazaChecks() {
+  const result=await page.evaluate(async()=>{
+    const {simulation,trials,courtyard}=await import('./physics.js');
+    const {plaza,monument}=await import('./plaza.js');
+    const sim=simulation([]);
+    const {car,world,sign}=sim;
+    function drive(seconds,gas=0,turbo=false) {
+      for(let i=0;i<Math.round(seconds*90);i++) sim.advance(1/90,{gas,turn:0,turbo});
+    }
+    const modes=[];
+    for (const hover of [true,false]) {
+      sim.park(plaza);
+      car.hover=hover;
+      drive(1);
+      drive(.65,1,true);
+      drive(.5);
+      const hits=sign.pieces.filter(b=>b.hit && b.tilt>1 && Math.hypot(b.x-b.home,b.z-22)>1).length;
+      sign.reset();
+      const reset=sign.pieces.every(b=>b.x===b.home && b.z===22 && !b.hit && !b.spin && !b.tilt);
+      sim.park(trials[1]);
+      car.x+=3.12;
+      car.hover=hover;
+      drive(1);
+      drive(1,1);
+      const ball=sim.bodies.find(b=>b.zone===trials[1]);
+      modes.push({hover,hits,reset,ball:ball.hit,goals:sim.goals});
+    }
+    sim.park(monument);
+    car.angle=-Math.PI/4;
+    let closest=100;
+    for(let i=0;i<130;i++) {
+      drive(1/90,1,true);
+      closest=Math.min(closest,Math.hypot(car.x-monument.x,car.z-monument.z));
+    }
+    sim.park(courtyard);
+    drive(7);
+    const outside=!world.active && !world.dwell;
+    drive(.85,1,true);
+    const transient=!world.active && world.dwell===0;
+    sim.park(courtyard);
+    car.z=courtyard.z;
+    drive(5.9);
+    const waiting=!world.active && world.dwell>5.8;
+    car.z+=5;
+    drive(.2);
+    car.z-=5;
+    drive(5.99);
+    const cancelled=!world.active;
+    drive(.03);
+    const active=world.active && world.blend>0 && world.blend<.1;
+    drive(2.3);
+    const transformed=world.blend===1;
+    sim.toggleFire();
+    drive(8);
+    const latched=!world.active && !world.blend;
+    car.z+=6;
+    drive(.2);
+    car.z-=6;
+    drive(6.1);
+    const rearmed=world.active;
+    return {modes,closest,outside,transient,waiting,cancelled,active,transformed,latched,rearmed};
+  });
+  console.log('Plaza',result);
+  metrics.plaza=result;
+  for(const m of result.modes) assert(m.hits>=2 && m.reset && m.ball && !m.goals,JSON.stringify(m));
+  assert(result.closest>=8.49);
+  for(const [k,value] of Object.entries(result)) if(typeof value==='boolean') assert(value,k);
+}
+
+async function plazaScreens(mobile=false) {
+  const prefix=mobile ? 'mobile-' : '';
+  const visit=async selector=>{
+    await click('#route');
+    await click(selector);
+  };
+  await visit('#monument');
+  await wait(()=>window.readDrive().inspect && !document.querySelector('#action').hidden);
+  await shot(`${prefix}sculpture`);
+  await click('#action');
+  await wait(()=>!window.readDrive().inspect);
+  await shot(`${prefix}plinth`);
+  await visit('#plaza');
+  await wait(()=>window.readDrive().zone==='plaza');
+  await shot(`${prefix}letters`);
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().letters>=2);
+  await page.keyboard.up('w');
+  await shot(`${prefix}impact`);
+  await visit('#rebuild');
+  await wait(()=>window.readDrive().letters===0);
+  await visit('#football');
+  await shot(`${prefix}football`);
+  await visit('#courtyard');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().z<22);
+  await page.keyboard.up('w');
+  await wait(()=>window.readDrive().dwell>.6);
+  await press('p');
+  const held=(await state()).dwell;
+  await page.waitForTimeout(400);
+  assert.equal((await state()).dwell,held);
+  await press('Escape');
+  await page.waitForFunction(()=>window.readDrive().blend>.98,null,{timeout:90000});
+  assert(!(await state()).raining);
+  await shot(`${prefix}circle-awake`);
+  await visit('#plaza');
+  await shot(`${prefix}infernal-plaza`);
+  await visit('#circuit');
+  await shot(`${prefix}infernal-pass`);
+  await visit('#city-return');
+  await shot(`${prefix}infernal-city`);
+  await press('p');
+  await click('#restore');
+  await press('Escape');
+  await wait(()=>window.readDrive().blend===0 && window.readDrive().raining);
+  await shot(`${prefix}restored`);
+}
+
 try {
+  await open(1440,900);
+  await captureScene('arrival');
+  await plazaScreens();
+  await plazaChecks();
+  await page.close();
+  await open(390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  await plazaScreens(true);
+  await page.close();
   const hybrid = await open(1280,800,{isMobile:false,hasTouch:true});
   await inputChecks(hybrid);
   await stickDrive(hybrid,'hybrid-stick');

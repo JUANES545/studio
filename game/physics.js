@@ -1,10 +1,11 @@
 import { track, cityExit, elevation, grade, limitCircuit, lapTimer } from './circuit.js';
+import { plaza, monument, cityBounds, signPhysics, ritual } from './plaza.js';
 
 export const trials = [
-  { id: 'bowling', name: 'Bowling', goal: 'Knock down three pins', x: -20, z: -18 },
-  { id: 'football', name: 'Football', goal: 'Put the ball in the net', x: 20, z: -18 },
-  { id: 'ramp', name: 'High Jump', goal: 'Launch off the ramp and clear the stripe', x: -20, z: 18 },
-  { id: 'crates', name: 'Market', goal: 'Scatter three coffee crates', x: 20, z: 18 }
+  { id: 'bowling', name: 'Bowling', goal: 'Knock down three pins', x: -26, z: -29 },
+  { id: 'football', name: 'Football', goal: 'Put the ball in the net', x: 22, z: -29 },
+  { id: 'ramp', name: 'High Jump', goal: 'Launch off the ramp and clear the stripe', x: -26, z: 29 },
+  { id: 'crates', name: 'Market', goal: 'Scatter three coffee crates', x: 26, z: 29 }
 ];
 export const courtyard = { id: 'courtyard', x: 48, z: 16 };
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -81,11 +82,11 @@ function suspend(car,fx,fz,dt) {
 export function simulation(stops) {
   const car = {};
   const lap = lapTimer();
-  let lit = false;
+  const sign=signPhysics(), world=ritual(courtyard);
   let goals = 0, lastGoal = -Infinity;
   const won = new Set();
   const bodies = [];
-  const walls = stops.map(s => ({ x: s.x - 7, z: s.z - 10, w: 5.6, d: 3.6 }));
+  const walls = stops.map(s => ({ x: s.x - 9, z: s.z - 12, w: 5.6, d: 3.6 }));
   let launch = false;
   let checkpoint;
   let time = 0;
@@ -103,11 +104,14 @@ export function simulation(stops) {
   }
   function park(zone) {
     checkpoint = zone;
+    world.leave();
     lap.reset();
     launch = false;
     lastGoal = -Infinity;
     Object.assign(car, {
-      x: zone?.x ?? 0, z: zone===track || zone===cityExit ? zone.z : zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : 1) : 10,
+      x: zone===monument ? monument.x+6 : zone?.x ?? 0,
+      z: zone===track || zone===cityExit || zone===plaza ? zone.z
+        : zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : zone===monument ? 6 : 1) : 10,
       y: rideHeight, vy: 0, vx: 0, vz: 0, angle: zone===cityExit ? -Math.PI/2 : 0, steer: 0, roll: 0, pitch: 0,
       yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1,
       hover: true, brake: false, turbo: false, speed: 0, wheels: 0, wheelContact:false,
@@ -120,6 +124,8 @@ export function simulation(stops) {
   park();
   function nearby() {
     if (Math.hypot(car.x-courtyard.x,car.z-courtyard.z)<8.5) return courtyard;
+    if (Math.hypot(car.x-monument.x,car.z-monument.z)<10.6) return monument;
+    if (Math.abs(car.x)<16.5 && car.z>=16 && car.z<35) return plaza;
     for (const s of stops) if (Math.hypot(car.x-s.x,car.z-s.z)<5.2) return s;
     for (const t of trials) if (Math.abs(car.x-t.x)<8 && Math.abs(car.z-t.z)<13.5) return t;
   }
@@ -130,6 +136,16 @@ export function simulation(stops) {
   }
 
   function collide(previousX,previousZ) {
+    const dx=car.x-monument.x, dz=car.z-monument.z;
+    const distance=Math.hypot(dx,dz);
+    if (distance<monument.radius+2.85) {
+      const nx=distance ? dx/distance : 0, nz=distance ? dz/distance : 1;
+      const speed=Math.min(0,car.vx*nx+car.vz*nz);
+      car.x=monument.x+nx*(monument.radius+2.85);
+      car.z=monument.z+nz*(monument.radius+2.85);
+      car.vx-=1.15*speed*nx;
+      car.vz-=1.15*speed*nz;
+    }
     for (const wall of walls) {
       const dx = car.x - wall.x, dz = car.z - wall.z;
       const px = wall.w + 1.75 - Math.abs(dx), pz = wall.d + 1.75 - Math.abs(dz);
@@ -146,12 +162,12 @@ export function simulation(stops) {
       limitCircuit(car,previousX);
       return;
     }
-    if (Math.abs(car.x) > 52) {
-      car.x = Math.sign(car.x) * 52;
+    if (car.x<cityBounds.west || car.x>cityBounds.east) {
+      car.x = clamp(car.x,cityBounds.west,cityBounds.east);
       car.vx *= -.5;
     }
-    if (Math.abs(car.z) > 49) {
-      car.z = Math.sign(car.z) * 49;
+    if (car.z<cityBounds.north || car.z>cityBounds.south) {
+      car.z = clamp(car.z,cityBounds.north,cityBounds.south);
       car.vz *= -.5;
     }
   }
@@ -178,12 +194,12 @@ export function simulation(stops) {
     for (let i=0;i<bodies.length;i++) {
       const b=bodies[i];
       const prevX = b.x, prevZ = b.z;
-      const top = b.zone === trials[0] ? 2.3 : b.zone === trials[1] ? 2 : 1.8;
-      if (car.y <= top) bump(car, b, 1.85 + b.radius);
+      const ball = b.zone === trials[1];
+      const top = b.zone === trials[0] ? 2.3 : ball ? 2.55 : 1.8;
+      if (car.y <= top) bump(car, b, ball ? 3.65 : 1.85+b.radius);
       for (let j = 0; j < i; j++) {
         if (bodies[j].zone === b.zone) bump(bodies[j], b, b.radius + bodies[j].radius);
       }
-      const ball = b.zone === trials[1];
       const drag = Math.exp(-(ball ? .75 : 2.3) * dt);
       b.vx *= drag;
       b.vz *= drag;
@@ -285,6 +301,8 @@ export function simulation(stops) {
       launch = false;
     }
     if (car.x<=52 || bodies.some(moving)) objects(dt);
+    sign.advance(car,dt,bump);
+    world.advance(car,dt);
     car.speed = Math.hypot(car.vx, car.vz);
     lap.update(car,time);
     car.wheels -= (car.vx*fx+car.vz*fz) * dt * (1-car.fold) / .46;
@@ -297,10 +315,10 @@ export function simulation(stops) {
       accumulator -= tick;
     }
   }
-  return { car, bodies, walls, won, lap, park, nearby, jump, advance,
+  return { car, bodies, walls, won, lap, park, nearby, jump, advance, sign, world,
     recover: () => park(car.x>52 ? track : checkpoint===track ? cityExit : checkpoint),
     get goals() { return goals; }, get goalAge() { return time-lastGoal; },
     get charging() { return time < reload; },
-    toggleFire() { lit = !lit; }, get lit() { return lit; },
+    toggleFire() { world.toggle(); }, get lit() { return world.lit; },
     get time() { return time; } };
 }

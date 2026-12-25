@@ -1,12 +1,15 @@
 import * as T from '../vendor/three.module.min.js';
 import { decal, texture, model } from './model.js';
 import { trials } from './physics.js';
+import { avenues, streets as crossStreets, cityBounds, monument, signZ } from './plaza.js';
 
 // Keep lamp highlights, contact patches and the physical garden plots aligned.
 export const plots = [];
-for (const x of [-48,-30,-10,10,30,48]) {
-  for (const z of [-28,-10,8,26,45]) {
-    if ((z===-10 || z===26) && [-48,-10,30].includes(x)) continue;
+for (const x of [-61,-37,-12,12,30,50]) {
+  for (const z of [-43,-13,12,42,65]) {
+    if ((z===-13 || z===42) && [-61,-12,30].includes(x)) continue;
+    if (z===12 && (Math.abs(x)<=37 || x===50)) continue;
+    if (x===-12 && z===-43) continue;
     plots.push({x,z});
   }
 }
@@ -38,12 +41,12 @@ function rain(ctx,stops) {
   }
   ctx.globalCompositeOperation = 'lighter';
   for (const {x,z,dataset} of stops) {
-    spill(x-7,z-5.7,dataset.color,8,11,.46);
+    spill(x-9,z-7.7,dataset.color,8,11,.46);
     for (const s of [-1,1]) {
-      spill(x-7+s*4.8,z-6,dataset.color,1.65,14,.73);
-      spill(x-7+s*2.2,z-5.7,'#ff944e',1.5,6,.44);
+      spill(x-9+s*4.8,z-8,dataset.color,1.65,14,.73);
+      spill(x-9+s*2.2,z-7.7,'#ff944e',1.5,6,.44);
     }
-    spill(x-1.3,z-9.5,'#00bdff',2.8,12,.53);
+    spill(x-3.3,z-11.5,'#00bdff',2.8,12,.53);
     for (let i=0;i<8;i++) {
       const a = i*Math.PI/4;
       spill(x+Math.cos(a)*4.7,z+Math.sin(a)*4.7,'#00dbff',1.4,4,.26);
@@ -67,8 +70,8 @@ function rain(ctx,stops) {
 
 export function streets(scene, stops, random) {
   const map = texture(2048, 2048, ctx => {
-    ctx.scale(16, 16);
-    ctx.translate(64, 64);
+    ctx.scale(12.8,12.8);
+    ctx.translate(80,80);
     function rect(color, x, z, w, d) {
       ctx.fillStyle = color;
       ctx.fillRect(x - w / 2, z - d / 2, w, d);
@@ -95,35 +98,43 @@ export function streets(scene, stops, random) {
       ctx.fillStyle = color;
       ctx.fillText(text, x, z);
     }
-    rect('#0b2836',0,0,128,128);
-    for (let i = 0; i < 18000; i++) rect(random() > .5 ? '#081f35' : '#103143', random()*112-56,random()*108-54,.25 + random(),.3);
-    const avenues = [-40,0,40], streets = [-36,0,36];
-    for (const [color,w] of [['#192847',13],['#091425',11.6],['#182547',10.5],['#0a142b',9.7]]) {
-      for (const x of avenues) rect(color, x,0,w,105);
-      for (const z of streets) rect(color, 0,z,111,w);
+    rect('#0b2836',0,0,160,160);
+    for (let i = 0; i < 18000; i++) rect(random() > .5 ? '#081f35' : '#103143', random()*136-73,random()*150-75,.25 + random(),.3);
+    for (const [color,w] of [['#192847',18],['#091425',16.5],['#182547',15.4],['#0a142b',14.7]]) {
+      for (const x of avenues) rect(color, x,0,w,145);
+      for (const z of crossStreets) rect(color, -7,z,126,w);
     }
     for (const x of avenues) {
-      for (const z of [-18,18]) {
+      for (const z of [-27,27]) {
         for (const s of [-1,1]) {
-          line('#ddad57',.1,[x+s*.15,z-10,x+s*.15,z+10]);
-          line('#49b9df',.13,[x+s*4.7,z-11,x+s*4.7,z+11],[2,.32]);
-          line('#135bc2',.09,[x+s*4.91,z-11,x+s*4.91,z+11]);
-          line('#f1b548',.32,[x+s*5.72,z-11,x+s*5.72,z+11],[1,.85]);
+          line('#ddad57',.1,[x+s*.15,z-16,x+s*.15,z+16]);
+          line('#49b9df',.14,[x+s*7,z-18,x+s*7,z+18],[2,.32]);
+          line('#135bc2',.1,[x+s*7.25,z-18,x+s*7.25,z+18]);
+          line('#f1b548',.32,[x+s*8.2,z-18,x+s*8.2,z+18],[1,.85]);
         }
-        for (let i = -4; i < 5; i++) rect('#66829f',x+i,z-10.8,.57,1.55);
+        for (let i=-6;i<=6;i++) rect('#66829f',x+i,z-17,.57,1.55);
       }
     }
-    for (const z of streets) {
-      for (const x of [-20,20]) {
-        line('#b7c7ca',.16,[x-13,z,x+13,z],[2,1]);
+    for (const z of crossStreets) {
+      for (const x of [-24.5,20]) {
+        const d=Math.abs(x)-9;
+        line('#b7c7ca',.16,[x-d,z,x+d,z],[2,1]);
         for (const s of [-1,1]) {
-          line('#91b9cc',.12,[x-13,z+s*4.76,x+13,z+s*4.76]);
-          line('#e99749',.28,[x-13,z+s*5.66,x+13,z+s*5.66],[1,1]);
+          line('#91b9cc',.14,[x-d,z+s*7,x+d,z+s*7]);
+          line('#e99749',.28,[x-d,z+s*8,x+d,z+s*8],[1,1]);
         }
       }
     }
+    rect('#182842',-3,21,41,32);
+    for (let i=-12;i<9;i++) for (let j=3;j<19;j++) {
+      rect((i+j)%2 ? '#0e1f36' : '#10223b',i*2,j*2,1.94,1.94);
+    }
+    for (const r of [6.4,6.9,7.2]) ring('#21d8d1',monument.x,monument.z,r,.13,[1.3,.28]);
+    for (const r of [11.6,12.2,15]) ring('#396887',0,signZ,r,.1,[1.8,.27]);
+    line('#52dfdb',.16,[-14,signZ+.7,14,signZ+.7]);
+    for (let i=-6;i<=6;i++) rect('#6998aa',i,signZ+13.5,.53,1.47);
     for (const { x,z, dataset } of stops) {
-      rect('#111a3a',x-7,z-10,12.6,8.4);
+      rect('#111a3a',x-9,z-12,12.6,8.4);
       ring('#061425',x,z,4.7,1.05);
       ctx.shadowBlur = 15;
       ctx.shadowColor = '#00eaff';
@@ -158,17 +169,18 @@ export function streets(scene, stops, random) {
       }
     }
     rain(ctx,stops);
-    for (let i = 0; i < 85000; i++) rect(random() < .5 ? '#789cf51a' : '#06092746', random()*110-55,random()*104-52,.23,.075);
+    for (let i = 0; i < 85000; i++) rect(random() < .5 ? '#789cf51a' : '#06092746', random()*132-73,random()*146-73,.23,.075);
   });
-  decal(scene,0,0,0,128,128,new T.MeshBasicMaterial({ map }));
+  decal(scene,0,0,0,160,160,new T.MeshBasicMaterial({ map }));
   const fixtures = model();
   const {x,z} = trials[2];
+  const goalX=trials[1].x, goalZ=trials[1].z-9;
   fixtures.face(0x406087, [x-4,0,z+4],[x+4,0,z+4],[x+4,2.52,z-3],[x-4,2.52,z-3]);
   for (const s of [-1,1]) {
     const a = x+s*4;
     fixtures.face(0x182b4b,[a,0,z+4],[a,0,z-3],[a,2.52,z-3]);
     fixtures.box(0xffc535,a,1.26,z+.5,.22,.13,7.44,.346);
-    fixtures.box(0xffedc7,20+s*5,1.8,-27,.24,3.6,.24);
+    fixtures.box(0xffedc7,goalX+s*5,1.8,goalZ,.24,3.6,.24);
   }
   for (let i = 0; i < 3; i++) {
     const y = 1.85 - i * .55;
@@ -177,13 +189,15 @@ export function streets(scene, stops, random) {
         [x+s*2.5,y-.41,z+i*1.54+.18],[x,y+.14,z+i*1.54-1.32]);
     }
   }
-  fixtures.box(0xffedc7,20,3.6,-27,10.25,.24,.24);
-  for (let i = 0; i <= 16; i++) fixtures.box(0x87bcbe,15+i*.625,1.8,-29.5,.045,3.6,.045);
-  for (let i = 0; i <= 6; i++) fixtures.box(0x87bcbe,20,i*.6,-29.5,10,.045,.045);
-  for (let j = -53; j <= 53; j += 2) {
-    for (const s of [-1,1]) {
-      fixtures.box(j%4===1 ? 0xffb734 : 0x42567a,j,.38,s*51,1.94,.76,.5);
-      if (s<0 || Math.abs(j)>7) fixtures.box(j%4===1 ? 0xffb734 : 0x42567a,s*54,.38,j,.5,.76,1.94);
+  fixtures.box(0xffedc7,goalX,3.6,goalZ,10.25,.24,.24);
+  for (let i=0;i<=16;i++) fixtures.box(0x87bcbe,goalX-5+i*.625,1.8,goalZ-2.5,.045,3.6,.045);
+  for (let i=0;i<=6;i++) fixtures.box(0x87bcbe,goalX,i*.6,goalZ-2.5,10,.045,.045);
+  for (let j=cityBounds.west-1;j<=cityBounds.east+1;j+=2) {
+    for (const z of [cityBounds.north-2,cityBounds.south+2]) fixtures.box(j%4 ? 0xffb734 : 0x42567a,j,.38,z,1.94,.76,.5);
+  }
+  for (let j=cityBounds.north-1;j<=cityBounds.south+1;j+=2) {
+    for (const x of [cityBounds.west-2,cityBounds.east+2]) {
+      if (x<0 || Math.abs(j)>7) fixtures.box(Math.abs(j)%4===1 ? 0xffb734 : 0x42567a,x,.38,j,.5,.76,1.94);
     }
   }
   fixtures.mesh(scene);

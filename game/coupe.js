@@ -158,8 +158,11 @@ export function coupe(scene) {
   const pools = [shade,beam,tail,lift];
   const offsets = [0,5.7,-3.42,0];
   scene.add(gt.pivot);
-  function move(car,t,reduced) {
+  function move(car,t,reduced,hidden=false) {
       const {pivot,wheels,material,thrust} = current;
+      pivot.visible=!hidden;
+      for (const pool of pools) pool.visible=!hidden;
+      if (hidden) return;
       const { x, y, z, pitch, roll, angle, fold, brake, turbo } = car;
       const floor = ground(x,z);
       const bob = reduced ? 0 : fold*.045*Math.sin(t*2.7);

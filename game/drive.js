@@ -3,6 +3,7 @@ import { sound } from './sound.js';
 import { track, cityExit, gates, pointAt } from './circuit.js';
 import { controller, glyphs } from './controller.js';
 import { displayMode } from './screen.js';
+import { plaza, monument } from './plaza.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('#city'), catalog = $('#catalog'), dialog = $('dialog');
@@ -12,7 +13,7 @@ const stops = [...catalog.querySelectorAll('details')].map(item => Object.assign
 const sim = simulation(stops);
 const audio = sound($('#sound'));
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-let raining=true, lastLaps=0, lastGate=0, wasRacing=false;
+let raining=true, lastLaps=0, lastGate=0, wasRacing=false, inspect=false, infernal=false;
 const gatePoints=gates.map(pointAt);
 const clock=$('#clock'), sector=$('#sector'), best=$('#best'), next=$('#next');
 function formatTime(seconds) {
@@ -126,6 +127,7 @@ function clearInput() {
 }
 
 function panel(which, title, stop) {
+  if (inspect) viewArt(false);
   clearInput();
   audio.pause(true);
   for (const element of panels) element.hidden = element.id !== which;
@@ -164,16 +166,39 @@ function resume() {
 }
 
 function park(zone) {
+  viewArt(false);
   sim.park(zone);
   snap = dirty = true;
   resume();
   audio.cue(320,540);
 }
 
+function viewArt(active) {
+  if (inspect===active) return;
+  inspect=active;
+  document.body.classList.toggle('inspecting',active);
+  clearInput();
+  audio.pause(active);
+  dirty=snap=true;
+  wake();
+}
+
+function restoreNight() {
+  sim.world.restore();
+  dirty=true;
+  $('#restore').hidden=true;
+  $('#rain').disabled=false;
+  wake();
+}
+
 function interact() {
   const zone = sim.nearby();
   if (!zone) return;
-  if (zone === courtyard) {
+  if (zone===monument) viewArt(!inspect);
+  else if (zone===plaza) {
+    sim.sign.reset();
+    park(plaza);
+  } else if (zone === courtyard) {
     sim.toggleFire();
     audio.cue(sim.lit ? 82 : 221,sim.lit ? 221 : 82,.48);
     dirty = true;
@@ -191,6 +216,7 @@ function toggle() {
 }
 
 function changeRain() {
+  if (sim.world.active) return;
   raining=!raining;
   $('#rain').setAttribute('aria-pressed',String(raining));
   dirty=true;
@@ -206,6 +232,7 @@ const actions = {
 
 function padAction(mask) {
   const pressed = i => mask & (1<<i);
+  if (inspect && (pressed(0) || pressed(1))) return viewArt(false);
   if (pressed(9)) dialog.open ? resume() : actions.KeyP();
   else if (dialog.open) {
     if (pressed(1)) resume();
@@ -242,7 +269,7 @@ function lapHud() {
   const {car,lap}=sim;
   const racing=car.x>52;
   if (wasRacing!==racing || dirty) {
-    $('#map').setAttribute('viewBox',racing ? '35 -81 135 162' : '-55 -52 110 104');
+    $('#map').setAttribute('viewBox',racing ? '35 -81 135 162' : '-70 -74 126 148');
     $('#route').classList.toggle('racing',racing);
     $('#timing').hidden=!racing;
     next.style.display = racing ? '' : 'none';
@@ -286,7 +313,7 @@ function hud() {
   if ($('#speed').textContent !== speed) $('#speed').textContent = speed;
   $('#car').setAttribute('transform',`translate(${car.x} ${car.z}) rotate(${car.angle*180/Math.PI})`);
   const zone = sim.nearby();
-  if (lastZone === zone && lastScore === won.size && !dirty) return;
+  if (lastZone === zone && lastScore === won.size && !dirty && !(zone===plaza && sim.sign.moved && $('#action').hidden)) return;
   if (lastScore >= 0 && won.size > lastScore) audio.cue(440,880,.36);
   else if (zone && zone!==lastZone) audio.cue(260,390);
   lastZone = zone;
@@ -299,9 +326,16 @@ function hud() {
   }
   $('#action').hidden = !zone;
   const status = $('#status');
-  if (zone === courtyard) {
+  if (zone===monument) {
+    status.textContent='';
+    $('#action span').textContent=inspect ? 'Back' : 'Sculpture';
+  } else if (zone===plaza) {
+    status.textContent='';
+    $('#action').hidden=!sim.sign.moved;
+    $('#action span').textContent='Reset letters';
+  } else if (zone === courtyard) {
     status.textContent = 'Courtyard of Spirits';
-    $('#action span').textContent = sim.lit ? 'Extinguish' : 'Ignite';
+    $('#action span').textContent = sim.world.active ? 'Return to night' : sim.lit ? 'Extinguish' : 'Ignite';
   } else if (zone?.goal) {
     status.textContent = won.has(zone.id) ? `${zone.name} ✓` : zone.name;
     $('#action span').textContent = 'Retry';
@@ -324,6 +358,15 @@ function loop(now) {
   if (document.hidden) return;
   const pad = padReader.poll();
   if (dialog.open) {
+    if (pad) wake();
+    return;
+  }
+  if (inspect) {
+    if (dirty) {
+      city.render(0,true,true,false,true);
+      hud();
+      dirty=false;
+    }
     if (pad) wake();
     return;
   }
@@ -350,14 +393,24 @@ function loop(now) {
   const dt = Math.min(.1, (now-(last ?? now))/1000);
   last = now;
   sim.advance(dt,input);
-  audio.update(car,raining,input.gas);
+  if (sim.world.active!==infernal) {
+    infernal=sim.world.active;
+    $('#restore').hidden=!infernal;
+    $('#rain').disabled=infernal;
+    $('#rain').setAttribute('aria-pressed',String(!infernal && raining));
+    audio.cue(infernal?330:110,infernal?62:440,.65);
+    dirty=true;
+  }
+  const wet=raining && !sim.world.active;
+  audio.update(car,wet,input.gas);
   const active = input.gas || input.turn || car.speed > .02 || Math.abs(car.vy) > .02 ||
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
     Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
-    sim.goalAge<1.55 || !$('#goal').hidden || sim.lap.running ||
+    sim.goalAge<1.55 || !$('#goal').hidden || sim.lap.running || sim.world.changing ||
+    sim.sign.pieces.some(b=>b.hit && (b.tilt<1.57 || Math.abs(b.vx)+Math.abs(b.vz)>.02)) ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
   if (dirty || active || (!reduced && now-lastDraw >= 1000/24)) {
-    city.render(Math.min(.1,(now-lastDraw)/1000),reduced,snap,raining);
+    city.render(Math.min(.1,(now-lastDraw)/1000),reduced,snap,wet);
     lastDraw = now;
     hud();
     snap = dirty = false;
@@ -374,7 +427,7 @@ function fallback(message) {
   city?.dispose();
   city = undefined;
   canvas.hidden = $('nav').hidden = $('#hud').hidden = true;
-  document.body.classList.remove('playing','expanded','tactile');
+  document.body.classList.remove('playing','expanded','tactile','inspecting');
   $('#fallback').hidden = false;
   $('#fallback').textContent = message;
   catalog.classList.remove('single');
@@ -423,6 +476,11 @@ function bind() {
     $('#bindings').setAttribute('aria-expanded',String(!list.hidden));
   });
   listen($('#circuit'),'click',()=>park(track));
+  listen($('#plaza'),'click',()=>park(plaza));
+  listen($('#rebuild'),'click',()=>{sim.sign.reset();park(plaza);});
+  listen($('#monument'),'click',()=>{park(monument);viewArt(true);});
+  listen($('#restore'),'click',restoreNight);
+  marker(monument).setAttribute('fill','#54ffcc');
   listen($('#city-return'),'click',()=>park(cityExit));
   for (const gate of gatePoints) {
     const dot=marker(gate);
@@ -483,6 +541,11 @@ function bind() {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     const key = event.code;
     setDevice('keyboard');
+    if (inspect && (key==='Escape' || key==='Enter')) {
+      event.preventDefault();
+      if (!event.repeat) viewArt(false);
+      return;
+    }
     if (dialog.open) {
       if (key === 'KeyP' && !event.repeat) resume();
       if (key === 'KeyI' && !event.repeat) actions.KeyI();
@@ -602,7 +665,9 @@ export function telemetry() {
     device, absolute:input.absolute, heading:input.heading, throttle:input.gas,
     motion:city?.project(sim.car.vx*.02,sim.car.vz*.02),
     nose:city?.project(Math.sin(sim.car.angle),-Math.cos(sim.car.angle)),
-    goals: sim.goals, goalAge:sim.goalAge, raining, flames:city?.flames,
+    goals: sim.goals, goalAge:sim.goalAge, raining:raining && !sim.world.active, flames:city?.flames,
+    inspect, infernal:sim.world.active, blend:sim.world.blend, dwell:sim.world.dwell,
+    letters:sim.sign.pieces.filter(b=>b.hit).length,
     lap:{running:sim.lap.running,next:sim.lap.next,laps:sim.lap.laps,best:sim.lap.best,wrong:sim.lap.wrong},
     hits: sim.bodies.filter(body => body.hit).length,
     calls: city?.info.render.calls, triangles: city?.info.render.triangles

@@ -6,6 +6,8 @@ import { makeCourtyard } from './courtyard.js';
 import { coupe } from './coupe.js';
 import { mountainPass } from './pass.js';
 import { exhaust, weather } from './effects.js';
+import { square } from './square.js';
+import { inferno } from './inferno.js';
 
 const navy = 0x142444, ink = 0x0b1028, aqua = 0x25faff, sun = 0xffc345, cream = 0xffedc5;
 const pi = Math.PI;
@@ -285,7 +287,7 @@ const steelBlue = 0x395780;
 
 function monserrate(scene) {
   const ridge = new T.Group();
-  ridge.position.set(-74,2,-58);
+  ridge.position.set(-88,3,-78);
   ridge.rotation.y = .8;
   scene.add(ridge);
   const hill = model(), lights = model();
@@ -340,14 +342,14 @@ function valley(scene, random) {
     const hills = model(), lights = model();
     const colors = [0x173275,0x163d63,0x354886,0x263975,0x174e73];
     for (let i=0;i<20;i++) {
-      const offset = i*13-135, distance = -90-random()*12-(!west && offset>45 ? 40 : 0), size = 14+random()*17;
+      const offset = i*13-135, distance = -110-random()*12-(!west && offset>45 ? 20 : 0), size = 14+random()*17;
       const x = west ? distance : offset, z = west ? offset : distance;
       hills.tube(colors[i%5],x,size/2-2,z,2,29,size,7,0,i);
       if (size > 25) hills.tube(0xbbcdea,x,size-4,z,.6,7,5,7,0,i);
       hills.shape(rock,colors[(i+2)%5],x,-6,z,27,size*.73,26,.2,i,.2);
     }
     for (let j=0;j<125;j++) {
-      const offset = j*1.72-113, distance = -59-random()*8-(!west && offset>55 ? 31 : 0);
+      const offset = j*1.72-113, distance = -80-random()*8-(!west && offset>55 ? 10 : 0);
       const x = west ? distance : offset, z = west ? offset : distance;
       const h = 1.4+random()*5;
       hills.box([0x733645,0x663d51,0x6c403b,steelBlue,0x254360][j%5],x,h/2,z,2.8,h,2.65);
@@ -527,7 +529,8 @@ export function createCity(canvas, context, sim, stops) {
     for (let i=1;i<=87;i++) ctx.fillRect(i*137%512,i*i*13%58,.71,.55);
   });
   scene.fog = new T.FogExp2(0x192d65,.0072);
-  scene.add(new T.HemisphereLight(0x91b9ff,0x9256bd,.36));
+  const ambient=new T.HemisphereLight(0x91b9ff,0x9256bd,.36);
+  scene.add(ambient);
   const key = new T.DirectionalLight(0xffdecc,.56);
   key.position.set(-5,9,6);
   scene.add(key);
@@ -549,6 +552,10 @@ export function createCity(canvas, context, sim, stops) {
   const celebrate = goalBurst(scene);
   const bird = hummingbird(scene);
   const fire = makeCourtyard(scene,random);
+  const plazaView=square(scene,sim);
+  let hell;
+  const nightKey=key.color.clone(), nightRim=rim.color.clone();
+  const hotKey=new T.Color(0xff8449),hotRim=new T.Color(0xff1f29);
   let zoom = 0;
   const focus = new T.Vector3(), lead = new T.Vector3();
   const ray = new T.Vector3(), tangent = new T.Vector3(), projected = new T.Vector3();
@@ -576,12 +583,19 @@ export function createCity(canvas, context, sim, stops) {
     renderer.setSize(w,h,false);
   }
   resize();
-  function render(dt, reduced, snap, raining) {
+  function render(dt, reduced, snap, raining, inspect=false) {
     const car = sim.car;
     const t = reduced ? 0 : sim.time;
-    vehicle.move(car,t,reduced);
-    rain(car,t,raining && !reduced,camera.aspect<1);
-    flames=trails(car,t,reduced,vehicle.classic);
+    const intensity=inspect ? 0 : sim.world.blend;
+    if (intensity>0 && !hell) hell=inferno(scene,stops);
+    hell?.update(car,intensity,t,inspect);
+    ambient.intensity=inspect ? .89 : .36;
+    key.color.copy(nightKey).lerp(hotKey,intensity);
+    key.intensity=inspect ? .96 : .56+intensity*.44;
+    rim.color.copy(nightRim).lerp(hotRim,intensity);
+    vehicle.move(car,t,reduced,inspect);
+    rain(car,t,raining && !reduced && !inspect,camera.aspect<1);
+    flames=trails(car,sim.time,reduced || inspect,vehicle.classic);
     pass.visible=car.x>24;
     if (pass.visible) {
       for (const part of pass.children) {
@@ -605,7 +619,7 @@ export function createCity(canvas, context, sim, stops) {
       const phase = (t*3.2+i*42+11)%126;
       g.position.set(31-Math.abs(phase-63)*62/63,0,phase<63 ? -43.5 : -42.5);
     });
-    bird.visible = sim.won.size === trials.length;
+    bird.visible = !inspect && sim.won.size === trials.length;
     if (bird.visible) {
       bird.position.set(car.x+2.4*Math.cos(t*2),3.6+car.y+.26*Math.sin(t*5),car.z+2.4*Math.sin(t*2));
       bird.rotation.y = -t*2+pi;
@@ -635,12 +649,14 @@ export function createCity(canvas, context, sim, stops) {
       const x = group.position.x-car.x, z = group.position.z-car.z;
       group.visible = car.x<105 && (x+z < 0 || Math.abs(x-.92*z) > (buildings.includes(group)?11:4) || x+z > 23*dist);
     }
+    plazaView(camera,car,inspect);
     renderer.render(scene,camera);
   }
   function dispose() {
+    hell?.dispose();
     const resources = new Set([scene.background]);
     scene.traverse(o => {
-      if (o.isMesh || o.isSprite || o.isLine) {
+      if (o.isMesh || o.isSprite || o.isLine || o.isPoints) {
         resources.add(o.geometry);
         resources.add(o.material);
         if (o.material.map) resources.add(o.material.map);
