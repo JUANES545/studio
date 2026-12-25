@@ -17,10 +17,66 @@ const down = (...names) => names.some(name => keys.has(name) || [...pointers.val
 let city, frame, last, lastDraw = 0, dirty = true, snap = true, lastZone, lastScore = -1;
 let padButtons = [], padReleased = true, started = false;
 const panels = [$('#help'), $('#courses'), $('#list')];
-const touch = matchMedia('(any-pointer: coarse), (max-width: 58rem)');
+const touch = navigator.maxTouchPoints > 0;
+const stick = $('#stick'), steer = $('#steer'), pedal = $('#pedal');
+let stickId, center, gas = 0, turn = 0;
+
+function stickInput(x,y) {
+  const length = Math.max(1,Math.hypot(x,y));
+  turn = x/length;
+  gas = y/length;
+  steer.value = Math.round(turn*100);
+  pedal.value = Math.round(gas*100);
+  $('#thumb').style.transform = `translate(${turn*75}%,${-gas*75}%)`;
+  wake();
+}
+
+function releaseStick() {
+  const id = stickId;
+  stickId = undefined;
+  if (id !== undefined && stick.hasPointerCapture(id)) stick.releasePointerCapture(id);
+  stick.classList.remove('held');
+  stickInput(0,0);
+}
+
+function bindStick() {
+  function move(event) {
+    if (event.pointerId !== stickId) return;
+    const x = (event.clientX-center.x)/center.radius;
+    const y = (center.y-event.clientY)/center.radius;
+    const radius = Math.hypot(x,y);
+    const scale = radius <= .14 ? 0 : (radius-.14)/(.86*radius);
+    stickInput(x*scale,y*scale);
+  }
+  listen(stick,'pointerdown',event => {
+    if (stickId !== undefined || event.button !== 0) return;
+    event.preventDefault();
+    const box = stick.getBoundingClientRect();
+    center = { x:box.x+box.width/2, y:box.y+box.height/2, radius:box.width*.3 };
+    stickId = event.pointerId;
+    stick.setPointerCapture(stickId);
+    stick.classList.add('held');
+    move(event);
+  });
+  listen(stick,'pointermove',move);
+  listen(stick,'contextmenu',event => event.preventDefault());
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) listen(stick,name,event => {
+    if (event.pointerId===stickId) releaseStick();
+  });
+  for (const axis of [steer,pedal]) {
+    listen(axis,'input',() => stickInput(steer.valueAsNumber/100,pedal.valueAsNumber/100));
+    listen(axis,'blur',releaseStick);
+    listen(axis,'keyup',releaseStick);
+  }
+}
 
 function clearInput() {
   keys.clear();
+  if (touch) releaseStick();
+  for (const [id,key] of pointers) {
+    const button = $(`[data-key="${key}"]`);
+    if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
+  }
   pointers.clear();
   for (const button of document.querySelectorAll('.held')) button.classList.remove('held');
   padReleased = false;
@@ -151,16 +207,17 @@ function hud() {
   const status = $('#status');
   if (zone === courtyard) {
     status.textContent = 'Patio de las Ánimas';
-    $('#action span').textContent = sim.lit ? 'Extinguish flames' : 'Light the circle';
+    $('#action span').textContent = touch ? (sim.lit ? 'Put out' : 'Ignite') : (sim.lit ? 'Extinguish flames' : 'Light the circle');
   } else if (zone?.goal) {
     status.textContent = won.size === trials.length ? 'All four complete! A hummingbird joined you.'
       : `${zone.name} · ${won.has(zone.id)?'Complete':zone.goal}`;
-    $('#action span').textContent = 'Retry trial';
+    $('#action span').textContent = touch ? 'Retry' : 'Retry trial';
   } else if (zone) {
-    status.textContent = '';
-    $('#action span').textContent = `Visit ${zone.querySelector('summary').textContent}`;
+    const name = zone.querySelector('summary').textContent;
+    status.textContent = touch ? name : '';
+    $('#action span').textContent = touch ? 'Visit' : `Visit ${name}`;
   } else {
-    status.textContent = started ? '' : touch.matches ? 'Drive to the cyan circle' : 'WASD or arrows to drive · Shift for turbo · Space to jump';
+    status.textContent = started ? '' : touch ? 'Drag the stick to drive' : 'WASD or arrows to drive · Shift for turbo · Space to jump';
   }
 }
 
@@ -177,8 +234,8 @@ function loop(now) {
     return;
   }
   const input = {
-    gas: Number(down('KeyW','ArrowUp')) - Number(down('KeyS','ArrowDown')) || pad?.gas || 0,
-    turn: Number(down('KeyD','ArrowRight')) - Number(down('KeyA','ArrowLeft')) || pad?.turn || 0,
+    gas: Number(down('KeyW','ArrowUp')) - Number(down('KeyS','ArrowDown')) || gas || pad?.gas || 0,
+    turn: Number(down('KeyD','ArrowRight')) - Number(down('KeyA','ArrowLeft')) || turn || pad?.turn || 0,
     turbo: down('ShiftLeft','ShiftRight') || pad?.turbo || false
   };
   if (!started && (input.gas || input.turn)) started = dirty = true;
@@ -218,6 +275,11 @@ function fallback(message) {
 }
 
 function bind() {
+  if (touch) {
+    document.body.classList.add('tactile');
+    bindStick();
+    if (screen.orientation) listen(screen.orientation,'change',clearInput);
+  }
   for (const stop of stops) {
     marker(stop);
     const b = document.createElement('button');
@@ -259,6 +321,7 @@ function bind() {
       if (key === 'KeyP' && !event.repeat) resume();
       return;
     }
+    if (event.target.matches('input[type="range"]') && key.startsWith('Arrow')) return;
     if ((key==='Enter' || key==='Space') && event.target.closest('a,button,summary')) return;
     if (!driveKeys.includes(key) && !Object.hasOwn(actions,key)) return;
     event.preventDefault();
@@ -307,7 +370,12 @@ function bind() {
   listen(document,'visibilitychange',() => document.hidden ? pause() : wake());
   listen(window,'gamepadconnected',wake);
   listen(window,'gamepaddisconnected',clearInput);
-  listen(window,'resize',() => { city.resize(); dirty = true; wake(); });
+  listen(window,'resize',() => {
+    if (touch) clearInput();
+    city.resize();
+    dirty = true;
+    wake();
+  });
   listen(motion,'change',() => { dirty = true; wake(); });
   listen(window,'pagehide',e => {
     if (e.persisted) pause();

@@ -47,54 +47,55 @@
         <span id="status" role="status"></span>
         <button id="action" hidden><kbd>Enter</kbd> <span></span></button>
       </div>
-      <div id="touch" role="group" aria-label="Driving controls">
-        <div>
-          <button data-key="ArrowLeft" aria-label="Left">←</button>
-          <button data-key="ArrowRight" aria-label="Right">→</button>
+      <div id="touch" role="group" aria-label="Touch driving controls">
+        <div id="stick" role="group" aria-label="Drive joystick">
+          <input type="range" min="-100" max="100" value="0" aria-label="Steer left or right" id="steer">
+          <input type="range" min="-100" max="100" value="0" aria-label="Reverse or accelerate" id="pedal">
+          <svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor">
+            <circle cx="50" cy="50" r="45" stroke-dasharray="1 4.89" stroke-width="3"/>
+            <path d="M43 16l7-6 7 6M43 84l7 6 7-6M16 43l-6 7 6 7M84 43l6 7-6 7" stroke-width="2"/>
+          </svg>
+          <span id="thumb"></span>
         </div>
-        <div>
-          <button data-key="Space">Jump</button>
-          <button data-key="ShiftLeft">Turbo</button>
-          <button data-key="ArrowDown" aria-label="Brake or reverse">↓</button>
-          <button data-key="ArrowUp" aria-label="Accelerate">↑</button>
-        </div>
+        <button data-key="Space">Jump</button>
+        <button data-key="ShiftLeft">Turbo</button>
       </div>
     </div>
     <p id="fallback" role="status">Browse the projects below, with or without WebGL.</p>
     <section id="catalog" aria-labelledby="work">
       <h2 id="work">Projects</h2>
       <p>Juan Mejía · Senior Software Engineer · Bogotá, Colombia · <a href="../#contact">Contact</a></p>
-      <details id="stolas" data-x="0" data-z="0" data-sign="Stolas" data-color="#ff996c">
+      <details id="stolas" data-x="0" data-z="0" data-sign="Stolas" data-color="#ff238d">
         <summary><img src="../art/stolas.webp" loading="lazy" alt="">Stolas Captions</summary>
         <p>Read live English or Spanish captions for a Windows app. Rust runs the speech recognition and translation on your PC.</p>
         <a href="https://github.com/JUANES545/stolas-captions">Source</a>
         <a href="https://github.com/JUANES545/stolas-captions/releases/latest">Windows download</a>
       </details>
-      <details id="superior" data-x="-40" data-z="0" data-sign="Superior" data-color="#60e6bd">
+      <details id="superior" data-x="-40" data-z="0" data-sign="Superior" data-color="#08ffd0">
         <summary><img src="../art/superior.webp" loading="lazy" alt="">Superior Controller</summary>
         <p>Use an Android phone as a Bluetooth gamepad. The computer sees a standard controller without a companion app.</p>
         <a href="https://github.com/JUANES545/Superior-Controller">Source</a>
         <a href="https://github.com/JUANES545/Superior-Controller/releases/latest">Android download</a>
       </details>
-      <details id="amon" data-x="-40" data-z="-36" data-sign="Amon" data-color="#ffa6d6">
+      <details id="amon" data-x="-40" data-z="-36" data-sign="Amon" data-color="#e963ff">
         <summary><img src="../art/amon.webp" loading="lazy" alt="">Amon View</summary>
         <p>Search live window previews across Windows 11 displays with Win + W. A fork of <a href="https://github.com/RuoChen5251/WindowScatter">WindowScatter</a>.</p>
         <a href="https://github.com/JUANES545/amon-view">Source</a>
         <a href="https://github.com/JUANES545/amon-view/releases/latest">Windows download</a>
       </details>
-      <details id="deck" data-x="0" data-z="-36" data-sign="DeckBridge" data-color="#ffcf54">
+      <details id="deck" data-x="0" data-z="-36" data-sign="DeckBridge" data-color="#19e8ff">
         <summary><img src="../art/deck.webp" loading="lazy" alt="">DeckBridge</summary>
         <p>Pair your Android phone with a computer by QR code. Build a deck of shortcuts and control playback over HTTPS.</p>
         <a href="https://github.com/JUANES545/DeckBridge">Source</a>
         <a href="https://github.com/JUANES545/DeckBridge/releases/latest">Android download</a>
       </details>
-      <details id="agent" data-x="40" data-z="-36" data-sign="Agent" data-color="#80baff">
+      <details id="agent" data-x="40" data-z="-36" data-sign="Agent" data-color="#558fff">
         <summary><img src="../art/agent.webp" loading="lazy" alt="">DeckBridge Agent</summary>
         <p>Edit decks offline and choose which actions your paired phone can run. The desktop companion runs in Rust on Windows and macOS.</p>
         <a href="https://github.com/JUANES545/DeckBridgeAgent">Source</a>
         <a href="https://github.com/JUANES545/DeckBridgeAgent/releases/latest">Windows and Mac downloads</a>
       </details>
-      <details id="game" data-x="40" data-z="0" data-sign="Arcade" data-color="#ea8aff">
+      <details id="game" data-x="40" data-z="0" data-sign="Arcade" data-color="#ff3cd1">
         <summary><img src="../art/cat.svg" loading="lazy" alt="">Cordillera Drive</summary>
         <p>I built this Bogotá arcade in Three.js. Four suspension points keep the DeLorean afloat over the streets and carry it off the ramp.</p>
         <a href="https://github.com/JUANES545/studio/tree/master/game">Three.js source</a>
@@ -128,6 +129,7 @@
       <div class="bar"><h2 id="title"></h2><button id="close">Resume</button></div>
       <div id="help" hidden>
         <p>You start in hover mode. Press H to land or lift off. Enter a cyan circle to visit a project. Finish the four gold trials to meet a visitor from the páramo.</p>
+        <p class="touch-help">Drag the stick up to accelerate, down to brake or reverse, and sideways to steer. Release to coast. Hold Turbo while driving or tap Jump.</p>
         <dl>
           <dt>Drive / steer</dt><dd>WASD, arrows or left stick</dd>
           <dt>Gas / brake</dt><dd>W / S or RT / LT</dd>

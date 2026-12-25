@@ -103,6 +103,84 @@ async function captureScene(name) {
   assert(sizes.bytes > 643000 && sizes.bytes < 1050000 && sample.calls < 180);
   assert(sizes.buffer[0]*sizes.buffer[1] <= 2200000);
   checkCoupe(image,name);
+  if (name==='arrival' || name==='phone') {
+    const {data,width,height} = image;
+    let cyan=0, pink=0, night=0;
+    // Exclude the HUD and leave both the warm city lights and steel free to vary.
+    for (let y=Math.floor(.26*height);y<.78*height;y++) {
+      for (let x=Math.floor(.1*width);x<.9*width;x++) {
+        const i = (y*width+x)*4;
+        const r=data[i],g=data[i+1],b=data[i+2];
+        if (b>175 && g>155 && r<105) cyan++;
+        if (r>155 && b>85 && g<95) pink++;
+        if (r<40 && g<55 && b<94) night++;
+      }
+    }
+    metrics[name].neon = {cyan,pink,night};
+    console.log(name,'neon',metrics[name].neon);
+    const area = width*height;
+    assert(cyan>area*.001 && pink>area*.0008 && night>area*.09, `Missing night lighting: ${name}`);
+  }
+}
+
+async function closeUp(name) {
+  await page.screenshot({path:`${out}/${name}.png`,clip:{x:294,y:390,width:774,height:437}});
+}
+
+async function touchLayout() {
+  const problems = await page.evaluate(() => {
+    const controls = [...document.querySelectorAll('header a,nav button,#hud button,#stick,#status:not(:empty)')]
+      .filter(el => el.getClientRects().length);
+    const issues=[];
+    for (const [i,element] of controls.entries()) {
+      const r=element.getBoundingClientRect();
+      if (r.left<0 || r.right>innerWidth || r.top<0 || r.bottom>innerHeight ||
+          (element.id!=='status' && (r.width<44 || r.height<44))) issues.push(element.outerHTML.slice(0,90));
+      for (const b of controls.slice(i+1)) {
+        const s=b.getBoundingClientRect();
+        if (s.left<r.right && s.right>r.left && s.top<r.bottom && s.bottom>r.top) {
+          issues.push(`${element.id||element.textContent} overlaps ${b.id||b.textContent}`);
+        }
+      }
+    }
+    return issues;
+  });
+  assert.deepEqual(problems,[]);
+}
+
+async function stickDrive(cdp,name) {
+  await touchLayout();
+  const r=await page.locator('#stick').boundingBox();
+  const turbo=await page.locator('[data-key="ShiftLeft"]').boundingBox();
+  const jump=await page.locator('[data-key="Space"]').boundingBox();
+  const thumb=(x,y) => ({id:1,x:r.x+r.width*(.5+x*.3),y:r.y+r.height*(.5-y*.3)});
+  const button=(box,id) => ({id,x:box.x+box.width/2,y:box.y+box.height/2});
+  const send=(type,...touchPoints) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const neutral=() => wait(() => !document.querySelector('.held') &&
+    ['steer','pedal'].every(key=>document.getElementById(key).valueAsNumber===0) && !window.readDrive().turbo);
+  await send('touchStart',thumb(.04,.04));
+  await wait(() => document.querySelector('#stick.held') && document.querySelector('#pedal').valueAsNumber===0);
+  await send('touchMove',thumb(-.35,.52));
+  await wait(() => {
+    const y=document.querySelector('#pedal').valueAsNumber;
+    return y>30 && y<60 && document.querySelector('#steer').valueAsNumber<0;
+  });
+  await send('touchMove',thumb(-1.3,1.75));
+  await send('touchStart',thumb(-1.3,1.75),button(turbo,2));
+  await wait(() => window.readDrive().turbo && window.readDrive().angle<-.18 && window.readDrive().speed>2);
+  const magnitude=await page.evaluate(() => Math.hypot(...['steer','pedal'].map(key=>document.getElementById(key).valueAsNumber)));
+  assert(Math.abs(magnitude-100)<1);
+  await shot(name);
+  await send('touchStart',thumb(-1.3,1.75),button(turbo,2),button(jump,3));
+  await wait(() => window.readDrive().y>2.5 && window.readDrive().turbo);
+  await send('touchCancel');
+  await neutral();
+  await page.locator('#reset').tap();
+  await send('touchStart',thumb(0,-1));
+  await wait(() => window.readDrive().brake && window.readDrive().vz>1);
+  await send('touchEnd');
+  await neutral();
+  await page.locator('#reset').tap();
 }
 
 function checkCoupe(image,name) {
@@ -180,7 +258,9 @@ async function suspension() {
 
 try {
   await open(1440,900);
+  assert(await page.locator('#stick').isHidden());
   await captureScene('arrival');
+  await closeUp('rear-close');
   assert((await state()).hover && (await state()).contact===4);
   assert.equal(await page.evaluate(() => window.voices.length),0);
   await click('#sound');
@@ -192,6 +272,7 @@ try {
   await wait(() => window.readDrive().angle>2.13);
   await page.keyboard.up('d');
   await shot('front');
+  await closeUp('front-close');
   await press('r');
   await wait(() => window.readDrive().hover && window.readDrive().angle===0);
   await access('drive');
@@ -301,15 +382,8 @@ try {
 
   const cdp = await open(390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await captureScene('phone');
-  const points = await page.evaluate(() => ['ArrowUp','ArrowLeft'].map((key,id) => {
-    const r = document.querySelector(`[data-key="${key}"]`).getBoundingClientRect();
-    return {x:r.x+r.width/2,y:r.y+r.height/2,id};
-  }));
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
-  await wait(() => window.readDrive().angle < -.18 && window.readDrive().speed > 2);
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await wait(() => document.querySelectorAll('.held').length === 0);
-  await page.locator('#reset').tap();
+  await stickDrive(cdp,'phone-stick');
+  await access('touch');
   await page.locator('#hover').tap();
   await wait(() => !window.readDrive().hover && window.readDrive().y===0);
   await page.locator('#hover').tap();
@@ -323,17 +397,50 @@ try {
   await page.locator('#courtyard').tap();
   await page.locator('#action').tap();
   await wait(() => window.readDrive().lit);
+  await touchLayout();
   await shot('phone-courtyard');
   await page.locator('#action').tap();
   await wait(() => !window.readDrive().lit);
   await page.locator('#projects').tap();
   await page.locator('#stolas summary').tap();
   await page.locator('#stolas button').tap();
+  const hold = async () => {
+    const r=await page.locator('#stick').boundingBox();
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width*.5,y:r.y+r.height*.16,id:1}]});
+    await wait(() => document.querySelector('#pedal').valueAsNumber>90);
+  };
+  const release = async () => {
+    await wait(() => !document.querySelector('.held') && document.querySelector('#pedal').valueAsNumber===0);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  await hold();
   await page.setViewportSize({width:844,height:390});
+  await release();
   await shot('landscape');
+  await stickDrive(cdp,'landscape-stick');
+  await hold();
+  await press('i');
+  await release();
+  await press('Escape');
+  await hold();
+  await page.evaluate(() => dispatchEvent(new Event('blur')));
+  await release();
+  await click('#close');
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('#reset').tap();
+  await shot('small-phone');
+  await stickDrive(cdp,'small-stick');
+  await page.close();
+
+  const hybrid = await open(1280,800,{isMobile:false,hasTouch:true});
+  await stickDrive(hybrid,'hybrid-stick');
+  await page.keyboard.down('w');
+  await wait(() => window.readDrive().speed>1);
+  await page.keyboard.up('w');
   await page.close();
 
   await open(768,1024,{reducedMotion:'reduce'});
+  assert(await page.locator('#stick').isHidden());
   await captureScene('tablet-reduced');
   const still = await page.screenshot();
   await page.waitForTimeout(340);
@@ -344,6 +451,7 @@ try {
   await press('i');
   for (const width of [320,383,384,385,927,928,929]) {
     await page.setViewportSize({width,height:800});
+    assert(await page.locator('#stick').isHidden());
     await reflow();
     if (width===320) await shot('small-index');
   }

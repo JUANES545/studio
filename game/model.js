@@ -59,6 +59,42 @@ export function texture(w, h, draw) {
   return map;
 }
 
+// A shared falloff on small, depth-tested quads, batched per moving pivot or block.
+const flare = texture(128,128,ctx => {
+  const g = ctx.createRadialGradient(64,64,0,64,64,64);
+  for (const [at,alpha] of [[0,1],[.08,.8],[.24,.37],[.56,.1],[1,0]]) {
+    g.addColorStop(at,`rgba(255,255,255,${alpha})`);
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,128,128);
+});
+const glow = new T.MeshBasicMaterial({
+  map:flare, vertexColors:true, transparent:true, depthWrite:false, side:T.DoubleSide,
+  blending:T.AdditiveBlending, fog:false
+});
+export function halos() {
+  const points = [], uv = [], colors = [];
+  function add(color,x,y,z,w,h,angle=0,intensity=.55) {
+    paint.set(color).convertSRGBToLinear().multiplyScalar(intensity);
+    const dx = Math.cos(angle)*w, dz = -Math.sin(angle)*w;
+    for (const [u,v] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]) {
+      points.push(x+(u-.5)*dx,y+(v-.5)*h,z+(u-.5)*dz);
+      uv.push(u,v);
+      colors.push(paint.r,paint.g,paint.b);
+    }
+  }
+  function mesh(parent) {
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    const mesh = new T.Mesh(geo,glow);
+    parent.add(mesh);
+    return mesh;
+  }
+  return {add,mesh};
+}
+
 const shade = texture(128, 128, ctx => {
   const gradient = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
   gradient.addColorStop(0, '#000218ed');

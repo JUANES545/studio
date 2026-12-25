@@ -2,6 +2,53 @@ import * as T from '../vendor/three.module.min.js';
 import { decal, texture, model } from './model.js';
 import { trials } from './physics.js';
 
+// The camera faces northwest. Bake broken reflections toward the viewer into
+// the street atlas; the car's lights move independently over this layer.
+function rain(ctx,stops) {
+  let seed = 768;
+  const noise = () => ((seed = Math.imul(seed,1664525)+1013904223 >>> 0)/4294967296);
+  ctx.save();
+  function spill(x,z,color,width,length,power) {
+    ctx.save();
+    ctx.translate(x,z);
+    ctx.rotate(-.74);
+    ctx.scale(width,length);
+    const g = ctx.createRadialGradient(0,.27,0,0,.27,.71);
+    g.addColorStop(0,color);
+    g.addColorStop(1,color+'00');
+    ctx.globalAlpha = power*.62;
+    ctx.fillStyle = g;
+    ctx.fillRect(-.75,-.5,1.5,1.5);
+    ctx.fillStyle = color;
+    for (let i=0;i<130;i++) {
+      const v = noise(), u = (noise()+noise()-1)*(.25+v*.45);
+      ctx.globalAlpha = (1-v)*power*noise();
+      ctx.fillRect(u-.14,v,.07+noise()*.25,.004+noise()*.009);
+    }
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const {x,z,dataset} of stops) {
+    spill(x-7,z-5.7,dataset.color,8,11,.46);
+    for (const s of [-1,1]) {
+      spill(x-7+s*4.8,z-6,dataset.color,1.65,14,.73);
+      spill(x-7+s*2.2,z-5.7,'#ff944e',1.5,6,.44);
+    }
+    spill(x-1.3,z-9.5,'#00bdff',2.8,12,.53);
+    for (let i=0;i<8;i++) {
+      const a = i*Math.PI/4;
+      spill(x+Math.cos(a)*4.7,z+Math.sin(a)*4.7,'#00dbff',1.4,4,.26);
+    }
+  }
+  for (const x of [-48,-30,-10,10,30,48]) {
+    for (const z of [-28,-10,8,26,45]) {
+      if ((z===-10 || z===26) && [-48,-10,30].includes(x)) continue;
+      spill(x+.7,z+2.1,'#ff9539',2.8,8,.58);
+    }
+  }
+  ctx.restore();
+}
+
 export function streets(scene, stops, random) {
   const map = texture(2048, 2048, ctx => {
     ctx.scale(16, 16);
@@ -32,10 +79,10 @@ export function streets(scene, stops, random) {
       ctx.fillStyle = color;
       ctx.fillText(text, x, z);
     }
-    rect('#23646a',0,0,128,128);
-    for (let i = 0; i < 18000; i++) rect(random() > .5 ? '#216268' : '#2a7070', random()*112-56,random()*108-54,.25 + random(),.3);
+    rect('#0b2836',0,0,128,128);
+    for (let i = 0; i < 18000; i++) rect(random() > .5 ? '#081f35' : '#103143', random()*112-56,random()*108-54,.25 + random(),.3);
     const avenues = [-40,0,40], streets = [-36,0,36];
-    for (const [color,w] of [['#62798b',13],['#37465e',11.6],['#26334a',10.5],['#303d55',9.7]]) {
+    for (const [color,w] of [['#192847',13],['#091425',11.6],['#182547',10.5],['#0a142b',9.7]]) {
       for (const x of avenues) rect(color, x,0,w,105);
       for (const z of streets) rect(color, 0,z,111,w);
     }
@@ -43,10 +90,11 @@ export function streets(scene, stops, random) {
       for (const z of [-18,18]) {
         for (const s of [-1,1]) {
           line('#ddad57',.1,[x+s*.15,z-10,x+s*.15,z+10]);
-          line('#a7c1c4',.13,[x+s*4.7,z-11,x+s*4.7,z+11],[2,.32]);
+          line('#49b9df',.13,[x+s*4.7,z-11,x+s*4.7,z+11],[2,.32]);
+          line('#135bc2',.09,[x+s*4.91,z-11,x+s*4.91,z+11]);
           line('#f1b548',.32,[x+s*5.72,z-11,x+s*5.72,z+11],[1,.85]);
         }
-        for (let i = -4; i < 5; i++) rect('#afc7cf',x+i,z-10.8,.57,1.55);
+        for (let i = -4; i < 5; i++) rect('#66829f',x+i,z-10.8,.57,1.55);
       }
     }
     for (const z of streets) {
@@ -59,22 +107,29 @@ export function streets(scene, stops, random) {
       }
     }
     for (const { x,z, dataset } of stops) {
-      rect('#485872',x-7,z-10,12.6,8.4);
-      ring('#193049',x,z,4.7,.8);
-      ring('#76eeff',x,z,4.72,.23,[1.9,.32]);
-      ring('#65adbb',x,z,4.16,.08);
+      rect('#111a3a',x-7,z-10,12.6,8.4);
+      ring('#061425',x,z,4.7,1.05);
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = '#00eaff';
+      ring('#00e4ff',x,z,4.72,.29,[1.9,.32]);
+      ring('#ceffff',x,z,4.72,.105,[1.9,.32]);
+      ring('#078afa',x,z,4.16,.1);
+      ctx.shadowBlur = 0;
       for (let i = 0; i < 32; i++) {
         const a = i * Math.PI / 16;
         rect('#b5fafa',x+Math.cos(a)*3.82,z+Math.sin(a)*3.82,.14,.14);
       }
-      lettering(dataset.sign.toUpperCase(),x,z+.38,1.06,'#9bf6fe');
+      lettering(dataset.sign.toUpperCase(),x,z+.38,1.06,'#b3fbff');
     }
     for (const [i, t] of trials.entries()) {
       const {x,z} = t;
-      rect(['#874e54','#157269','#364564','#81584e'][i],x,z,15.8,24);
+      rect(['#431c3c','#074442','#192752','#472336'][i],x,z,15.8,24);
       for (let k = -7; k <= 7; k++) rect('#ffffff0a',x+k,z,.51,24);
-      line('#ffd96c',.18,[x-7.4,z+11.5,x-7.4,z-11.5,x+7.4,z-11.5,x+7.4,z+11.5,x-7.4,z+11.5]);
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = '#ff8f15';
+      line('#ffd96c',.22,[x-7.4,z+11.5,x-7.4,z-11.5,x+7.4,z-11.5,x+7.4,z+11.5,x-7.4,z+11.5]);
       lettering(t.name.toUpperCase(),x,z+8.3,1.65,'#ffdc76');
+      ctx.shadowBlur = 0;
       for (const s of [-1,1]) {
         for (let j = -8; j < 8; j += 3) line('#ffe8a5',.24,[x+s*6-.6,z+j,x+s*6,z+j-.55,x+s*6+.6,z+j]);
       }
@@ -86,7 +141,8 @@ export function streets(scene, stops, random) {
         for (let j = -8; j < 8; j++) rect('#fff1bc',x+j*.64,z-8+(j%2===0?.32:-.32),.64,.64);
       }
     }
-    for (let i = 0; i < 85000; i++) rect(random() < .5 ? '#c6d8ff12' : '#090e201a', random()*110-55,random()*104-52,.1,.11);
+    rain(ctx,stops);
+    for (let i = 0; i < 85000; i++) rect(random() < .5 ? '#789cf51a' : '#06092746', random()*110-55,random()*104-52,.23,.075);
   });
   decal(scene,0,0,0,128,128,new T.MeshBasicMaterial({ map }));
   const fixtures = model();
