@@ -2,7 +2,6 @@ import { simulation, trials, courtyard } from './physics.js';
 import { sound } from './sound.js';
 import { track, cityExit, gates, pointAt } from './circuit.js';
 import { controller, glyphs } from './controller.js';
-import { displayMode } from './screen.js';
 import { plaza, monument } from './plaza.js';
 
 const $ = selector => document.querySelector(selector);
@@ -37,7 +36,6 @@ let lastGoals = 0;
 const panels = [$('#help'), $('#courses'), $('#presentation')];
 const touch = navigator.maxTouchPoints > 0;
 let device=touch ? 'touch' : 'keyboard';
-let expand;
 const padReader=controller(type=>{
   if (type) setDevice(type);
   else if (document.body.dataset.pad) setDevice(touch ? 'touch' : 'keyboard');
@@ -152,10 +150,6 @@ function panel(which, title, stop) {
   for (const element of panels) element.hidden = element.id !== which;
   if (stop) $('#title').replaceChildren(...[...stop.querySelector('summary').childNodes].map(node=>node.cloneNode(true)));
   else $('#title').textContent = title;
-  if (which==='courses') {
-    const {best,record}=sim.lap;
-    $('#records').textContent=`Best lap: ${best ? formatTime(best) : '—'} · Top speed: ${record} km/h`;
-  }
   if (which==='help') {
     $('#bindings').setAttribute('aria-expanded','false');
     $('#shortcuts').hidden=true;
@@ -166,7 +160,7 @@ function panel(which, title, stop) {
       item.open = item === stop;
     }
     video.muted=true;
-    video.src=`./media/${stop.id==='agent' ? 'deck' : stop.id}.mp4`;
+    video.src=stop.querySelector('.clip').href;
   }
   if (!dialog.open) dialog.showModal();
   if (stop) playVideo();
@@ -251,8 +245,8 @@ function changeRain() {
 
 const actions = {
   KeyP: () => panel('help','Paused'), Escape: () => panel('help','Paused'),
-  KeyM: () => panel('courses','Explore Bogotá'),
-  Enter: interact, KeyH: toggle, KeyV:changeRain, KeyF:()=>expand(), Space: () => sim.jump(),
+  KeyM: () => panel('courses','Map'),
+  Enter: interact, KeyH: toggle, KeyV:changeRain, Space: () => sim.jump(),
   KeyR: () => { sim.recover(); snap = dirty = true; clearInput(); wake(); }
 };
 
@@ -325,8 +319,6 @@ function lapHud() {
   const record=lap.speed && lap.next===3 ? `Trap ${lap.speed} km/h` : lap.best ? `Best ${formatTime(lap.best)}` : '';
   if (sector.textContent!==destination) sector.textContent=destination;
   if (best.textContent!==record) best.textContent=record;
-  const progress=`${Math.round(car.speed*3.6)} km/h`;
-  if ($('#score').textContent!==progress) $('#score').textContent=progress;
 }
 
 function hud() {
@@ -352,9 +344,9 @@ function hud() {
   document.body.classList.toggle('road',!car.hover);
   pedal.hidden=!car.hover;
   stick.setAttribute('aria-label',car.hover ? 'Drive joystick' : 'Steering');
-  if (!wasRacing) $('#score').textContent = `${won.size}/4 trials`;
   for (const t of trials) {
-    t.button.textContent = `${won.has(t.id)?'✓ ':''}${t.name}`;
+    t.button.classList.toggle('won',won.has(t.id));
+    t.button.setAttribute('aria-label',won.has(t.id) ? `${t.name}, completed` : t.name);
     t.marker.setAttribute('fill',won.has(t.id)?'#80ffa2':'#ffdb5c');
   }
   $('#action').hidden = !zone;
@@ -466,7 +458,7 @@ function fallback(message) {
   city?.dispose();
   city = undefined;
   canvas.hidden = $('nav').hidden = $('#hud').hidden = true;
-  document.body.classList.remove('playing','expanded','tactile','inspecting');
+  document.body.classList.remove('playing','tactile','inspecting');
   $('#fallback').hidden = false;
   $('#fallback').textContent = message;
   catalog.classList.remove('single');
@@ -565,17 +557,11 @@ function bind() {
   }
   for (const trial of trials) {
     trial.marker = marker(trial);
-    trial.button = document.createElement('button');
-    trial.button.id = trial.id;
-    $('#courses').append(trial.button);
+    trial.button = $(`#${trial.id}`);
     listen(trial.button,'click',() => park(trial));
   }
   marker(courtyard).setAttribute('fill','#ff5367');
-  const patio = document.createElement('button');
-  patio.textContent = 'Courtyard of Spirits';
-  patio.id = courtyard.id;
-  $('#courses').append(patio);
-  listen(patio,'click',() => park(courtyard));
+  listen($('#courtyard'),'click',() => park(courtyard));
   listen($('#sound'),'click',() => {
     audio.toggle();
     dirty = true;
@@ -599,13 +585,9 @@ function bind() {
       if (!event.repeat) viewArt(false);
       return;
     }
-    if (inspect && !['KeyF','KeyP','KeyM'].includes(key)) return;
+    if (inspect && !['KeyP','KeyM'].includes(key)) return;
     if (dialog.open) {
       if (key === 'KeyP' && !event.repeat) resume();
-      return;
-    }
-    if (key==='Escape' && (document.fullscreenElement || document.body.classList.contains('expanded'))) {
-      if (document.body.classList.contains('expanded')) expand();
       return;
     }
     if (event.target.matches('input[type="range"]') && key.startsWith('Arrow')) return;
@@ -673,7 +655,6 @@ function bind() {
   }
   listen(window,'resize',resize);
   if (window.visualViewport) listen(window.visualViewport,'resize',resize);
-  expand=displayMode($('#expand'),$('#screen-state'),listen,resize);
   listen(motion,'change',() => { dirty = true; wake(); });
   listen(window,'pagehide',e => {
     releaseVideo();

@@ -16,9 +16,6 @@
       <a href="../" class="home" aria-label="Studio" title="Studio"><img src="../art/jm.svg" width="30" height="30" alt=""></a>
       <h1>Cordillera Drive</h1>
       <nav hidden aria-label="Drive">
-        <button id="expand" aria-label="Full screen" aria-pressed="false" title="Full screen (F)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><path class="on" d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/></svg>
-        </button>
         <button id="guide" aria-label="Pause and controls" title="Pause and controls (P)">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path stroke="currentColor" stroke-width="5" d="M6 2v16M14 2v16"/></svg>
           <kbd data-pad="9" hidden></kbd>
@@ -26,7 +23,6 @@
       </nav>
     </header>
     <div id="hud" hidden>
-      <span id="screen-state" class="sr" role="status"></span>
       <output id="goal" hidden>GOAL!</output>
       <div id="timing" hidden><strong id="clock"></strong><span id="sector"></span><span id="best"></span></div>
       <button id="route" aria-label="Map and challenges" title="Map and challenges (M)">
@@ -40,8 +36,6 @@
           <g id="markers"></g>
           <path id="car" d="M0 -6L5 5L0 3L-5 5Z" fill="#fff" stroke="#050d1b" stroke-width="1.5"/>
         </svg>
-        <span id="score">0/4 trials</span>
-        <kbd data-pad="11" hidden></kbd>
       </button>
       <div id="dash">
         <div class="speed"><strong id="speed">0</strong> km/h</div>
@@ -85,12 +79,14 @@
         <p>Live English and Spanish captions that run on your PC.</p>
         <a href="https://github.com/JUANES545/stolas-captions">GitHub</a>
         <a href="https://github.com/JUANES545/stolas-captions/releases/latest">Windows download</a>
+        <a class="clip" href="media/stolas.mp4">Watch video</a>
       </details>
       <details id="superior" data-x="-49" data-z="0" data-sign="Superior" data-color="#08ffd0">
         <summary><img src="../art/superior.webp" loading="lazy" alt="">Superior Controller</summary>
         <p>Turn an Android phone into a Bluetooth gamepad.</p>
         <a href="https://github.com/JUANES545/Superior-Controller">GitHub</a>
         <a href="https://github.com/JUANES545/Superior-Controller/releases/latest">Android download</a>
+        <a class="clip" href="media/superior.mp4">Watch video</a>
       </details>
       <details id="amon" data-x="-49" data-z="-54" data-sign="Amon" data-color="#e963ff">
         <summary><img src="../art/amon.webp" loading="lazy" alt="">Amon View</summary>
@@ -99,6 +95,7 @@
         <a href="https://juanes545.github.io/amon-view/">Website</a>
         <a href="https://juanes545.github.io/amon-view/demo.html">Demo</a>
         <a href="https://github.com/JUANES545/amon-view/releases/latest">Windows download</a>
+        <a class="clip" href="media/amon.mp4">Watch video</a>
       </details>
       <details id="deck" data-x="0" data-z="-54" data-sign="DeckBridge" data-color="#19e8ff">
         <summary><img src="../art/deck.webp" loading="lazy" alt="">DeckBridge</summary>
@@ -106,6 +103,7 @@
         <a href="https://github.com/JUANES545/DeckBridge">GitHub</a>
         <a href="../#bridge">Try controls</a>
         <a href="https://github.com/JUANES545/DeckBridge/releases/latest">Android download</a>
+        <a class="clip" href="media/deck.mp4">Watch video</a>
       </details>
       <details id="agent" data-x="40" data-z="-54" data-sign="Agent" data-color="#558fff">
         <summary><img src="../art/agent.webp" loading="lazy" alt="">DeckBridge Agent</summary>
@@ -113,6 +111,7 @@
         <a href="https://github.com/JUANES545/DeckBridgeAgent">GitHub</a>
         <a href="../#bridge">Try controls</a>
         <a href="https://github.com/JUANES545/DeckBridgeAgent/releases/latest">Windows and Mac downloads</a>
+        <a class="clip" href="media/deck.mp4">Watch video</a>
       </details>
     </section>
     <dialog aria-labelledby="title">
@@ -150,18 +149,21 @@
           <dt>Map</dt><dd>M <kbd data-pad="11" hidden></kbd></dd>
           <dt>Rain</dt><dd>V <kbd data-pad="10" hidden></kbd></dd>
           <dt>Pause / resume</dt><dd>P or Esc <kbd data-pad="9" hidden></kbd></dd>
-          <dt>Full screen</dt><dd>F</dd>
         </dl>
       </div>
       <div id="courses" hidden>
-        <div id="square">
-          <button id="plaza">Central Plaza</button>
-          <button id="monument">Sculpture</button>
-          <button id="rebuild">Reset letters</button>
+        <button id="city-return"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V9h5v12m0 0V4h7v17m0-10h4v10M12 4V1m0 7h1m-1 4h1m-1 4h1"/></svg>Bogotá</button>
+        <button id="circuit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3h16v12H4M4 9h16M9 3v12m6-12v12"/><path fill="currentColor" d="M4 3h5v6H4zm5 6h6v6H9zm6-6h5v6h-5z"/></svg>Andes Circuit</button>
+        <button id="plaza"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9 12 3l10 6H2zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20"/></svg>Central Plaza</button>
+        <button id="monument"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18v-2q0-3 5-4v-1Q7 8 8 5a4 4 0 0 1 8 0q1 3-2 6v1q5 1 5 4v2H5zm-2 3h18"/></svg>Sculpture</button>
+        <div id="activities">
+          <button id="bowling" aria-label="Bowling" title="Bowling"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="7"/><path d="M7 11h.1m3 1h.1M8 15h.1M17 21h4q2-4-1-10-1-2 0-5a2.5 2.5 0 1 0-5 0l1 3m0 0h4"/></svg></button>
+          <button id="football" aria-label="Football" title="Football"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m12 7 5 4-2 5H9l-2-5 5-4V2M7 11 3 9m14 2 4-2M9 16l-3 4m9-4 3 4"/></svg></button>
+          <button id="ramp" aria-label="High Jump" title="High Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h14v-7L2 20zm1-6L21 4m-7-1 7 1-1 7"/></svg></button>
+          <button id="crates" aria-label="Market" title="Market"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m4 4 16 16m0-16L4 20M3 7h18M3 17h18"/></svg></button>
+          <button id="courtyard" aria-label="Courtyard of Spirits" title="Courtyard of Spirits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2c8 4 3 7 7 9l2-4c7 17-17 20-15 6l3-5 1 5q5-5 2-11Z"/></svg></button>
+          <button id="rebuild" aria-label="Reset letters" title="Reset letters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a9 9 0 1 1 2 7M10 16l3-8 3 8m-5-2h4"/></svg></button>
         </div>
-        <button id="circuit">Andes Circuit · Start line</button>
-        <p id="records"></p>
-        <button id="city-return">Return to Bogotá</button>
       </div>
       <div id="presentation" hidden>
         <video controls playsinline muted preload="none" width="960" height="540" aria-labelledby="title"></video>

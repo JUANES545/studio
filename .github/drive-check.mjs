@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 
 const url = 'http://127.0.0.1:8080/studio/game/';
-const discovery = process.argv[2]==='discovery';
+const suite = process.argv[2];
 const out = 'drive-screens';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({
@@ -72,6 +72,8 @@ async function open(width, height, options = {}, mode = 'drive') {
     await page.evaluate(async () => { window.readDrive = (await import('./drive.js')).telemetry; });
     await wait(() => window.readDrive().calls > 0);
     assert(await page.locator('#catalog').isHidden());
+    assert.equal(await page.locator('#route').evaluate(el=>el.textContent.trim()),'');
+    assert.equal(await page.locator('#score,#expand,#screen-state,#records').count(),0);
   }
   assert.deepEqual(media,[]);
   return cdp;
@@ -379,6 +381,7 @@ async function drivePass() {
   await shot('map');
   await click('#circuit');
   await page.locator('#timing').waitFor();
+  assert.equal(await page.locator('#route').evaluate(el=>el.textContent.trim()),'');
   await shot('start-line');
   await page.keyboard.down('Shift');
   await page.keyboard.down('w');
@@ -468,23 +471,16 @@ async function displayChecks() {
   assert.equal(await page.locator('#status').textContent(),'');
   assert(await page.locator('#rain').isHidden());
   assert(await page.locator('#sound').isHidden());
-  await click('#expand');
-  await wait(()=>document.fullscreenElement===document.documentElement && document.querySelector('#expand').dataset.mode==='fullscreen');
-  await shot('native-fullscreen');
   await press('f');
-  await wait(()=>!document.fullscreenElement && document.querySelector('#expand').dataset.mode==='window');
-  await page.evaluate(()=>{
-    Object.defineProperty(document.documentElement,'requestFullscreen',{
-      configurable:true,value:()=>Promise.reject(new DOMException('Permission denied','NotAllowedError'))
-    });
-  });
-  await press('f');
-  await wait(()=>!document.fullscreenElement && document.body.classList.contains('expanded'));
-  assert.equal(await page.locator('#expand').getAttribute('aria-label'),'Restore view');
-  await shot('expanded-tab');
+  assert(await page.evaluate(()=>!document.fullscreenElement && !document.body.classList.contains('expanded')));
+  await press('m');
+  assert.equal(await page.locator('#activities').innerText(),'');
+  assert.equal(await page.locator('#courses button:visible').count(),10);
+  await access('map');
+  await press('Tab');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'city-return');
   await press('Escape');
-  await wait(()=>!document.body.classList.contains('expanded') && !document.querySelector('dialog').open);
-  await page.evaluate(()=>{delete document.documentElement.requestFullscreen;});
+  assert(await page.locator('dialog').isHidden());
   await press('p');
   assert(await page.locator('#shortcuts').isHidden());
   await page.locator('#bindings').focus();
@@ -788,11 +784,12 @@ async function playing(id) {
 
 async function released() {
   const before=media.length;
-  await wait(()=>{
-    const v=document.querySelector('video');
-    return v.paused && !v.currentSrc && !v.hasAttribute('src') && !v.readyState;
-  });
   await page.waitForFunction(t=>window.readDrive().time>t+.22,(await state()).time);
+  const player=await page.locator('video').evaluate(v=>({
+    paused:v.paused,src:v.getAttribute('src'),ready:v.readyState,network:v.networkState,time:v.currentTime,current:v.currentSrc
+  }));
+  console.log('Player after close',player);
+  assert(player.paused && player.src===null && player.ready===0 && player.network===0 && player.time===0);
   assert.equal(media.length,before);
 }
 
@@ -1123,14 +1120,10 @@ async function driveSuite() {
 async function mobileSuite() {
   const cdp = await open(390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await captureScene('phone');
-  await page.evaluate(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false,configurable:true}));
-  await page.locator('#expand').tap();
-  await wait(()=>document.querySelector('#expand').dataset.mode==='expanded' && !document.fullscreenElement);
   await touchLayout();
-  await shot('phone-expanded');
-  await page.locator('#expand').tap();
-  await wait(()=>document.querySelector('#expand').dataset.mode==='window');
-  await page.evaluate(()=>{delete document.fullscreenEnabled;});
+  await page.locator('#route').tap();
+  await shot('phone-map');
+  await page.locator('#close').tap();
   assert.equal(await page.evaluate(()=>document.activeElement.matches('button,summary,a')),false);
   await page.locator('#guide').tap();
   await page.locator('#rain').tap();
@@ -1270,6 +1263,8 @@ async function mobileSuite() {
     await page.locator('#amon summary').focus();
     await press('Enter');
     await page.locator('#amon[open] a[href="https://juanes545.github.io/amon-view/"]').waitFor();
+    assert.equal(await page.locator('#amon .clip').getAttribute('href'),'media/amon.mp4');
+    assert.deepEqual(media,[]);
     assert.equal(await page.locator('.home').getAttribute('href'),'../');
     await reflow();
     await shot(mode);
@@ -1279,10 +1274,9 @@ async function mobileSuite() {
 }
 
 try {
-  if (discovery) {
-    await visitSuite();
-    await mobileSuite();
-  } else await driveSuite();
+  if (!suite || suite==='discovery') await visitSuite();
+  if (!suite || suite==='touch') await mobileSuite();
+  if (!suite || suite==='drive') await driveSuite();
   assert.deepEqual(errors,[]);
 } catch (error) {
   if (!page.isClosed()) {

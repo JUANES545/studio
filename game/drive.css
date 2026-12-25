@@ -25,11 +25,6 @@ body { padding: var(--edge); }
 body.playing { overflow: hidden; }
 html:has(body.playing) { overflow: hidden; overscroll-behavior: none; }
 .playing main { position: fixed; inset: 0; height: 100dvh; }
-body.expanded main { height: 100%; min-height: 100dvh; }
-.expanded h1, .expanded #score, .expanded .speed { display: none; }
-.expanded #expand { color: var(--gold); background: var(--deep); }
-.expanded #route { background: #08162dc2; }
-.sr { position: absolute; overflow:hidden; clip-path:inset(50%); white-space: nowrap; width:1px; height:1px; }
 button, summary, a {
   cursor: pointer;
   min-height: 44px;
@@ -71,8 +66,8 @@ h1 { font-size: clamp(1rem, 2vw, 1.5rem); letter-spacing: -.04em; }
 .playing :is(#action,#hover[aria-pressed="true"]) { box-shadow: 0 0 18px #00e5ff4d; }
 .home { text-decoration: none; }
 nav { margin-left: auto; }
-#guide, #sound, #rain, #expand, #hover, #reset, .home { padding: .5rem; }
-:is(#rain,#sound,#expand,#hover,#reset,#action,[data-key]) svg {
+#guide, #sound, #rain, #hover, #reset, .home { padding: .5rem; }
+:is(#rain,#sound,#hover,#reset,#action,#courses,[data-key]) svg {
   width: 24px; height: 24px; fill: none; stroke: currentColor;
   stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
 }
@@ -96,14 +91,18 @@ nav { margin-left: auto; }
 }
 #clock { font-size: 1.25rem; color: var(--cyan); }
 #best { color: var(--gold); }
-#courses p { margin-block: .65rem; }
+#courses { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.75rem; }
+#courses > button { justify-content:start; padding-block:1rem; text-align:left; }
+#courses svg { flex:none; }
 #courses #circuit { color: var(--night); background: var(--gold); }
-#square { display:flex; flex-wrap:wrap; gap:.5rem; }
-#courses #square button { flex:1 1 8rem; text-align:center; }
-#courses #plaza { color:var(--cyan); }
+#activities { grid-column:1/-1; display:grid; grid-template-columns:repeat(6,1fr); gap:.5rem; }
+#activities button { position:relative; padding:.6rem 0; min-height:52px; color:var(--cyan); }
+#activities button:hover, #activities button:active { color:var(--night); background:var(--cyan); }
+#activities #courtyard:not(:hover) { color:#ff848e; }
+#activities button.won::after { content:""; position:absolute; top:7px; right:7px; width:8px; height:4px; border:solid #80ffa2; border-width:0 0 2px 2px; transform:rotate(-45deg); }
+@media(max-width:26rem) { #activities { grid-template-columns:repeat(3,1fr); } }
 #route.racing #map { width: clamp(76px, 8vw, 115px); }
 #route.racing #markers { display: none; }
-#route.racing #score { color: var(--cyan); }
 @media (min-width: 58.01rem) {
   #timing { top: max(env(safe-area-inset-top),var(--edge)); display: flex; gap: .85rem; min-height: 44px; }
   #timing :empty { display: none; }
@@ -215,7 +214,7 @@ details p { padding: .25rem .9rem; }
 details > a { display: inline-flex; align-items: center; margin: 0 .9rem; }
 #garage, #options { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .65rem; }
 #vehicle-state:not(:empty) { color: var(--cyan); margin-block: .5rem; }
-#catalog.single > p { display: none; }
+#catalog.single > p, #catalog.single .clip { display: none; }
 #catalog.single summary { display: none; }
 #title { overflow-wrap: anywhere; }
 #catalog.single details { background: transparent; }
@@ -230,7 +229,6 @@ details > a { display: inline-flex; align-items: center; margin: 0 .9rem; }
 }
 #catalog.single :is(a:first-of-type,a:hover) { color: var(--night); background: var(--cyan); }
 #catalog.single p { user-select: text; -webkit-user-select: text; }
-#courses button { display: block; text-align: left; margin-top: .75rem; width: 100%; }
 #help button { margin-block: .3rem; }
 @media (max-width: 58rem) {
   .playing h1 { display: none; }
@@ -394,7 +392,6 @@ body:not(.tactile.road) :is([data-key="Brake"],[data-key="Gas"]) { display:none;
   #clock { font-size: 1.05rem; }
   #route.racing #map { width: 60px; }
   #route.racing { padding: .25rem; }
-  #route.racing #score { font-size: .78rem; }
   .tactile:has(#route.racing) .speed { display:none; }
 }
 @media (max-height: 400px) {
