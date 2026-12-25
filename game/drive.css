@@ -67,7 +67,7 @@ h1 { font-size: clamp(1rem, 2vw, 1.5rem); letter-spacing: -.04em; }
 .home { text-decoration: none; }
 nav { margin-left: auto; }
 #guide, #sound, #rain, #hover, #reset, .home { padding: .5rem; }
-:is(#rain,#sound,#hover,#reset,#action,#courses,#close,[data-key]) svg, #folded-map {
+:is(#options,#hover,#reset,#action,#courses,#close,[data-key]) svg, #folded-map {
   width: 24px; height: 24px; fill: none; stroke: currentColor;
   stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
 }
@@ -91,13 +91,15 @@ nav { margin-left: auto; }
 }
 #clock { font-size: 1.25rem; color: var(--cyan); }
 #best { color: var(--gold); }
-#folded-map, #close svg { display:none; }
-dialog.map { width:min(27rem,94vw); }
+#folded-map, #close .return, .nested #close .dismiss { display:none; }
+.nested #close .return { display:block; }
 dialog.map #title { position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; height:1px; }
-dialog.map :is(#pad-menu,#close span,#close kbd) { display:none; }
-dialog.map #folded-map, dialog.map #close svg { display:block; }
-dialog.map #folded-map { color:var(--cyan); }
-dialog.map #close { padding:.5rem; }
+dialog.map #pad-menu { display:none; }
+dialog.map #folded-map { display:block; color:var(--cyan); }
+#close { padding:.5rem; margin-left:auto; }
+#context { font-size:.93rem; color:var(--mist); text-align:right; margin-left:auto; overflow-wrap:anywhere; }
+#context:empty, [data-input="touch"] #context { display:none; }
+#context:not(:empty) + #close { margin-left:0; }
 #courses { display:grid; grid-template-columns:repeat(4,1fr); gap:.5rem; }
 #courses > button { min-height:56px; padding:.5rem 0; }
 #courses > button svg { width:28px; height:28px; }
@@ -186,7 +188,7 @@ kbd { font: inherit; color: var(--gold); }
 dialog {
   color: var(--ice);
   background: var(--night);
-  width: min(38rem, 94vw);
+  width: min(27rem, 94vw);
   max-height: 90dvh;
   border: 0;
   border-radius: 1rem;
@@ -194,12 +196,13 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog::backdrop { background: #030712af; }
-.bar { position: sticky; z-index: 1; top: 0; padding: 1rem 0; background: var(--night); justify-content: space-between; flex-wrap: wrap; }
+.bar { position:sticky; z-index:1; top:0; padding:1rem 0; background:var(--night); justify-content:space-between; }
 dialog:has(#presentation:not([hidden])) { width: min(60rem, 94vw); }
 #presentation video { display:block; width:100%; height:auto; max-height:54dvh; background:black; border-radius:.5rem; }
 #media-status { color:var(--gold); }
 #media-status:has(button:not([hidden]),span:not(:empty)) { margin-top:.5rem; }
-#help a { display:inline-flex; align-items:center; padding-inline:.75rem; }
+#options a { display:inline-flex; align-items:center; justify-content:center; border-radius:.3rem; color:var(--ice); background:var(--deep); }
+#options a:hover { background:var(--button); }
 @media (max-height: 520px) and (min-width: 32rem) {
   #presentation { display:grid; grid-template-columns: minmax(0,1.5fr) minmax(12rem,1fr); gap:.75rem; }
   #media-status { grid-column:1; }
@@ -211,9 +214,15 @@ dialog h2 { font-size: 1.4rem; }
 dialog #work { display: none; }
 dialog #catalog { margin: 0; }
 dialog :focus { scroll-margin-block: 6rem 1rem; }
+dialog :is(button,a,video):focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
 p, dd { color: var(--mist); }
-dl { display: grid; grid-template-columns: 2fr 3fr; gap: .6rem; }
-dd { margin: 0; }
+#shortcuts { display:grid; grid-template-columns:1fr 1fr; margin:0; overflow-wrap:anywhere; }
+#shortcuts :is(dt,dd) { margin:0; padding:.32rem 0; border-top:1px solid #153154; }
+#shortcuts dd { text-align:right; color:var(--cyan); }
+#shortcuts dd :is(span,b,kbd:not([data-pad])) { display:none; }
+[data-input="keyboard"] #shortcuts dd kbd:not([data-pad]),
+[data-input="touch"] #shortcuts dd span,
+body[data-pad]:not([data-pad=""]) #shortcuts dd b { display:inline; }
 details { margin-top: .5rem; background: var(--deep); border-radius: .5rem; }
 summary { padding: .75rem; }
 :is(summary,#title) :is(img,svg) { vertical-align: middle; width: 2rem; height: 2rem; margin-right: .65rem; }
@@ -221,7 +230,22 @@ summary { padding: .75rem; }
 details[open] { padding-bottom: .75rem; }
 details p { padding: .25rem .9rem; }
 details > a { display: inline-flex; align-items: center; margin: 0 .9rem; }
-#garage, #options { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .65rem; }
+details a[href$="/releases/latest"]::before {
+  content:""; width:1rem; height:1rem; margin-right:.45rem; flex:none;
+  background:currentColor;
+  clip-path:polygon(44% 0,56% 0,56% 52%,78% 32%,86% 42%,50% 77%,14% 42%,22% 32%,44% 52%,44% 0,0 0,0 88%,100% 88%,100% 100%,0 100%,0 0);
+}
+#options, #garage { display:grid; gap:.5rem; }
+#options { grid-template-columns:repeat(5,minmax(44px,1fr)); }
+#options button { min-height:50px; padding:.4rem; }
+#rain:disabled { display:none; }
+#garage { margin-top:.8rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#garage button { padding:.65rem .35rem; overflow-wrap:anywhere; }
+@media (max-width:22rem) {
+  dialog { padding-inline:12px; }
+  #options { gap:6px; }
+  dialog h2 { font-size:1.15rem; }
+}
 #vehicle-state:not(:empty) { color: var(--cyan); margin-block: .5rem; }
 #catalog.single > p, #catalog.single .clip { display: none; }
 #catalog.single summary { display: none; }
@@ -238,7 +262,6 @@ details > a { display: inline-flex; align-items: center; margin: 0 .9rem; }
 }
 #catalog.single :is(a:first-of-type,a:hover) { color: var(--night); background: var(--cyan); }
 #catalog.single p { user-select: text; -webkit-user-select: text; }
-#help button { margin-block: .3rem; }
 @media (max-width: 58rem) {
   .playing h1 { display: none; }
   #dash, #route { top: calc(max(env(safe-area-inset-top), var(--edge)) + 56px); bottom: auto; }
@@ -413,7 +436,8 @@ body:not(.tactile.road) :is([data-key="Brake"],[data-key="Gas"]) { display:none;
   .tactile #route { padding: .25rem .45rem; font-size: .875rem; }
   .tactile #map { width: 58px; }
 }
-#pad-menu { display:flex; align-items:center; gap:.5rem; margin-bottom:.75rem; color:var(--mist); }
+#pad-menu { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin-top:.9rem; color:var(--mist); font-size:.875rem; }
+#pad-menu kbd[data-pad="1"], #mute-hint { margin-left:auto; }
 body[data-pad]:not([data-pad=""]) #touch {
   position: fixed; display: flex; align-items: center; gap: .5rem; z-index: 1;
   right: max(var(--edge),env(safe-area-inset-right));

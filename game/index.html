@@ -78,14 +78,14 @@
         <summary><img src="../art/stolas.webp" loading="lazy" alt="">Stolas Captions</summary>
         <p>Live English and Spanish captions that run on your PC.</p>
         <a href="https://github.com/JUANES545/stolas-captions">GitHub</a>
-        <a href="https://github.com/JUANES545/stolas-captions/releases/latest">Windows download</a>
+        <a href="https://github.com/JUANES545/stolas-captions/releases/latest" aria-label="Windows download">Windows</a>
         <a class="clip" href="media/stolas.mp4">Watch video</a>
       </details>
       <details id="superior" data-x="-49" data-z="0" data-sign="Superior" data-color="#08ffd0">
         <summary><img src="../art/superior.webp" loading="lazy" alt="">Superior Controller</summary>
         <p>Turn an Android phone into a Bluetooth gamepad.</p>
         <a href="https://github.com/JUANES545/Superior-Controller">GitHub</a>
-        <a href="https://github.com/JUANES545/Superior-Controller/releases/latest">Android download</a>
+        <a href="https://github.com/JUANES545/Superior-Controller/releases/latest" aria-label="Android download">Android</a>
         <a class="clip" href="media/superior.mp4">Watch video</a>
       </details>
       <details id="amon" data-x="-49" data-z="-54" data-sign="Amon" data-color="#e963ff">
@@ -94,7 +94,7 @@
         <a href="https://github.com/JUANES545/amon-view">GitHub</a>
         <a href="https://juanes545.github.io/amon-view/">Website</a>
         <a href="https://juanes545.github.io/amon-view/demo.html">Demo</a>
-        <a href="https://github.com/JUANES545/amon-view/releases/latest">Windows download</a>
+        <a href="https://github.com/JUANES545/amon-view/releases/latest" aria-label="Windows download">Windows</a>
         <a class="clip" href="media/amon.mp4">Watch video</a>
       </details>
       <details id="deck" data-x="0" data-z="-54" data-sign="DeckBridge" data-color="#19e8ff">
@@ -102,7 +102,7 @@
         <p>Control desktop shortcuts and playback from Android.</p>
         <a href="https://github.com/JUANES545/DeckBridge">GitHub</a>
         <a href="../#bridge">Try controls</a>
-        <a href="https://github.com/JUANES545/DeckBridge/releases/latest">Android download</a>
+        <a href="https://github.com/JUANES545/DeckBridge/releases/latest" aria-label="Android download">Android</a>
         <a class="clip" href="media/deck.mp4">Watch video</a>
       </details>
       <details id="agent" data-x="40" data-z="-54" data-sign="Agent" data-color="#558fff">
@@ -110,7 +110,7 @@
         <p>Edit decks and manage paired devices on Windows and macOS.</p>
         <a href="https://github.com/JUANES545/DeckBridgeAgent">GitHub</a>
         <a href="../#bridge">Try controls</a>
-        <a href="https://github.com/JUANES545/DeckBridgeAgent/releases/latest">Windows and Mac downloads</a>
+        <a href="https://github.com/JUANES545/DeckBridgeAgent/releases/latest" aria-label="Windows / Mac downloads">Windows / Mac</a>
         <a class="clip" href="media/deck.mp4">Watch video</a>
       </details>
     </section>
@@ -118,44 +118,50 @@
       <div class="bar">
         <h2 id="title">Paused</h2>
         <svg id="folded-map" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3V6Zm7-3v15m6-12v15"/></svg>
-        <button id="close"><kbd data-pad="1" hidden></kbd><span>Resume</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+        <span id="context" aria-hidden="true"></span>
+        <button id="close" title="Resume" aria-label="Resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dismiss" d="M5 5l14 14M5 19 19 5"/><path class="return" d="M20 12H4m7-7-7 7 7 7"/></svg></button>
       </div>
-      <div id="pad-menu" hidden><kbd data-pad="0"></kbd> Select <kbd data-pad="1"></kbd> Back</div>
       <div id="help" hidden>
         <div id="options">
-          <button id="restore" hidden>Return to night</button>
-          <button id="rain" title="Rain (V)" aria-label="Rain" aria-pressed="true">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14a4 4 0 0 1-.2-8 6 6 0 0 1 11.4 1 3.5 3.5 0 1 1 .3 7"/><path class="on" d="m9 13-2 5m7-5-3 8m7-5-2 5"/><path class="off" d="m3 3 18 18"/></svg>
-            Rain
+          <button id="trials" title="Map" aria-label="Map">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3V6Zm7-3v15m6-12v15"/></svg>
           </button>
+          <button id="bindings" title="Controls" aria-label="Controls" aria-controls="shortcuts">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h10q3 0 4 5l1 6q0 5-5-1l-1-1H8l-1 1q-5 6-5 1l1-6q1-5 4-5ZM6 11h4M8 9v4m7-1h.2m2-2h.2"/></svg>
+          </button>
+          <a id="contact" href="../#contact" title="Contact" aria-label="Contact">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg>
+          </a>
           <button id="sound" aria-label="Sound" aria-pressed="false" title="Enable sound">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
-            Sound
+          </button>
+          <button id="restore" hidden title="Return to night" aria-label="Return to night">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15A9 9 0 0 1 9 3a9 9 0 1 0 12 12ZM17 3v6m-3-3h6"/></svg>
+          </button>
+          <button id="rain" title="Rain" aria-label="Rain" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14a4 4 0 0 1-.2-8 6 6 0 0 1 11.4 1 3.5 3.5 0 1 1 .3 7"/><path class="on" d="m9 13-2 5m7-5-3 8m7-5-2 5"/><path class="off" d="m3 3 18 18"/></svg>
           </button>
         </div>
         <div id="garage" role="group" aria-label="Vehicle">
-          <button id="gt" aria-pressed="true">Cóndor GT</button>
-          <button id="classic" aria-pressed="false">Classic DeLorean</button>
+          <button id="gt" title="Cóndor GT" aria-label="Cóndor GT" aria-pressed="true">Cóndor GT</button>
+          <button id="classic" title="Classic DeLorean" aria-label="Classic DeLorean" aria-pressed="false">DeLorean</button>
         </div>
         <p id="vehicle-state" role="status"></p>
-        <button id="trials">Explore map</button>
-        <a href="../#contact">Contact</a>
-        <button id="bindings" aria-expanded="false" aria-controls="shortcuts">Controls</button>
-        <dl id="shortcuts" hidden>
-          <dt>Hover</dt><dd>Point the stick where you want to go on screen.</dd>
-          <dt>Wheels</dt><dd>Slide to steer. Hold the chevrons to drive or the down arrow to brake and reverse.</dd>
-          <dt>Turbo</dt><dd>On wheels, hold the bolt, Shift or RB/R1 to launch. Braking takes priority. In hover, steer or accelerate first.</dd>
-          <dt>Drive / steer</dt><dd>WASD, arrows or left stick</dd>
-          <dt>Gas / brake</dt><dd>W / S <kbd data-pad="7" hidden></kbd> <kbd data-pad="6" hidden></kbd></dd>
-          <dt>Visit / retry</dt><dd>Tap a nearby circle or press Enter <kbd data-pad="0" hidden></kbd></dd>
-          <dt>Hover / land</dt><dd>H <kbd data-pad="3" hidden></kbd></dd>
-          <dt>Jump / turbo</dt><dd>Space / Shift <kbd data-pad="2" hidden></kbd> <kbd data-pad="5" hidden></kbd></dd>
-          <dt>Recover</dt><dd>R <kbd data-pad="8" hidden></kbd></dd>
-          <dt>Map</dt><dd>M <kbd data-pad="11" hidden></kbd></dd>
-          <dt>Rain</dt><dd>V <kbd data-pad="10" hidden></kbd></dd>
-          <dt>Pause / resume</dt><dd>P or Esc <kbd data-pad="9" hidden></kbd></dd>
-        </dl>
       </div>
+      <dl id="shortcuts" hidden>
+        <dt>Drive</dt><dd><kbd>WASD / ↑↓←→</kbd><span>Stick / slide</span><b>Left stick</b></dd>
+        <dt>Gas / brake</dt><dd><kbd>W / S</kbd><span>Pedals</span><kbd data-pad="7" hidden></kbd> <kbd data-pad="6" hidden></kbd></dd>
+        <dt>Turbo</dt><dd><kbd>Shift</kbd><span>Bolt</span><kbd data-pad="5" hidden></kbd></dd>
+        <dt>Jump</dt><dd><kbd>Space</kbd><span>Up arrow</span><kbd data-pad="2" hidden></kbd></dd>
+        <dt>Hover / land</dt><dd><kbd>H</kbd><span>Car</span><kbd data-pad="3" hidden></kbd></dd>
+        <dt>Recover</dt><dd><kbd>R</kbd><span>Reset</span><kbd data-pad="8" hidden></kbd></dd>
+        <dt>Map</dt><dd><kbd>M</kbd><span>Minimap</span><kbd data-pad="11" hidden></kbd></dd>
+        <dt>Rain</dt><dd><kbd>V</kbd><span>Cloud</span><kbd data-pad="10" hidden></kbd></dd>
+        <dt>Pause</dt><dd><kbd>P / Esc</kbd><span>Pause</span><kbd data-pad="9" hidden></kbd></dd>
+        <dt>Visit / select</dt><dd><kbd>Enter</kbd><span>Tap circle</span><kbd data-pad="0" hidden></kbd></dd>
+        <dt>Back</dt><dd><kbd>Esc</kbd><span>Close</span><kbd data-pad="1" hidden></kbd></dd>
+        <dt>Video sound</dt><dd><kbd>M</kbd><span>Speaker</span><kbd data-pad="2" hidden></kbd></dd>
+      </dl>
       <div id="courses" hidden>
         <button id="city-return" aria-label="Bogotá" title="Bogotá"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V9h5v12m0 0V4h7v17m0-10h4v10M12 4V1m0 7h1m-1 4h1m-1 4h1"/></svg></button>
         <button id="circuit" aria-label="Andes Circuit" title="Andes Circuit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3h16v12H4M4 9h16M9 3v12m6-12v12"/><path fill="currentColor" d="M4 3h5v6H4zm5 6h6v6H9zm6-6h5v6h-5z"/></svg></button>
@@ -171,9 +177,10 @@
         </div>
       </div>
       <div id="presentation" hidden>
-        <video controls playsinline muted preload="none" width="960" height="540" aria-labelledby="title"></video>
-        <div id="media-status" role="status"><button id="play" hidden>Play video</button><span></span></div>
+        <video controls playsinline muted preload="none" width="960" height="540" aria-labelledby="title" title="Video"></video>
+        <div id="media-status" role="status"><button id="play" title="Play video" aria-label="Play video" hidden>Play video</button><span></span></div>
       </div>
+      <div id="pad-menu" hidden><kbd data-pad="0"></kbd><span id="confirm">Select</span><kbd data-pad="1"></kbd>Back<span id="mute-hint" hidden><kbd data-pad="2"></kbd> Sound</span></div>
     </dialog>
   </main>
 </body>

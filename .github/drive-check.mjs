@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 
@@ -523,7 +523,7 @@ async function displayChecks() {
   await press('m');
   assert.equal((await page.locator('#courses').innerText()).trim(),'');
   assert(await page.getByRole('button',{name:'Close map'}).isVisible());
-  assert(await page.locator('#close span').isHidden());
+  assert.equal((await page.locator('#close').innerText()).trim(),'');
   assert(await page.locator('#courses button').evaluateAll(nodes=>nodes.every(node=>
     node.title && node.getAttribute('aria-label').startsWith(node.title) && node.querySelector('svg'))));
   assert.equal(await page.locator('#courses button:visible').count(),10);
@@ -537,6 +537,8 @@ async function displayChecks() {
   await page.locator('#bindings').focus();
   await press('Enter');
   await page.locator('#shortcuts').waitFor();
+  await press('Escape');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'bindings');
   await press('Escape');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'city');
 }
@@ -588,7 +590,7 @@ async function inputChecks(cdp) {
     await shot(`pad-${type}`);
     await button(9);
     await page.locator('dialog').waitFor();
-    assert.deepEqual(await page.locator('#pad-menu kbd').allTextContents(),[select,back]);
+    assert.deepEqual(await page.locator('#pad-menu kbd:visible').allTextContents(),[select,back]);
     await button(13);
     assert.equal(await page.evaluate(()=>document.activeElement.id),'rain');
     await button(0);
@@ -1053,6 +1055,200 @@ async function visitSuite() {
   await page.close();
 }
 
+async function measureIdle(path) {
+  page=await browser.newPage({viewport:{width:960,height:600},colorScheme:'dark'});
+  await page.addInitScript(()=>{
+    const read=navigator.getGamepads.bind(navigator);
+    window.polls=0;
+    Object.defineProperty(navigator,'getGamepads',{value:()=>{ window.polls++; return read(); }});
+  });
+  await page.goto(url.replace('/studio/',`/${path}/`));
+  await page.locator('#route').waitFor();
+  const measure=()=>page.evaluate(async()=>{
+    const mutations={};
+    const observer=new MutationObserver(list=>{
+      for (const change of list) {
+        const key=change.target.id || change.target.parentElement.id;
+        mutations[key]=(mutations[key]||0)+1;
+      }
+    });
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    await frame(); await frame();
+    observer.observe(document.querySelector('#hud'),{attributes:true,childList:true,characterData:true,subtree:true});
+    const start=performance.now(), polls=window.polls;
+    for (let i=0;i<20;i++) await frame();
+    observer.disconnect();
+    return {frames:20,elapsed:Math.round(performance.now()-start),polls:window.polls-polls,mutations};
+  });
+  const plaza=await measure();
+  await press('m');
+  await click('#circuit');
+  await page.locator('#timing').waitFor();
+  const grid=await measure();
+  await page.close();
+  return {plaza,grid};
+}
+
+async function menus() {
+  if (existsSync('baseline/game/index.html')) metrics.baseline=await measureIdle('baseline');
+  metrics.idle=await measureIdle('studio');
+  console.log('Idle comparison',JSON.stringify(metrics));
+  for (const sample of Object.values(metrics.idle)) {
+    assert.deepEqual(sample.mutations,{});
+    assert(sample.polls<sample.frames);
+  }
+  await open(1280,800);
+  const focused=async id=>assert.equal(await page.evaluate(()=>document.activeElement.id),id);
+  const move=async (key,id)=>{await press(key);await focused(id);};
+  await press('p');
+  const paused=(await state()).time;
+  await shot('desktop-pause');
+  await access('pause');
+  await move('ArrowDown','rain');
+  await move('ArrowLeft','sound');
+  await move('ArrowDown','classic');
+  await press('Space');
+  await page.locator('#classic[aria-pressed="true"]').waitFor();
+  await move('ArrowLeft','gt');
+  await press('Enter');
+  await page.locator('#gt[aria-pressed="true"]').waitFor();
+  await move('ArrowUp','bindings');
+  await press('Space');
+  await page.locator('#shortcuts').waitFor();
+  assert.equal(await page.locator('#shortcuts kbd:visible').count(),12);
+  assert.equal(await page.locator('#shortcuts span:visible,#shortcuts b:visible').count(),0);
+  await shot('keyboard-guide');
+  await access('keyboard-guide');
+  await move('Escape','bindings');
+  await move('Shift+Tab','trials');
+  await press('Enter');
+  await move('Tab','city-return');
+  await move('ArrowRight','circuit');
+  await move('ArrowRight','plaza');
+  await move('ArrowRight','monument');
+  await move('ArrowDown','rebuild');
+  await move('ArrowLeft','courtyard');
+  await move('ArrowRight','rebuild');
+  await move('ArrowUp','monument');
+  await shot('desktop-destinations');
+  assert.equal((await state()).time,paused);
+  await move('Escape','trials');
+  await move('Escape','city');
+
+  await page.evaluate(()=>{
+    window.menuPads=[];
+    window.menuPolls=0;
+    Object.defineProperty(navigator,'getGamepads',{value:()=>{window.menuPolls++;return window.menuPads;}});
+    window.attach=id=>{
+      const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+      window.menuPads[0]={id,buttons,axes:[0,0],index:0,connected:true,mapping:'standard'};
+      dispatchEvent(new Event('gamepadconnected'));
+    };
+  });
+  const setPad=async (button=-1,x=0,y=0)=>{
+    const before=await page.evaluate(([button,x,y])=>{
+      const pad=window.menuPads[0];
+      pad.buttons.forEach((b,i)=>{b.pressed=i===button;});
+      pad.axes=[x,y];
+      return window.menuPolls;
+    },[button,x,y]);
+    await page.waitForFunction(before=>window.menuPolls>before,before);
+  };
+  const tap=async (index,id)=>{
+    await setPad(index);
+    await setPad();
+    if (id) await focused(id);
+  };
+  for (const [name,type,gas,back] of [['Xbox','xbox','RT','B'],['DualSense','playstation','R2','○'],['Controller','generic','8','2']]) {
+    console.log('Menu controls',type);
+    await press('p');
+    await page.evaluate(id=>window.attach(id),name);
+    await page.waitForFunction(t=>window.readDrive().device===t,type);
+    await setPad();
+    await focused('close');
+    const start=await state();
+    await setPad(-1,0,.34);
+    await focused('close');
+    await setPad(-1,0,.93);
+    await focused('rain');
+    await setPad();
+    await tap(14,'sound');
+    await tap(13,'classic');
+    await tap(0,'classic');
+    await page.locator('#classic[aria-pressed="true"]').waitFor();
+    await tap(14,'gt');
+    await tap(0,'gt');
+    await tap(12,'bindings');
+    await tap(0,'close');
+    assert.equal(await page.locator('#shortcuts [data-pad="7"]').innerText(),gas);
+    assert.equal(await page.locator('#shortcuts [data-pad="1"]').innerText(),back);
+    assert.equal(await page.locator('#shortcuts kbd:not([data-pad]):visible,#shortcuts span:visible').count(),0);
+    await shot(`guide-${type}`);
+    await tap(1,'bindings');
+    await tap(14,'trials');
+    await tap(0,'close');
+    await tap(13,'monument');
+    await setPad(-1,-.95,0);
+    await focused('plaza');
+    await wait(()=>document.activeElement.id==='city-return');
+    await setPad();
+    await tap(15,'circuit');
+    await tap(15,'plaza');
+    assert.equal((await state()).time,start.time);
+    await move('ArrowLeft','circuit');
+    assert.equal((await state()).device,'keyboard');
+    await tap(15,'plaza');
+    assert.equal((await state()).device,type);
+    await tap(0,'city');
+    await wait(()=>window.readDrive().zone==='plaza');
+    await tap(11,'close');
+    await tap(13,'monument');
+    await tap(0);
+    await wait(()=>window.readDrive().inspect);
+    await tap(1);
+    await wait(()=>!window.readDrive().inspect);
+    await tap(11,'close');
+    await tap(13,'monument');
+    await tap(13,'rebuild');
+    await tap(14,'courtyard');
+    await tap(14,'crates');
+    await tap(14,'ramp');
+    await tap(14,'football');
+    await tap(0);
+    await wait(()=>window.readDrive().zone==='football');
+    await tap(0);
+    assert.equal((await state()).speed,0);
+    await tap(9,'close');
+    await tap(13,'rain');
+    await page.evaluate(()=>{
+      const gamepad=window.menuPads.pop();
+      dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad}));
+    });
+    await focused('rain');
+    assert.equal((await state()).device,'keyboard');
+    await move('Escape','city');
+  }
+  await page.close();
+
+  await open(320,568,{hasTouch:true,isMobile:true});
+  await page.locator('#guide').tap();
+  await reflow();
+  await shot('small-pause');
+  await page.locator('#bindings').tap();
+  assert.equal(await page.locator('#shortcuts span:visible').count(),12);
+  assert.equal(await page.locator('#shortcuts kbd:visible,#shortcuts b:visible').count(),0);
+  await reflow();
+  await shot('small-controls');
+  await page.locator('#close').tap();
+  await page.locator('#trials').tap();
+  await reflow();
+  await shot('small-map');
+  await page.locator('#close').tap();
+  await page.locator('#close').tap();
+  await wait(()=>!document.querySelector('dialog').open);
+  await page.close();
+}
+
 async function driveSuite() {
   await open(1440,900);
   await captureScene('arrival');
@@ -1442,6 +1638,7 @@ async function mobileSuite() {
 }
 
 try {
+  if (!suite || suite==='menus') await menus();
   if (!suite || suite==='discovery') await visitSuite();
   if (!suite || suite==='touch') await mobileSuite();
   if (!suite || suite==='drive') await driveSuite();

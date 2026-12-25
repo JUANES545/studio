@@ -2,6 +2,7 @@
 export function sound(button) {
   let context, motor, volume, tone, envelope, mix, filter, noise, rain, rush;
   let enabled = false, paused = false, airborne = false, boost = false;
+  let idleHover, idleRain;
   function voice(type) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -91,6 +92,10 @@ export function sound(button) {
   }
   function update(car,raining,load) {
     if (!enabled || paused) return;
+    const idle=!load && !car.turbo && car.speed<.01 && (car.contact || car.wheelContact);
+    if (idle && car.hover===idleHover && raining===idleRain) return;
+    idleHover=idle ? car.hover : undefined;
+    idleRain=raining;
     const now = context.currentTime;
     const speed = Math.min(1,car.speed/36);
     const acceleration=Math.abs(load);

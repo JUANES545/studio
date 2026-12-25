@@ -1,7 +1,7 @@
 name: Cordillera Drive
 on:
   push:
-    branches: [feature/portfolio-drive, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, feature/adaptive-drive, feature/juanes-plaza, feature/drive-discovery, develop, master]
+    branches: [feature/portfolio-drive, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, feature/adaptive-drive, feature/juanes-plaza, feature/drive-discovery, feature/compact-controls, develop, master]
   pull_request:
     branches: [develop, master]
     paths: ['game/**', 'vendor/**', 'art/**', '.github/drive-check.mjs', '.github/workflows/drive.yml']
@@ -14,13 +14,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [drive, discovery, touch]
+        suite: [drive, discovery, touch, menus]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           path: studio
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.suite == 'menus' && github.ref == 'refs/heads/feature/compact-controls'
+        with:
+          ref: a81143ff3f032f1341ca50f4b386c50540884e89
+          path: baseline
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:

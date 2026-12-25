@@ -23,7 +23,7 @@ export function glyphs(type) {
 export function controller(onInput,action) {
   const states=new Map();
   const output={x:0,up:0,pedal:0,turbo:false};
-  let active, connected=false;
+  let active, connected=false, scanAt=0;
   function neutral() {
     output.x=output.up=output.pedal=0;
     output.turbo=false;
@@ -41,8 +41,10 @@ export function controller(onInput,action) {
     }
     connected=states.size>0;
   }
-  function poll(road) {
+  function poll(road,menu,now) {
+    if (!connected && now<scanAt) return null;
     const pads=navigator.getGamepads?.();
+    scanAt=now+500;
     if (!pads) return;
     for (const index of states.keys()) {
       const p=pads[index];
@@ -53,7 +55,7 @@ export function controller(onInput,action) {
       if (pad?.mapping!=='standard' || pad.connected===false || pad.buttons.length<16 || pad.axes.length<2) continue;
       let state=states.get(index);
       if (!state) {
-        state={id:pad.id,type:family(pad.id),locked:true,mask:0,x:0,y:0,trigger:0};
+        state={id:pad.id,type:family(pad.id),locked:true,mask:0,x:0,y:0,trigger:0,direction:0};
         states.set(index,state);
         connected=true;
         if (active===undefined) {
@@ -70,6 +72,10 @@ export function controller(onInput,action) {
       const pedal=Math.abs(trigger)>.08 ? trigger : 0;
       const pressed=mask&~state.mask;
       state.mask=mask;
+      const dpad=mask&0xf000;
+      const direction=!menu ? 0 : dpad || (Math.max(Math.abs(x),Math.abs(y))>.55
+        ? 1<<(Math.abs(x)>Math.abs(y) ? (x<0?14:15) : (y>0?12:13)) : 0);
+      if (!direction) state.direction=0;
       if (!mask && !scale && !pedal) {
         state.locked=false;
         state.x=state.y=state.trigger=0;
@@ -77,7 +83,8 @@ export function controller(onInput,action) {
         continue;
       }
       if (state.locked) continue;
-      const moved=Math.abs(x*scale-state.x)+Math.abs(y*scale-state.y)+Math.abs(pedal-state.trigger)>.045;
+      const moved=menu ? direction && direction!==state.direction :
+        Math.abs(x*scale-state.x)+Math.abs(y*scale-state.y)+Math.abs(pedal-state.trigger)>.045;
       if (pressed || moved) {
         state.x=x*scale;
         state.y=y*scale;
@@ -90,9 +97,15 @@ export function controller(onInput,action) {
       output.up=y*scale;
       output.pedal=pedal;
       output.turbo=buttons[5].pressed;
-      if (pressed) action(pressed);
+      if (menu && direction && !(pressed&0xfff)) {
+        if (direction!==state.direction || now>=state.repeatAt) {
+          state.repeatAt=now+(direction===state.direction ? 155 : 380);
+          state.direction=direction;
+          action(direction);
+        }
+      } else if (pressed) action(pressed);
     }
     return connected ? output : null;
   }
-  return {poll,clear,disconnect};
+  return {poll,clear,disconnect,connect(){scanAt=0;}};
 }

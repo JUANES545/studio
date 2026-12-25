@@ -545,6 +545,7 @@ export function createCity(canvas, context, sim, stops) {
   const buildings = [...stops,...blocks].map((s,i) => landmark(s,sim.walls[i],scene));
   const palms = gardens(scene,random,sim.walls);
   const scenery = [...buildings,...palms];
+  let previousX, previousZ, previousDistance;
   const toys = sports(scene,sim.bodies);
   const vehicle = coupe(scene);
   const pass = mountainPass(scene);
@@ -673,12 +674,16 @@ export function createCity(canvas, context, sim, stops) {
     const aim = portrait ? 1.5 : 1.74;
     const arrival=portrait ? 0 : Math.max(0,1-Math.hypot(car.x,car.z-10)/9)*parked;
     camera.lookAt(focus.x-1.77*arrival,focus.y+aim*parked*dist,focus.z-1.5+1.38*arrival);
-    // Cut away only foreground roofs and palms crossing the sightline to the coupe.
-    const facingSquare=Math.abs(car.x)<16.5 && car.z>=signZ-6 && car.z<39;
-    for (const group of scenery) {
-      const x = group.position.x-car.x, z = group.position.z-car.z;
-      group.visible = car.x<105 && !(facingSquare && group.position.z>signZ+8) &&
-        (x+z < 0 || Math.abs(x-.92*z) > (buildings.includes(group)?11:4) || x+z > 23*dist);
+    if (car.x!==previousX || car.z!==previousZ || dist!==previousDistance) {
+      // Cut away only foreground roofs and palms crossing the sightline to the coupe.
+      const facingSquare=Math.abs(car.x)<16.5 && car.z>=signZ-6 && car.z<39;
+      for (let i=0;i<scenery.length;i++) {
+        const group=scenery[i];
+        const x=group.position.x-car.x, z=group.position.z-car.z;
+        group.visible=car.x<105 && !(facingSquare && group.position.z>signZ+8) &&
+          (x+z<0 || Math.abs(x-.92*z)>(i<buildings.length ? 11 : 4) || x+z>23*dist);
+      }
+      previousX=car.x; previousZ=car.z; previousDistance=dist;
     }
     plazaView(camera,car,inspect);
     renderer.render(scene,camera);
