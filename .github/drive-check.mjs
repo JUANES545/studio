@@ -296,7 +296,7 @@ try {
   await wait(() => !window.readDrive().hover && window.readDrive().y===0);
   await shot('landed');
   await page.keyboard.down('d');
-  await wait(() => window.readDrive().angle>2.13);
+  await wait(() => window.readDrive().angle>1.53);
   await page.keyboard.up('d');
   await shot('front');
   await closeUp('front-close');
@@ -340,7 +340,8 @@ try {
     await click(`#${id} summary`);
     assert.equal(await page.locator('#catalog details:visible').count(),1);
     assert(await page.locator(`#${id} a[href^="https://github.com/"]`).first().isVisible());
-    assert.equal(await page.locator(`#${id} summary :is(img,svg)`).count(),1);
+    assert.equal(await page.locator('#title :is(img,svg)').count(),1);
+    assert.equal(await page.locator('#title').textContent(),await page.locator(`#${id} summary`).textContent());
     assert((await page.locator(`#${id} p`).innerText()).length<90);
     if (id==='amon' || id==='solventa-web') await shot(`${id}-card`);
     await click(`#${id} button`);
@@ -388,6 +389,8 @@ try {
       await shot('gol');
       await press('r');
       await page.locator('#goal').waitFor({state:'hidden'});
+      assert.equal((await state()).hits,0);
+      assert.equal((await state()).speed,0);
       await page.keyboard.down('w');
       await wait(() => window.readDrive().goals===2);
       await page.keyboard.up('w');
@@ -441,7 +444,17 @@ try {
   await page.locator('#projects').tap();
   await page.locator('#game summary').tap();
   assert.equal(await page.locator('#catalog details:visible').count(),1);
-  assert.equal(await page.locator('#game p').evaluate(el=>getComputedStyle(el).userSelect),'auto');
+  await page.locator('#title').tap();
+  assert(await page.locator('#game[open] p').isVisible());
+  const text = await page.locator('#game p').boundingBox();
+  await page.mouse.move(text.x+2,text.y+10);
+  await page.mouse.down();
+  await page.mouse.move(text.x+125,text.y+10,{steps:6});
+  await page.mouse.up();
+  assert.match(await page.evaluate(()=>getSelection().toString()),/xplore/);
+  await page.evaluate(()=>getSelection().removeAllRanges());
+  assert(await page.locator('#hud button, header button, #game > a').evaluateAll(buttons =>
+    buttons.every(el=>getComputedStyle(el).userSelect==='none')));
   await shot('phone-index');
   await reflow();
   await page.locator('#all').tap();

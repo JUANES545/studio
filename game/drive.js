@@ -89,10 +89,11 @@ function panel(which, title, stop) {
   clearInput();
   audio.pause(true);
   for (const element of panels) element.hidden = element.id !== which;
-  $('#title').textContent = title;
+  if (stop) $('#title').replaceChildren(...[...stop.querySelector('summary').childNodes].map(node=>node.cloneNode(true)));
+  else $('#title').textContent = title;
+  $('#all').hidden = !stop;
   if (which === 'list') {
     catalog.classList.toggle('single',Boolean(stop));
-    $('#all').hidden = !stop;
     for (const item of stops) {
       item.hidden = Boolean(stop && item!==stop);
       item.open = item === stop;
@@ -300,8 +301,7 @@ function bind() {
     marker(stop);
     listen(stop.querySelector('summary'),'click',event => {
       event.preventDefault();
-      if (stop.open) actions.KeyI();
-      else panel('list','Project',stop);
+      panel('list','Project',stop);
     });
     const b = document.createElement('button');
     b.textContent = 'Park here';
@@ -457,7 +457,7 @@ async function start() {
   city = createCity(canvas,context,sim,stops);
   listen(canvas,'webglcontextlost',() => fallback('Graphics interrupted. Reload to drive again.'));
   bind();
-  $('#list').append(catalog);
+  $('#list').prepend(catalog);
   $('#fallback').hidden = true;
   $('nav').hidden = $('#hud').hidden = false;
   document.body.classList.add('playing');

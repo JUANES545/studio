@@ -63,7 +63,7 @@ function circuit(original) {
 
 function propulsion({pivot,wheels,material}) {
   const light = model(), glow = halos();
-  const rim = new T.TorusGeometry(.464,.024,4,28);
+  const rim = new T.TorusGeometry(material ? .464 : .5,.024,4,24);
   for (const {wheel} of wheels) {
     const {x,z} = wheel.position;
     for (const y of [.02,.27]) light.shape(rim,y>.1 ? 0x28faff : 0x1297ff,x,y,z,1,1,1,Math.PI/2);
