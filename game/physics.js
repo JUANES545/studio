@@ -223,13 +223,35 @@ export function simulation(stops) {
   }
 
   const axes=['x','z'];
-  function step(dt, input) {
-    time += dt;
+  function drive(dt,input) {
     const { gas, turn, turbo } = input;
     car.turbo = turbo && gas > 0 && car.grounded;
-    car.steer = decay(car.steer, turn, 10, dt);
+    if (car.hover && input.absolute) {
+      const difference=input.heading-car.angle;
+      const error=Math.atan2(Math.sin(difference),Math.cos(difference));
+      const rotation=gas ? clamp(error*10,-7,7) : 0;
+      car.yawRate=rotation;
+      car.steer=decay(car.steer,rotation/7,12,dt);
+      car.angle+=rotation*dt;
+      const speed=gas*(car.turbo ? 36 : 23);
+      car.brake=!gas && car.speed>2;
+      if (car.grounded) {
+        const response=gas ? 5.5 : 6.25;
+        car.vx=decay(car.vx,speed*Math.sin(input.heading),response,dt);
+        car.vz=decay(car.vz,-speed*Math.cos(input.heading),response,dt);
+      } else {
+        car.vx*=Math.exp(-.2*dt);
+        car.vz*=Math.exp(-.2*dt);
+      }
+      return;
+    }
+    const road=!car.hover && input.analog;
+    const steering=road ? turn*(.55+.45*Math.abs(turn))/(1+car.speed*.021) : turn;
+    car.steer = decay(car.steer, steering, road ? 13 : 10, dt);
+    const longitudinal=car.vx*Math.sin(car.angle)-car.vz*Math.cos(car.angle);
+    const reversing=road ? longitudinal<-.4 || (Math.abs(longitudinal)<=.4 && gas<0) : gas<0;
     // Torque still turns the chassis in free flight, but cannot redirect its momentum.
-    const torque = 28000*car.steer*(gas < 0 ? -1 : 1);
+    const torque = 28000*car.steer*(reversing ? -1 : 1);
     car.yawRate += (torque/2400 - 5*car.yawRate)*dt;
     car.angle += car.yawRate*dt;
     const fx = Math.sin(car.angle), fz = -Math.cos(car.angle);
@@ -238,11 +260,17 @@ export function simulation(stops) {
     const grip = car.grounded ? (car.hover ? 2 : 9) : 0;
     const slide = (car.vx * -fz + car.vz * fx) * Math.exp(-dt * (drag+grip));
     car.brake = car.grounded && (gas < 0 || (gas === 0 && forward > 2));
-    const thrust = car.grounded ? 35000/1000*gas*(car.turbo ? 2.5 : 1) : 0;
+    const braking=road && forward*gas<0;
+    const thrust = car.grounded ? 35000/1000*gas*(braking ? 1.6 : car.turbo ? 2.5 : 1) : 0;
     forward = (forward+thrust*dt)*Math.exp(-dt*drag);
     if (car.grounded) forward = clamp(forward,-12,36);
     car.vx = forward * fx - slide * fz;
     car.vz = forward * fz + slide * fx;
+  }
+  function step(dt, input) {
+    time += dt;
+    drive(dt,input);
+    const fx=Math.sin(car.angle), fz=-Math.cos(car.angle);
     const previousX=car.x, previousZ=car.z;
     car.x += car.vx * dt;
     car.z += car.vz * dt;
@@ -259,7 +287,7 @@ export function simulation(stops) {
     if (car.x<=52 || bodies.some(moving)) objects(dt);
     car.speed = Math.hypot(car.vx, car.vz);
     lap.update(car,time);
-    car.wheels -= forward * dt * (1-car.fold) / .46;
+    car.wheels -= (car.vx*fx+car.vz*fz) * dt * (1-car.fold) / .46;
   }
   function moving(b) { return Math.abs(b.vx)+Math.abs(b.vz)>.02; }
   function advance(elapsed,input) {

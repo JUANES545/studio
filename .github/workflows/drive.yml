@@ -1,7 +1,7 @@
 name: Cordillera Drive
 on:
   push:
-    branches: [feature/portfolio-drive, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, develop, master]
+    branches: [feature/portfolio-drive, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, feature/adaptive-drive, develop, master]
   pull_request:
     branches: [develop, master]
     paths: ['game/**', 'vendor/**', 'art/**', '.github/drive-check.mjs', '.github/workflows/drive.yml']

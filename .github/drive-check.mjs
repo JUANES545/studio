@@ -192,6 +192,14 @@ async function stickDrive(cdp,name) {
   await send('touchEnd');
   await neutral();
   await page.locator('#reset').tap();
+  await page.locator('#hover').tap();
+  await wait(()=>window.readDrive().wheelContact);
+  await send('touchStart',thumb(.52,.78));
+  await wait(()=>window.readDrive().angle>.07 && window.readDrive().vz<0);
+  await send('touchEnd');
+  await page.locator('#reset').tap();
+  await page.locator('#hover').tap();
+  await wait(()=>window.readDrive().wheelContact);
   await send('touchStart',thumb(0,-1));
   await wait(() => window.readDrive().brake && window.readDrive().vz>1);
   await send('touchEnd');
@@ -400,11 +408,13 @@ async function drivePass() {
 async function mountainLap() {
   await press('m');
   await click('#circuit');
+  await press('h');
+  await wait(()=>window.readDrive().wheelContact);
   // Exercise the public gamepad input path, not a pose or timer override.
   await page.evaluate(async () => {
     const {distanceAt,pointAt} = await import('./circuit.js');
     const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
-    const pad={mapping:'standard',buttons,axes:[0,0]};
+    const pad={mapping:'standard',id:'Xbox Wireless Controller',buttons,axes:[0,0]};
     const pads=[pad];
     const origin=window.readDrive().time;
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{
@@ -412,8 +422,9 @@ async function mountainLap() {
       if (car.time-origin>.25 && !car.lap.laps) {
         const target=pointAt(distanceAt(car.x,car.z)+12);
         const error=Math.atan2(target.x-car.x,car.z-target.z)-car.angle;
-        pad.axes[0]=Math.max(-1,Math.min(1,(Math.atan2(Math.sin(error),Math.cos(error))-.23*car.yawRate)*2));
-        buttons[7].value=.87;
+        const steer=(Math.atan2(Math.sin(error),Math.cos(error))-.23*car.yawRate)*2.6;
+        pad.axes[0]=Math.sign(steer)*Math.min(1,.17+.83*Math.abs(steer));
+        buttons[7].value=.75;
       } else {
         pad.axes[0]=buttons[7].value=0;
       }
@@ -432,10 +443,162 @@ async function mountainLap() {
   assert((await state()).lap.best>10);
 }
 
+async function displayChecks() {
+  assert.equal(await page.locator('#status').textContent(),'');
+  assert(await page.locator('#rain').isHidden());
+  assert(await page.locator('#sound').isHidden());
+  await click('#expand');
+  await wait(()=>document.fullscreenElement===document.documentElement && document.querySelector('#expand').dataset.mode==='fullscreen');
+  await shot('native-fullscreen');
+  await press('f');
+  await wait(()=>!document.fullscreenElement && document.querySelector('#expand').dataset.mode==='window');
+  await page.evaluate(()=>{
+    Object.defineProperty(document.documentElement,'requestFullscreen',{
+      configurable:true,value:()=>Promise.reject(new DOMException('Permission denied','NotAllowedError'))
+    });
+  });
+  await press('f');
+  await wait(()=>!document.fullscreenElement && document.body.classList.contains('expanded'));
+  assert.equal(await page.locator('#expand').getAttribute('aria-label'),'Restore view');
+  await shot('expanded-tab');
+  await press('Escape');
+  await wait(()=>!document.body.classList.contains('expanded') && !document.querySelector('dialog').open);
+  await page.evaluate(()=>{delete document.documentElement.requestFullscreen;});
+  await press('p');
+  assert(await page.locator('#shortcuts').isHidden());
+  await page.locator('#bindings').focus();
+  await press('Enter');
+  await page.locator('#shortcuts').waitFor();
+  await press('Escape');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'city');
+}
+
+async function inputChecks(cdp) {
+  const frame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.evaluate(()=>{
+    window.pads=[];
+    window.connectPad=(id,mapping='standard')=>{
+      const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+      window.pads[0]={index:0,id,mapping,buttons,axes:[.08,.03],connected:true};
+      dispatchEvent(new Event('gamepadconnected'));
+    };
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>window.pads});
+    window.connectPad('Unsupported device','');
+  });
+  await frame();
+  assert.equal((await state()).device,'touch');
+  const release=async()=>{
+    await page.evaluate(()=>{
+      const pad=window.pads[0];
+      pad.axes.fill(0);
+      for (const b of pad.buttons) { b.pressed=false; b.value=0; }
+    });
+    await frame();
+  };
+  const button=async i=>{
+    await page.evaluate(i=>{window.pads[0].buttons[i].pressed=true;},i);
+    await frame();
+    await release();
+  };
+  for (const [id,type,select,back,jump,mode] of [
+    ['Wireless Controller (Vendor: 054c Product: 0ce6)','playstation','×','○','□','△'],
+    ['045e-02fd Controller','xbox','A','B','X','Y'],
+    ['USB controller','generic','1','2','3','4']
+  ]) {
+    await page.evaluate(name=>window.connectPad(name),id);
+    await frame();
+    assert.equal((await state()).device,type);
+    assert.equal((await state()).speed,0);
+    assert(await page.locator('#stick').isHidden());
+    assert.equal(await page.locator('#hover kbd').textContent(),mode);
+    assert.equal(await page.locator('[data-key="Space"] kbd').textContent(),jump);
+    await touchLayout();
+    await shot(`pad-${type}`);
+    await button(9);
+    await page.locator('dialog').waitFor();
+    assert.deepEqual(await page.locator('#pad-menu kbd').allTextContents(),[select,back]);
+    await button(13);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'rain');
+    await button(0);
+    await shot(`pause-${type}`);
+    await button(1);
+    await page.locator('dialog').waitFor({state:'hidden'});
+  }
+  await page.evaluate(()=>{window.pads[0].axes[1]=-.92;});
+  await wait(()=>window.readDrive().speed>2);
+  await page.evaluate(()=>{window.pads[0].buttons[9].pressed=true;});
+  await page.locator('dialog').waitFor();
+  await press('Escape');
+  await frame();
+  assert.equal((await state()).throttle,0,'Held stick leaked through resume');
+  await release();
+  await press('r');
+  await page.evaluate(()=>{window.pads[0].axes[1]=.08;});
+  await frame();
+  assert.equal((await state()).device,'keyboard','Drift seized the controls');
+  const directions=[];
+  for (let i=0;i<8;i++) {
+    const angle=i*Math.PI/4;
+    const x=Math.sin(angle), up=Math.cos(angle);
+    await press('r');
+    await frame();
+    await page.evaluate(([x,up])=>{window.pads[0].axes=[x*.56,-up*.56];},[x,up]);
+    await wait(()=>window.readDrive().speed>1 && window.readDrive().absolute);
+    const start=await state();
+    await page.waitForFunction(t=>window.readDrive().time>t+.67,start.time);
+    const car=await state();
+    const dot=v=>(v.x*x+v.up*up)/Math.hypot(v.x,v.up);
+    directions.push({x,up,alignment:dot(car.motion),nose:dot(car.nose),speed:car.speed});
+    assert(dot(car.motion)>.96 && dot(car.nose)>.96,JSON.stringify(directions));
+    assert(car.speed>8 && car.speed<12 && !car.brake && Math.abs(car.angle)<=Math.PI+.09);
+    await release();
+    await wait(()=>window.readDrive().speed<.6);
+  }
+  metrics.directions=directions;
+  await button(3);
+  await wait(()=>window.readDrive().wheelContact);
+  await page.evaluate(()=>{window.pads[0].buttons[7].value=.9;});
+  await wait(()=>window.readDrive().speed>4 && !window.readDrive().absolute);
+  await page.evaluate(()=>{window.pads[0].buttons[7].value=0;window.pads[0].buttons[6].value=.85;});
+  await wait(()=>{
+    const c=window.readDrive();
+    return c.brake && c.vx*Math.sin(c.angle)-c.vz*Math.cos(c.angle)<-1;
+  });
+  await page.evaluate(()=>{
+    const gamepad=window.pads.pop();
+    dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad}));
+    delete navigator.getGamepads;
+  });
+  await page.locator('#stick').waitFor();
+  assert.equal((await state()).device,'touch');
+  await page.locator('#reset').tap();
+  assert(await page.evaluate(()=>!document.activeElement.matches('button,summary,a') && !getSelection().toString()));
+  const r=await page.locator('#stick').boundingBox();
+  const send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  for (const d of directions) {
+    await page.locator('#reset').tap();
+    await send('touchStart',[{x:r.x+r.width*(.5+.17*d.x),y:r.y+r.height*(.5-.17*d.up),id:1}]);
+    await wait(()=>window.readDrive().speed>4 && window.readDrive().absolute);
+    const v=(await state()).motion;
+    assert((v.x*d.x+v.up*d.up)/Math.hypot(v.x,v.up)>.96);
+    await send('touchEnd',[]);
+  }
+  await page.locator('#reset').tap();
+}
+
 try {
+  const hybrid = await open(1280,800,{isMobile:false,hasTouch:true});
+  await inputChecks(hybrid);
+  await stickDrive(hybrid,'hybrid-stick');
+  await page.keyboard.down('w');
+  await wait(() => window.readDrive().speed>1);
+  await page.keyboard.up('w');
+  await page.close();
+
   await open(1440,900);
   assert(await page.locator('#stick').isHidden());
   await captureScene('arrival');
+  await displayChecks();
   await circuitChecks();
   assert.equal(await page.locator('#goal').textContent(),'GOAL!');
   assert.doesNotMatch(await page.content(),/Bolera|Cancha|El Salto|Mercado|Ánimas|¡GOL!/);
@@ -443,7 +606,9 @@ try {
   await press('v');
   await wait(()=>!window.readDrive().raining);
   await shot('dry');
+  await press('p');
   await click('#rain');
+  await press('Escape');
   await wait(()=>window.readDrive().raining);
   await closeUp('rear-close');
   assert((await state()).hover && (await state()).contact===4);
@@ -469,7 +634,9 @@ try {
   await press('r');
   assert.equal(await page.evaluate(() => window.voices.length),0);
   assert.equal(await page.evaluate(() => window.noise.length),0);
+  await press('p');
   await click('#sound');
+  await press('Escape');
   await wait(() => window.voices.length===2 && window.voices[0].context.state==='running');
   assert(await page.evaluate(()=>window.noise.length===1 && window.noise[0].loop && window.noise[0].buffer.duration===3));
   await page.evaluate(()=>{
@@ -603,7 +770,9 @@ try {
   }
   assert.equal((await state()).won.length,4);
   assert.equal(await page.evaluate(() => window.voices.length),2);
+  await press('p');
   await click('#sound');
+  await press('Escape');
   await wait(() => window.voices[0].context.state==='suspended');
   await shot('hummingbird');
   await page.keyboard.down('ArrowDown');
@@ -629,7 +798,9 @@ try {
   await page.evaluate(() => { window.pad.buttons[0].pressed=true; });
   await page.locator('#amon[open]').waitFor();
   assert.equal(await page.locator('#catalog details:visible').count(),1);
-  await page.evaluate(() => { window.pad.buttons[0].pressed=false; window.pad.buttons[1].pressed=true; });
+  await page.evaluate(() => { window.pad.buttons[0].pressed=false; });
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.evaluate(() => { window.pad.buttons[1].pressed=true; });
   await page.locator('dialog').waitFor({state:'hidden'});
   await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.getByText(/Graphics interrupted/).waitFor();
@@ -638,9 +809,11 @@ try {
 
   const cdp = await open(390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await captureScene('phone');
+  await page.locator('#guide').tap();
   await page.locator('#rain').tap();
   assert.equal(await page.locator('#rain').getAttribute('aria-pressed'),'false');
   await page.locator('#rain').tap();
+  await page.locator('#close').tap();
   await stickDrive(cdp,'phone-stick');
   await access('touch');
   await page.locator('#hover').tap();
@@ -725,13 +898,6 @@ try {
   await page.setViewportSize({width:568,height:320});
   await touchLayout();
   await shot('small-landscape');
-  await page.close();
-
-  const hybrid = await open(1280,800,{isMobile:false,hasTouch:true});
-  await stickDrive(hybrid,'hybrid-stick');
-  await page.keyboard.down('w');
-  await wait(() => window.readDrive().speed>1);
-  await page.keyboard.up('w');
   await page.close();
 
   await open(768,1024,{reducedMotion:'reduce'});

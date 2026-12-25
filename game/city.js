@@ -551,8 +551,24 @@ export function createCity(canvas, context, sim, stops) {
   const fire = makeCourtyard(scene,random);
   let zoom = 0;
   const focus = new T.Vector3(), lead = new T.Vector3();
+  const ray = new T.Vector3(), tangent = new T.Vector3(), projected = new T.Vector3();
+  function heading(x,up) {
+    const {car}=sim;
+    // Remove the screen vector's height along the actual perspective ray at the car.
+    // Camera right and up are already in equal pixel units, even in portrait.
+    ray.set(car.x,car.y+.8,car.z).sub(camera.position);
+    tangent.set(x,up,0).applyQuaternion(camera.quaternion);
+    tangent.addScaledVector(ray,-tangent.y/Math.min(-.01,ray.y));
+    return Math.atan2(tangent.x,-tangent.z);
+  }
+  function project(dx,dz) {
+    const {car}=sim;
+    const origin=ray.set(car.x,car.y+.8,car.z).project(camera);
+    projected.set(car.x+dx,car.y+.8,car.z+dz).project(camera).sub(origin);
+    return {x:projected.x*camera.aspect,up:projected.y};
+  }
   function resize() {
-    const w = canvas.clientWidth, h = Math.max(1,canvas.clientHeight);
+    const w = Math.max(1,canvas.clientWidth), h = Math.max(1,canvas.clientHeight);
     camera.aspect = w/h;
     camera.fov = camera.aspect < 1 ? 54 : 43;
     camera.updateProjectionMatrix();
@@ -634,6 +650,6 @@ export function createCity(canvas, context, sim, stops) {
     for (const item of resources) item.dispose();
     renderer.dispose();
   }
-  return { render, resize, dispose, selectClassic:vehicle.selectClassic, info:renderer.info,
+  return { render, resize, dispose, heading, project, selectClassic:vehicle.selectClassic, info:renderer.info,
     get flames(){return flames;} };
 }

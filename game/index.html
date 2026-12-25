@@ -13,29 +13,24 @@
   <main>
     <canvas hidden id="city" aria-label="Cordillera Drive. Use arrows or WASD to drive, Enter at a stop, or browse Projects." tabindex="0"></canvas>
     <header>
-      <a href="../" class="home"><img src="../art/jm.svg" width="30" height="30" alt="">Studio</a>
+      <a href="../" class="home" aria-label="Studio" title="Studio"><img src="../art/jm.svg" width="30" height="30" alt=""></a>
       <h1>Cordillera Drive</h1>
       <nav hidden aria-label="Drive">
         <button id="projects" title="Projects (I)" aria-label="Projects">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          <span>Projects</span>
+          <kbd data-pad="4" hidden></kbd>
         </button>
-        <button id="rain" title="Rain (V)" aria-label="Rain" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14a4 4 0 0 1-.2-8 6 6 0 0 1 11.4 1 3.5 3.5 0 1 1 .3 7"/><path class="on" d="m9 13-2 5m7-5-3 8m7-5-2 5"/><path class="off" d="m3 3 18 18"/></svg>
-        </button>
-        <button id="sound" aria-label="Sound" aria-pressed="false" title="Enable sound">
-          <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M3 9h4l5-4v14l-5-4H3Z"/>
-            <path class="off" d="m16 10 5 5m0-5-5 5"/>
-            <path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
-          </svg>
+        <button id="expand" aria-label="Full screen" aria-pressed="false" title="Full screen (F)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><path class="on" d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/></svg>
         </button>
         <button id="guide" aria-label="Pause and controls" title="Pause and controls (P)">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path stroke="currentColor" stroke-width="5" d="M6 2v16M14 2v16"/></svg>
+          <kbd data-pad="9" hidden></kbd>
         </button>
       </nav>
     </header>
     <div id="hud" hidden>
+      <span id="screen-state" class="sr" role="status"></span>
       <output id="goal" hidden>GOAL!</output>
       <div id="timing" hidden><strong id="clock"></strong><span id="sector"></span><span id="best"></span></div>
       <button id="route" aria-label="Map and challenges" title="Map and challenges (M)">
@@ -49,19 +44,20 @@
           <path id="car" d="M0 -6L5 5L0 3L-5 5Z" fill="#fff" stroke="#050d1b" stroke-width="1.5"/>
         </svg>
         <span id="score">0/4 trials</span>
+        <kbd data-pad="11" hidden></kbd>
       </button>
       <div id="dash">
         <div class="speed"><strong id="speed">0</strong> km/h</div>
         <button id="hover" aria-label="Hover" title="Hover or land (H)" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13v-2l3-1 3-4h7l3 4 2 1v3H3zM9 10h7"/><path class="on" d="M5 17h14M9 20h6"/><path class="off" d="M5 14v3h3v-3m8 0v3h3v-3"/></svg><kbd>H</kbd>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13v-2l3-1 3-4h7l3 4 2 1v3H3zM9 10h7"/><path class="on" d="M5 17h14M9 20h6"/><path class="off" d="M5 14v3h3v-3m8 0v3h3v-3"/></svg><kbd data-pad="3" hidden></kbd>
         </button>
         <button id="reset" aria-label="Recover" title="Recover or reset lap (R)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/><circle cx="12" cy="12" r="2"/></svg><kbd>R</kbd>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/><circle cx="12" cy="12" r="2"/></svg><kbd data-pad="8" hidden></kbd>
         </button>
       </div>
       <div id="hint">
         <span id="status" role="status"></span>
-        <button id="action" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v10H4m6-6-6 6 6 6"/></svg><kbd>Enter</kbd> <span></span></button>
+        <button id="action" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v10H4m6-6-6 6 6 6"/></svg><kbd data-pad="0" hidden></kbd> <span></span></button>
       </div>
       <div id="touch" role="group" aria-label="Touch driving controls">
         <div id="stick" role="group" aria-label="Drive joystick">
@@ -73,8 +69,8 @@
           </svg>
           <span id="thumb"></span>
         </div>
-        <button data-key="Space" aria-label="Jump" title="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M12 16V3M5 10l7-7 7 7"/></svg></button>
-        <button data-key="ShiftLeft" aria-label="Turbo" title="Hold for turbo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-10 12h7l-1 8 10-12h-7z"/></svg></button>
+        <button data-key="Space" aria-label="Jump" title="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M12 16V3M5 10l7-7 7 7"/></svg><kbd data-pad="2" hidden></kbd></button>
+        <button data-key="ShiftLeft" aria-label="Turbo" title="Hold for turbo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-10 12h7l-1 8 10-12h-7z"/></svg><kbd data-pad="5" hidden></kbd></button>
       </div>
     </div>
     <p id="fallback" role="status">Browse the projects below, with or without WebGL.</p>
@@ -148,35 +144,46 @@
       </details>
     </section>
     <dialog aria-labelledby="title">
-      <div class="bar"><h2 id="title">Paused</h2><button id="close">Resume</button></div>
+      <div class="bar"><h2 id="title">Paused</h2><button id="close"><kbd data-pad="1" hidden></kbd>Resume</button></div>
+      <div id="pad-menu" hidden><kbd data-pad="0"></kbd> Select <kbd data-pad="1"></kbd> Back</div>
       <div id="help" hidden>
+        <div id="options">
+          <button id="rain" title="Rain (V)" aria-label="Rain" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14a4 4 0 0 1-.2-8 6 6 0 0 1 11.4 1 3.5 3.5 0 1 1 .3 7"/><path class="on" d="m9 13-2 5m7-5-3 8m7-5-2 5"/><path class="off" d="m3 3 18 18"/></svg>
+            Rain
+          </button>
+          <button id="sound" aria-label="Sound" aria-pressed="false" title="Enable sound">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
+            Sound
+          </button>
+        </div>
         <div id="garage" role="group" aria-label="Vehicle">
           <button id="gt" aria-pressed="true">Cóndor GT</button>
           <button id="classic" aria-pressed="false">Classic DeLorean</button>
         </div>
         <p id="vehicle-state" role="status"></p>
-        <p>Visit cyan circles for projects. Finish four gold trials to meet a mountain visitor.</p>
-        <p class="touch-help">Drag the stick up to accelerate, down to brake or reverse, and sideways to steer. Release to coast. Hold Turbo while driving or tap Jump.</p>
-        <dl>
-          <dt>Drive / steer</dt><dd>WASD, arrows or left stick</dd>
-          <dt>Gas / brake</dt><dd>W / S or RT / LT</dd>
-          <dt>Visit / retry trial</dt><dd>Enter or A</dd>
-          <dt>Hover / land</dt><dd>H or Y</dd>
-          <dt>Jump / turbo</dt><dd>Space / Shift or X / RB. Jumps recharge in two seconds.</dd>
-          <dt>Recover</dt><dd>R or Back</dd>
-          <dt>Projects / map</dt><dd>I / M</dd>
-          <dt>Rain</dt><dd>V, left stick click or the cloud button. Reduced motion keeps the roads wet without moving drops.</dd>
-          <dt>Pause / resume</dt><dd>P, Esc or Start</dd>
-        </dl>
         <button id="trials">Explore map</button>
         <button id="browse">Browse projects</button>
+        <button id="bindings" aria-expanded="false" aria-controls="shortcuts">Controls</button>
+        <dl id="shortcuts" hidden>
+          <dt>Hover</dt><dd>Point the stick where you want to go on screen.</dd>
+          <dt>Wheels</dt><dd>Steer sideways. Push forward to drive, pull back to brake and reverse.</dd>
+          <dt>Drive / steer</dt><dd>WASD, arrows or left stick</dd>
+          <dt>Gas / brake</dt><dd>W / S <kbd data-pad="7" hidden></kbd> <kbd data-pad="6" hidden></kbd></dd>
+          <dt>Visit / retry</dt><dd>Enter <kbd data-pad="0" hidden></kbd></dd>
+          <dt>Hover / land</dt><dd>H <kbd data-pad="3" hidden></kbd></dd>
+          <dt>Jump / turbo</dt><dd>Space / Shift <kbd data-pad="2" hidden></kbd> <kbd data-pad="5" hidden></kbd></dd>
+          <dt>Recover</dt><dd>R <kbd data-pad="8" hidden></kbd></dd>
+          <dt>Projects / map</dt><dd>I / M <kbd data-pad="4" hidden></kbd> <kbd data-pad="11" hidden></kbd></dd>
+          <dt>Rain</dt><dd>V <kbd data-pad="10" hidden></kbd></dd>
+          <dt>Pause / resume</dt><dd>P or Esc <kbd data-pad="9" hidden></kbd></dd>
+          <dt>Full screen</dt><dd>F</dd>
+        </dl>
       </div>
       <div id="courses" hidden>
         <button id="circuit">Andes Circuit · Start line</button>
-        <p>Drive clockwise through four gates. Try the speed trap on the far straight. Recover to reset the lap. Take the west exit to return to Bogotá.</p>
         <p id="records"></p>
         <button id="city-return">Return to Bogotá</button>
-        <p>Gold squares mark trials. Press Enter to retry. Cyan circles mark projects and the red dot marks a hidden courtyard.</p>
       </div>
       <div id="list" hidden><button id="all" hidden>← All projects</button></div>
     </dialog>
