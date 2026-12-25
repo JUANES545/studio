@@ -914,7 +914,16 @@ async function visitSuite() {
       const stop=document.getElementById(id).dataset;
       window.destination={x:Number(stop.x),z:Number(stop.z)-(id==='stolas'||id==='superior'?2.7:0)};
     },id);
-    await page.waitForFunction(id=>window.readDrive().zone===id && window.readDrive().speed<.15,id,{timeout:60000});
+    await page.waitForFunction(id=>{
+      const car=window.readDrive();
+      if (car.zone!==id || car.speed>=.15) return false;
+      // Release steering before the screenshot. Otherwise the driver can countersteer
+      // through the entire paused video and never give the pad a neutral sample.
+      window.destination=null;
+      window.remote.axes.fill(0);
+      return true;
+    },id,{timeout:60000});
+    await wait(()=>window.readDrive().throttle===0);
     assert.equal(media.length,count);
     checkCoupe(PNG.sync.read(await shot(id)),id);
     await button(0);
@@ -933,6 +942,7 @@ async function visitSuite() {
     }
     assert.equal((await state()).time,paused.time);
     await button(1);
+    assert(await page.locator('dialog').isHidden(),`Back did not close ${id}`);
     await released();
     assert.equal((await state()).zone,id);
   }
