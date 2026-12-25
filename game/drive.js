@@ -13,12 +13,22 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let raining=true, lastLaps=0, lastGate=0, wasRacing=false;
 const gatePoints=gates.map(pointAt);
 const clock=$('#clock'), sector=$('#sector'), best=$('#best'), next=$('#next');
-const formatTime = seconds => `${Math.floor(seconds/60)}:${(seconds%60).toFixed(2).padStart(5,'0')}`;
+function formatTime(seconds) {
+  const ticks=Math.round(seconds*100);
+  return `${Math.floor(ticks/6000)}:${((ticks%6000)/100).toFixed(2).padStart(5,'0')}`;
+}
+const input = {gas:0, turn:0, turbo:false};
+const padInput = {gas:0, turn:0, turbo:false};
+const neutral = {gas:0, turn:0, turbo:false};
 const keys = new Set(), pointers = new Map();
 const controls = new AbortController();
 const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: controls.signal });
 const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space'];
-const down = (...names) => names.some(name => keys.has(name) || [...pointers.values()].includes(name));
+function down(a,b) {
+  if (keys.has(a) || (b && keys.has(b))) return true;
+  for (const value of pointers.values()) if (value===a || value===b) return true;
+  return false;
+}
 let city, frame, last, lastDraw = 0, dirty = true, snap = true, lastZone, lastScore = -1;
 let padButtons = [], padReleased = true, started = false;
 let lastGoals = 0;
@@ -167,20 +177,20 @@ const actions = {
 };
 
 function gamepad() {
-  const pad = navigator.getGamepads && [...navigator.getGamepads()].find(p => p?.mapping === 'standard');
+  const pad = navigator.getGamepads?.().find(p => p?.mapping === 'standard');
   if (!pad) {
-    padButtons = [];
+    padButtons.length = 0;
     return null;
   }
-  const held = pad.buttons.map(b => b.pressed);
-  const pressed = i => held[i] && !padButtons[i];
+  const held = pad.buttons;
+  const pressed = i => held[i]?.pressed && !padButtons[i];
   if (pressed(9)) dialog.open ? resume() : actions.KeyP();
   else if (dialog.open) {
     if (pressed(1)) resume();
     else if (pressed(0)) document.activeElement.click();
     else if (pressed(12) || pressed(13)) {
       const items = [...dialog.querySelectorAll('button, summary, a')].filter(el => el.getClientRects().length);
-      const next = items.indexOf(document.activeElement)+(held[12] ? -1 : 1);
+      const next = items.indexOf(document.activeElement)+(held[12].pressed ? -1 : 1);
       items[(next+items.length)%items.length]?.focus();
     }
   } else if (padReleased) {
@@ -189,12 +199,20 @@ function gamepad() {
     else if (pressed(3)) toggle();
     else if (pressed(8)) actions.KeyR();
   }
-  padButtons = held;
+  let used=false;
+  for (let i=0;i<held.length;i++) {
+    padButtons[i]=held[i].pressed;
+    used ||= padButtons[i];
+  }
   const axis = value => Math.abs(value) > .16 ? value : 0;
   const gas = axis(pad.buttons[7].value - pad.buttons[6].value) || -axis(pad.axes[1]);
   const turn = axis(pad.axes[0]);
-  if (!gas && !turn && !held.some(Boolean)) padReleased = true;
-  return padReleased ? { gas, turn, turbo: held[5] } : {};
+  if (!gas && !turn && !used) padReleased = true;
+  if (!padReleased) return neutral;
+  padInput.gas=gas;
+  padInput.turn=turn;
+  padInput.turbo=held[5].pressed;
+  return padInput;
 }
 
 function marker(zone) {
@@ -296,11 +314,9 @@ function loop(now) {
     if (pad) wake();
     return;
   }
-  const input = {
-    gas: Number(down('KeyW','ArrowUp')) - Number(down('KeyS','ArrowDown')) || gas || pad?.gas || 0,
-    turn: Number(down('KeyD','ArrowRight')) - Number(down('KeyA','ArrowLeft')) || turn || pad?.turn || 0,
-    turbo: down('ShiftLeft','ShiftRight') || pad?.turbo || false
-  };
+  input.gas=Number(down('KeyW','ArrowUp'))-Number(down('KeyS','ArrowDown')) || gas || pad?.gas || 0;
+  input.turn=Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft')) || turn || pad?.turn || 0;
+  input.turbo=down('ShiftLeft','ShiftRight') || pad?.turbo || false;
   if (!started && (input.gas || input.turn)) started = dirty = true;
   const reduced = motion.matches;
   const dt = Math.min(.1, (now-(last ?? now))/1000);

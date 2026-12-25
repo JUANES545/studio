@@ -92,6 +92,7 @@ nav { margin-left: auto; }
 #courses p { margin-block: .65rem; }
 #courses #circuit { color: var(--night); background: var(--gold); }
 #route.racing #map { width: clamp(76px, 8vw, 115px); }
+#route.racing #markers { display: none; }
 #route.racing #score { color: var(--cyan); }
 #city { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; outline-offset: -4px; }
 .playing :is(#city, header, #hud, button, summary, details > a, #title img) {

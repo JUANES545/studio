@@ -203,8 +203,12 @@ export function simulation(stops) {
         }
       }
     }
-    for (const t of [trials[0], trials[3]]) {
-      if (!won.has(t.id) && bodies.filter(b => b.zone === t && b.hit).length >= 3) won.add(t.id);
+    for (let i=0;i<=3;i+=3) {
+      const t=trials[i];
+      if (won.has(t.id)) continue;
+      let hits=0;
+      for (const b of bodies) if (b.zone===t && b.hit) hits++;
+      if (hits>=3) won.add(t.id);
     }
   }
 
@@ -241,11 +245,12 @@ export function simulation(stops) {
       if (car.y > 2.52 && !car.contact) won.add(ramp.id);
       launch = false;
     }
-    objects(dt);
+    if (car.x<=52 || bodies.some(moving)) objects(dt);
     car.speed = Math.hypot(car.vx, car.vz);
     lap.update(car,time);
     car.wheels -= forward * dt * (1-car.fold) / .46;
   }
+  function moving(b) { return Math.abs(b.vx)+Math.abs(b.vz)>.02; }
   function advance(elapsed,input) {
     accumulator += Math.min(.1,elapsed);
     while (accumulator+1e-10 >= tick) {

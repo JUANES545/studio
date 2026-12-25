@@ -369,6 +369,8 @@ async function drivePass() {
   await wait(()=>window.readDrive().angle>.33);
   await page.keyboard.up('d');
   await shot('curve-fire');
+  const beforeJump=await state();
+  assert(beforeJump.wheelContact && beforeJump.flames>10);
   await press('Space');
   await wait(()=>!window.readDrive().wheelContact && window.readDrive().y>1);
   const air=await state();
@@ -378,10 +380,54 @@ async function drivePass() {
   await page.keyboard.up('Shift');
   await press('r');
   await wait(()=>!window.readDrive().lap.running && window.readDrive().flames===0);
+  await press('h');
+  await wait(()=>window.readDrive().wheelContact);
+  await page.waitForFunction(t=>window.readDrive().time>=t+2,air.time);
+  await press('Space');
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().y>1 && window.readDrive().turbo);
+  assert.equal((await state()).flames,0);
+  await page.keyboard.up('w');
+  await page.keyboard.up('Shift');
+  await press('r');
   await press('m');
   await click('#city-return');
   await wait(()=>window.readDrive().x<52);
   await shot('city-exit');
+}
+
+async function mountainLap() {
+  await press('m');
+  await click('#circuit');
+  // Exercise the public gamepad input path, not a pose or timer override.
+  await page.evaluate(async () => {
+    const {distanceAt,pointAt} = await import('./circuit.js');
+    const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+    const pad={mapping:'standard',buttons,axes:[0,0]};
+    const pads=[pad];
+    const origin=window.readDrive().time;
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{
+      const car=window.readDrive();
+      if (car.time-origin>.25 && !car.lap.laps) {
+        const target=pointAt(distanceAt(car.x,car.z)+12);
+        const error=Math.atan2(target.x-car.x,car.z-target.z)-car.angle;
+        pad.axes[0]=Math.max(-1,Math.min(1,(Math.atan2(Math.sin(error),Math.cos(error))-.23*car.yawRate)*2));
+        buttons[7].value=.87;
+      } else {
+        pad.axes[0]=buttons[7].value=0;
+      }
+      return pads;
+    }});
+  });
+  await page.waitForFunction(()=>window.readDrive().lap.next>=2,null,{timeout:90000});
+  await shot('summit');
+  await page.waitForFunction(()=>window.readDrive().lap.next>=3 && window.readDrive().z>7,null,{timeout:90000});
+  await shot('speed-trap');
+  await page.waitForFunction(()=>window.readDrive().lap.laps>0,null,{timeout:120000});
+  await shot('lap-finish');
+  await page.evaluate(()=>{delete navigator.getGamepads;});
+  assert((await state()).lap.best>10);
 }
 
 try {
@@ -487,6 +533,7 @@ try {
     checkCoupe(PNG.sync.read(await shot(id)),id);
   }
   await page.setViewportSize({width:960,height:650});
+  await mountainLap();
   await press('m');
   await click('#courtyard');
   await wait(() => window.readDrive().zone==='courtyard' && !window.readDrive().lit);

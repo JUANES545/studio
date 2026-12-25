@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { model, texture, decal } from './model.js';
-import { pointAt, length, elevation, gates, trap } from './circuit.js';
+import { pointAt, length, elevation, gates, trap, track } from './circuit.js';
 
 const gold=0xffce48, aqua=0x49faff, red=0xff3160, blue=0x228aff;
 
@@ -21,8 +21,57 @@ function board(parent,text,x,y,z,angle,color) {
     ctx.textAlign='center';
     ctx.fillText(text,256,78,484);
   });
-  const sign=decal(parent,x,y,z,8,1.75,new T.MeshBasicMaterial({map,side:T.DoubleSide}));
-  sign.rotation.set(0,-angle,0);
+  const sign=decal(parent,x,y,z,7.3,1.58,new T.MeshBasicMaterial({map}));
+  sign.rotation.set(0,angle,0);
+}
+
+function pavement(pass,slices) {
+  const map=texture(512,1024,ctx=>{
+    const g=ctx.createLinearGradient(0,0,512,0);
+    for (const [at,color] of [[0,'#0b5988'],[.11,'#112448'],[.3,'#091633'],[.67,'#0d1b35'],[.91,'#1e2440'],[1,'#864031']]) g.addColorStop(at,color);
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,512,1024);
+    for (let i=0;i<19000;i++) {
+      ctx.fillStyle=i%2 ? '#6685df1b' : '#02051436';
+      ctx.fillRect((i*321.796)%512,(i*i*1.089)%1024,2+i%8,1.4);
+    }
+    ctx.fillStyle='#59779b';
+    for (let i=0;i<6;i++) ctx.fillRect(253,i*1024/6,6,75);
+    for (let i=0;i<2;i++) {
+      ctx.save();
+      ctx.translate(i ? 433 : 79,0);
+      ctx.strokeStyle=i ? '#ffb834' : '#24dafa';
+      ctx.shadowColor=ctx.strokeStyle;
+      ctx.shadowBlur=18;
+      ctx.lineWidth=4;
+      for (let y=0;y<1024;y+=128) {
+        ctx.beginPath();
+        ctx.moveTo(-13,y+36);
+        ctx.lineTo(0,y+20);
+        ctx.lineTo(13,y+36);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  });
+  map.wrapT=T.RepeatWrapping;
+  const vertices=[],uv=[],indices=[];
+  // Subdivide across the grade too: a single chord hides the start line and wheels.
+  const lanes=12;
+  for (let i=0;i<=slices;i++) {
+    const p=pointAt(i*length/slices);
+    for (let j=0;j<=lanes;j++) {
+      vertices.push(...at(p,(j/lanes-.5)*19.7));
+      uv.push(j/lanes,i*10/slices);
+      const k=i*(lanes+1)+j;
+      if (j<lanes && i<slices) indices.push(k,k+1,k+lanes+1,k+1,k+lanes+2,k+lanes+1);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);
+  pass.add(new T.Mesh(geo,new T.MeshBasicMaterial({map})));
 }
 
 export function mountainPass(scene) {
@@ -31,13 +80,11 @@ export function mountainPass(scene) {
   const asphalt=model(), markers=model(), hills=model();
   const rock=new T.DodecahedronGeometry();
   const slices=144;
+  pavement(pass,slices);
   let a=pointAt(0);
   for (let i=1;i<=slices;i++) {
     const d=i*length/slices, b=pointAt(d);
     const lane=(paint,color,l,r,h=0) => paint.face(color,at(a,l,0,h),at(b,l,0,h),at(b,r,0,h),at(a,r,0,h));
-    lane(asphalt,0x0c1835,-9.85,9.85);
-    lane(asphalt,0x112244,-5.9,5.9,.012);
-    if (i%3===0) lane(markers,0x7c95b8,-.095,.095,.035);
     for (const s of [-1,1]) {
       if (s<0 && b.x<90 && Math.abs(b.z-1.2)<8) continue;
       lane(markers,s<0 ? aqua : gold,s*7.8,s*7.94,.05);
@@ -47,7 +94,7 @@ export function mountainPass(scene) {
       markers.face(i%4 ? 0x4187d9 : 0xc4ffff,at(a,l,0,.63),at(b,l,0,.63),
         at(b,l,0,.75),at(a,l,0,.75));
     }
-    if (i%5===0) {
+    if (i%5===0 && d<length-2) {
       for (const s of [-1,1]) {
         markers.face(aqua,at(b,0,1.35,.06),at(b,s*1.82,-.53,.06),
           at(b,s*1.82,-1.16,.06),at(b,0,.73,.06));
@@ -55,7 +102,7 @@ export function mountainPass(scene) {
     }
     a=b;
   }
-  asphalt.box(0x15294c,69,.005,0,33,.04,15);
+  asphalt.box(0x12213e,66,.005,0,27,.04,15);
   for (const s of [-1,1]) {
     markers.box(s>0 ? gold : aqua,68,.06,s*6.42,32,.045,.22);
     asphalt.box(0x203358,67,.34,s*7.45,28,.68,.2);
@@ -74,27 +121,43 @@ export function mountainPass(scene) {
       markers.box(red,x,y+4.5,z,.6,.34,.6);
     }
     if (i) {
-      markers.face(aqua,at(p,-8,0,.07),at(p,8,0,.07),at(p,8,.28,.07),at(p,-8,.28,.07));
+      for (let j=-8;j<8;j++) markers.face(aqua,at(p,j,0,.07),at(p,j+1,0,.07),at(p,j+1,.28,.07),at(p,j,.28,.07));
     } else {
       for (let j=-8;j<8;j++) for (let k=0;k<2;k++) {
         markers.face((j+k)%2 ? 0xf2ffff : 0x090f21,at(p,j,k,.07),at(p,j+1,k,.07),
           at(p,j+1,k+1,.07),at(p,j,k+1,.07));
       }
     }
-    const [x,y,z]=at(p,-10.25);
-    board(pass,i ? `GATE ${i}` : 'START',x,y+4.8,z,p.angle,'#59ffff');
+    const [x,y,z]=at(p,-10.25,2);
+    board(pass,i ? `GATE ${i}` : 'START',x,y+5.3,z,.69,'#59ffff');
   }
   const speed=pointAt(trap);
   board(pass,'SPEED TRAP',speed.x-9,12.3,speed.z,0,'#ffcd45');
-  for (const dz of [-2,0,2]) markers.box(gold,speed.x,8.08,speed.z+dz,16,.03,.28);
+  for (const dz of [-2,0,2]) for (let j=-8;j<8;j++) {
+    markers.face(gold,at(speed,j,dz,.08),at(speed,j+1,dz,.08),at(speed,j+1,dz+.23,.08),at(speed,j,dz+.23,.08));
+  }
   board(pass,'CIRCUIT  →',52,4.2,-7.35,.25,'#ffcf39');
-  board(pass,'←  CITY',74,4.2,-7.35,.25,'#54ffef');
-  for (const x of [52,74]) asphalt.box(0x234067,x,1.9,-7.4,.22,3.8,.22);
+  board(pass,'←  CITY',68,4.2,-7.35,.55,'#54ffef');
+  for (const x of [52,68]) asphalt.box(0x234067,x,1.9,-7.4,.22,3.8,.22);
   // Keep the south and east edges low: the camera looks back over those banks.
   for (let i=0;i<26;i++) {
-    const x=55+i*5.2, h=16+12*Math.sin(i*3.7);
-    hills.shape(rock,i%2 ? 0x193b6a : 0x174c5c,x,-1,-105,16,h+10,19,.38,i,.2);
-    if (h>22) hills.shape(rock,0x7993c4,x,h+3,-105,7,6,8,.23,i,.1);
+    const x=52+i*5.2, h=16+12*Math.sin(i*3.7);
+    hills.shape(rock,i%2 ? 0x193b6a : 0x174c5c,x,-1,-101,16,h+10,19,.38,i,.2);
+    if (h>22) hills.shape(rock,0x7993c4,x,h+3,-101,7,6,8,.23,i,.1);
+    const z=i*5.2-62;
+    const peak=6+i%6;
+    if (Math.abs(z)>17) hills.tube(i%2 ? 0x103668 : 0x0a3251,track.x-22,1,z,1.2,9,peak+4,7,0,i);
+    if (Math.abs(z)>10 && i%2) {
+      for (let j=0;j<6;j++) {
+        markers.box(j%3 ? 0xffaa46 : aqua,track.x-17,1+j*.61,z+Math.sin(j)*2,.35,.18,.28);
+      }
+    }
+  }
+  for (const d of [17,17+length/2]) {
+    const p=pointAt(d);
+    const [x,y,z]=at(p,d<100 ? -10.3 : 10.3);
+    board(pass,'RIGHT BEND',x,y+2.64,z,.71,'#ffb62a');
+    asphalt.box(0x536780,x,y+1.3,z,.18,2.56,.18);
   }
   for (let i=0;i<80;i++) {
     const p=pointAt(i*length/80);

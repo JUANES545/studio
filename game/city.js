@@ -578,6 +578,8 @@ export function createCity(canvas, context, sim, stops) {
     celebrate(sim.goalAge,reduced);
     fire(sim.lit,t);
     for (const {mesh,b,shade} of toys) {
+      mesh.visible=shade.visible=car.x<65;
+      if (!mesh.visible) continue;
       const pin = b.zone === trials[0];
       mesh.position.set(b.x,pin ? .04+.42*Math.sin(b.tilt) : b.radius,b.z);
       mesh.rotation.set(pin ? -b.tilt : b.zone===trials[1] ? -b.spin : 0,b.spin*.7,0,'YXZ');
@@ -615,7 +617,7 @@ export function createCity(canvas, context, sim, stops) {
     // Cut away only foreground roofs and palms crossing the sightline to the coupe.
     for (const group of scenery) {
       const x = group.position.x-car.x, z = group.position.z-car.z;
-      group.visible = x+z < 0 || Math.abs(x-.92*z) > (buildings.includes(group)?11:4) || x+z > 23*dist;
+      group.visible = car.x<105 && (x+z < 0 || Math.abs(x-.92*z) > (buildings.includes(group)?11:4) || x+z > 23*dist);
     }
     renderer.render(scene,camera);
   }

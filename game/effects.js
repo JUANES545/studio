@@ -49,11 +49,13 @@ export function exhaust(scene) {
   const map=texture(64,128,ctx=>{
     const paint=ctx.createLinearGradient(0,128,0,0);
     paint.addColorStop(0,'#ff3e0000');
-    paint.addColorStop(.14,'#fffedd');
-    paint.addColorStop(.27,'#ffcf30');
+    paint.addColorStop(.14,'#fffaf1');
+    paint.addColorStop(.27,'#ff9210');
     paint.addColorStop(.61,'#ff4400');
     paint.addColorStop(1,'#e9180000');
     ctx.fillStyle=paint;
+    ctx.shadowColor='#ff4a05';
+    ctx.shadowBlur=9;
     ctx.beginPath();
     ctx.moveTo(4,125);
     ctx.quadraticCurveTo(0,90,15,60);
@@ -63,16 +65,32 @@ export function exhaust(scene) {
     ctx.lineTo(54,41);
     ctx.quadraticCurveTo(67,106,54,125);
     ctx.fill();
+    ctx.shadowBlur=14;
+    ctx.fillStyle='#ff3200b8';
+    ctx.fillRect(12,87,40,28);
   });
-  const size=64, life=.87;
+  const size=84, life=.84;
   const trail=new T.InstancedMesh(new T.PlaneGeometry(1,1).translate(0,.42,0),
     new T.MeshBasicMaterial({map,side:T.DoubleSide,blending:T.AdditiveBlending,transparent:true,depthWrite:false}),size*2);
   trail.frustumCulled=false;
   trail.instanceMatrix.setUsage(T.DynamicDrawUsage);
   scene.add(trail);
+  const embers=texture(64,16,ctx=>{
+    const g=ctx.createLinearGradient(0,0,64,0);
+    for (const [u,color] of [[0,'#fd250000'],[.22,'#ff36004a'],[.42,'#ff7200da'],
+      [.5,'#ffec79'],[.58,'#ff7200da'],[.78,'#ff36004a'],[1,'#fd250000']]) g.addColorStop(u,color);
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,64,16);
+  });
+  const ribbon=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    map:embers,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide
+  }),size*2);
+  ribbon.frustumCulled=false;
+  ribbon.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  scene.add(ribbon);
   const scratch=new T.Object3D();
-  const path=new Float64Array(size*4);
-  let head=0, used=0, spawn=-1, prevX,prevZ,prevAngle;
+  const path=new Float64Array(size*5);
+  let head=0, used=0, spawn=-1, prevX,prevZ,prevAngle,sequence=0;
   function update(car,time,reduced,classic) {
     if (car.spawn!==spawn || reduced) {
       spawn=car.spawn;
@@ -82,38 +100,56 @@ export function exhaust(scene) {
     const forward=car.vx*Math.sin(car.angle)-car.vz*Math.cos(car.angle);
     const lit=!reduced && car.turbo && car.wheelContact && !car.hover && forward>2;
     const delta=prevX===undefined ? 0 : Math.hypot(car.x-prevX,car.z-prevZ);
-    if (lit && (prevX===undefined || delta>=.32)) {
-      const samples=delta>4.5 ? 1 : Math.max(1,Math.ceil(delta/.42));
+    if (lit && (prevX===undefined || delta>=.22)) {
+      if (prevX===undefined || delta>4.5) sequence++;
+      const samples=delta>4.5 ? 1 : Math.max(1,Math.ceil(delta/.36));
       for (let j=1;j<=samples;j++) {
-        const k=head*4, u=j/samples;
+        const k=head*5, u=j/samples;
         path[k]=j===samples ? car.x : prevX+(car.x-prevX)*u;
         path[k+1]=j===samples ? car.z : prevZ+(car.z-prevZ)*u;
         path[k+2]=j===samples ? car.angle : prevAngle+(car.angle-prevAngle)*u;
         path[k+3]=time;
+        path[k+4]=sequence;
         head=(head+1)%size;
         used=Math.min(size,used+1);
       }
       prevX=car.x; prevZ=car.z; prevAngle=car.angle;
     } else if (!lit) prevX=undefined;
-    let total=0;
+    let total=0, strips=0;
     for (let i=0;i<used;i++) {
-      const k=((head+size-i-1)%size)*4;
+      const k=((head+size-i-1)%size)*5;
       const fade=1-(time-path[k+3])/life;
       if (fade<=0) {used=i;break;}
       const a=path[k+2], sin=Math.sin(a), cos=Math.cos(a);
       for (let s=-1;s<=1;s+=2) {
         const x=path[k]-sin*(classic?1.65:1.78)+s*cos*(classic?1.15:1.39);
         const z=path[k+1]+cos*(classic?1.65:1.78)+s*sin*(classic?1.15:1.39);
-        scratch.position.set(x,ground(x,z)+.08,z);
-        scratch.rotation.set(.12,.76,.16*Math.sin(k+s));
-        scratch.scale.set(.74*fade,(1.3+.42*Math.sin(k*2.36+s))*fade,1);
+        const h=ground(x,z), twist=Math.sin(k*3.71+s*17);
+        scratch.position.set(x,h+.07,z);
+        scratch.rotation.set(.15+twist*.19,.73+twist*.74,.36*twist);
+        scratch.scale.set((1.26+.24*twist)*fade,(1.6+.63*Math.sin(k*2.36+s))*fade,1);
         scratch.updateMatrix();
         trail.setMatrixAt(total++,scratch.matrix);
+        const n=(k+5)%path.length;
+        if (!i || path[n+4]!==path[k+4]) continue;
+        const angle=path[n+2];
+        const dx=path[n]-Math.sin(angle)*(classic?1.65:1.78)+s*Math.cos(angle)*(classic?1.15:1.39)-x;
+        const dz=path[n+1]+Math.cos(angle)*(classic?1.65:1.78)+s*Math.sin(angle)*(classic?1.15:1.39)-z;
+        const dh=ground(x+dx,z+dz)-h;
+        const span=Math.hypot(dx,dz);
+        scratch.position.set(x+dx/2,h+dh/2+.069,z+dz/2);
+        scratch.rotation.set(-Math.PI/2+Math.atan2(dh,span),Math.atan2(-dx,-dz),0,'YXZ');
+        scratch.scale.set(2.28*fade,Math.hypot(span,dh)+.09,1);
+        scratch.updateMatrix();
+        ribbon.setMatrixAt(strips++,scratch.matrix);
       }
     }
     trail.count=total;
     trail.visible=total>0;
     if (total) trail.instanceMatrix.needsUpdate=true;
+    ribbon.count=strips;
+    ribbon.visible=strips>0;
+    if (strips) ribbon.instanceMatrix.needsUpdate=true;
     return total;
   }
   return update;
