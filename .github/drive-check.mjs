@@ -303,6 +303,53 @@ async function suspension() {
   }
 }
 
+async function transitionChecks() {
+  const stats=await page.evaluate(async()=>{
+    const {simulation,ground,rideHeight,trials}=await import('./physics.js');
+    const sim=simulation([]);
+    const {car}=sim;
+    const idle={gas:0,turn:0,turbo:false};
+    function ticks(count,input=idle) {
+      for (let i=0;i<count;i++) sim.advance(1/90,input);
+    }
+    ticks(55,{gas:1,turn:.66,turbo:false});
+    const cruise={speed:car.speed,bank:car.roll,trim:car.y-rideHeight};
+    car.hover=false;
+    ticks(1);
+    const coasting=car.speed;
+    ticks(25);
+    const descending=car.fold;
+    car.hover=true;
+    ticks(10);
+    const rising=car.fold;
+    ticks(120);
+    sim.jump();
+    ticks(20);
+    car.hover=false;
+    ticks(32);
+    const flight={fold:car.fold,height:car.y,wheels:car.wheelContact};
+    ticks(240);
+    const landed=car.wheelContact && car.y===0 && car.fold===0;
+    sim.park(trials[2]);
+    car.z=30;
+    ticks(160);
+    car.hover=false;
+    ticks(160);
+    const slope={pitch:car.pitch,clearance:car.y-ground(car.x,car.z)};
+    car.hover=true;
+    ticks(180);
+    slope.hover=car.y-ground(car.x,car.z);
+    return {cruise,coasting,descending,rising,flight,landed,slope};
+  });
+  metrics.transition=stats;
+  console.log('Changing drive mode',stats);
+  assert(stats.cruise.speed>8 && Math.abs(stats.cruise.bank)>.005 && stats.cruise.trim>.02);
+  assert(stats.coasting>.94*stats.cruise.speed && stats.descending>.3 && stats.descending<.7);
+  assert(stats.rising>stats.descending && stats.rising<1);
+  assert(!stats.flight.wheels && stats.flight.height>4 && stats.flight.fold>0 && stats.flight.fold<1 && stats.landed);
+  assert(stats.slope.pitch>.2 && stats.slope.clearance===0 && stats.slope.hover>1);
+}
+
 async function goalLine() {
   const counts = await page.evaluate(async () => {
     const {simulation,trials} = await import('./physics.js');
@@ -595,13 +642,14 @@ async function inputChecks(cdp) {
   await page.locator('#reset').tap();
   assert(await page.evaluate(()=>!document.activeElement.matches('button,summary,a') && !getSelection().toString()));
   const r=await page.locator('#stick').boundingBox();
+  assert.equal(r.width,r.height,'Recovery must immediately restore the circular hover control');
   const send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
   for (const d of directions) {
     await page.locator('#reset').tap();
     await send('touchStart',[{x:r.x+r.width*(.5+.17*d.x),y:r.y+r.height*(.5-.17*d.up),id:1}]);
     await wait(()=>window.readDrive().speed>4 && window.readDrive().absolute);
     const v=(await state()).motion;
-    assert((v.x*d.x+v.up*d.up)/Math.hypot(v.x,v.up)>.96);
+    assert((v.x*d.x+v.up*d.up)/Math.hypot(v.x,v.up)>.96,JSON.stringify({d,v,r}));
     await send('touchEnd',[]);
   }
   await page.locator('#reset').tap();
@@ -816,6 +864,7 @@ async function touchVisit(cdp) {
 
 async function visitSuite() {
   await open(1080,720);
+  await transitionChecks();
   await press('i');
   assert(await page.locator('dialog').isHidden());
   await page.evaluate(()=>{
@@ -885,7 +934,8 @@ async function visitSuite() {
     HTMLMediaElement.prototype.play=()=>Promise.reject(new DOMException('Blocked','NotAllowedError'));
   });
   await press('Enter');
-  await page.getByText('Press play to start the video.').waitFor();
+  await page.getByRole('button',{name:'Play video'}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'play');
   await page.evaluate(()=>{ HTMLMediaElement.prototype.play=window.play; });
   await press('Space');
   await playing('agent');
@@ -947,6 +997,8 @@ async function driveSuite() {
   assert(classicBytes>0 && classicBytes<150000 && metrics.arrival.bytes+classicBytes<1050000);
   checkCoupe(PNG.sync.read(await shot('classic')),'Classic');
   await press('h');
+  await wait(()=>window.readDrive().fold<.85 && window.readDrive().fold>.1);
+  await shot('classic-transition');
   await wait(() => !window.readDrive().hover && window.readDrive().y===0);
   await shot('classic-landed');
   await press('p');
@@ -1001,6 +1053,8 @@ async function driveSuite() {
   await press('h');
   await wait(() => window.readDrive().y===0);
   await press('h');
+  await wait(()=>window.readDrive().fold>.1 && window.readDrive().fold<.9);
+  await shot('gt-transition');
   await wait(() => window.readDrive().y>1.5 && window.readDrive().fold>.95);
   await shot('hover');
   await press('r');
@@ -1228,6 +1282,11 @@ async function mobileSuite() {
   const still = await page.screenshot();
   await page.waitForTimeout(340);
   assert(still.equals(await page.screenshot()),'Reduced motion must rest');
+  await press('h');
+  await wait(()=>window.readDrive().wheelContact);
+  await press('h');
+  await wait(()=>window.readDrive().fold===1 && Math.abs(window.readDrive().vy)<.02);
+  await shot('reduced-hover');
   await press('m');
   await click('#football');
   await page.keyboard.down('w');

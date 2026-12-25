@@ -6,7 +6,7 @@ import { plaza, monument } from './plaza.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('#city'), catalog = $('#catalog'), dialog = $('dialog');
-const video = $('video'), mediaStatus = $('#media-status');
+const video = $('video'), mediaStatus = $('#media-status span'), play = $('#play');
 const driveLabel = canvas.getAttribute('aria-label');
 const stops = [...catalog.querySelectorAll('details')].map(item => Object.assign(item, {
   x: Number(item.dataset.x), z: Number(item.dataset.z)
@@ -132,14 +132,21 @@ function releaseVideo() {
   video.pause();
   video.removeAttribute('src');
   video.load();
+  play.hidden=true;
   mediaStatus.textContent='';
+}
+
+function unavailable() {
+  play.hidden=true;
+  mediaStatus.textContent='Video unavailable. Open the project below.';
 }
 
 function playVideo() {
   video.play().catch(error=>{
     if (error.name==='AbortError' || !video.hasAttribute('src')) return;
-    mediaStatus.textContent=error.name==='NotAllowedError'
-      ? 'Press play to start the video.' : 'Video unavailable. Open the project below.';
+    if (error.name!=='NotAllowedError') return unavailable();
+    play.hidden=false;
+    if (device!=='touch') play.focus();
   });
 }
 
@@ -183,6 +190,7 @@ function resume() {
 function park(zone) {
   viewArt(false);
   sim.park(zone);
+  syncMode();
   snap = dirty = true;
   resume();
   audio.cue(320,540);
@@ -226,11 +234,19 @@ function interact() {
   else panel('presentation','',zone);
 }
 
+function syncMode() {
+  const {hover}=sim.car;
+  $('#hover').setAttribute('aria-pressed',String(hover));
+  document.body.classList.toggle('road',!hover);
+  pedal.hidden=!hover;
+  stick.setAttribute('aria-label',hover ? 'Drive joystick' : 'Steering');
+}
+
 function toggle() {
   clearInput();
   sim.car.hover = !sim.car.hover;
   audio.cue(sim.car.hover ? 120 : 440,sim.car.hover ? 440 : 120,.32);
-  $('#hover').setAttribute('aria-pressed',String(sim.car.hover));
+  syncMode();
   dirty = true;
   wake();
 }
@@ -247,7 +263,7 @@ const actions = {
   KeyP: () => panel('help','Paused'), Escape: () => panel('help','Paused'),
   KeyM: () => panel('courses','Map'),
   Enter: interact, KeyH: toggle, KeyV:changeRain, Space: () => sim.jump(),
-  KeyR: () => { sim.recover(); snap = dirty = true; clearInput(); wake(); }
+  KeyR: () => { clearInput(); sim.recover(); syncMode(); snap = dirty = true; wake(); }
 };
 
 function padAction(mask) {
@@ -340,10 +356,6 @@ function hud() {
   else if (zone && zone!==lastZone) audio.cue(260,390);
   lastZone = zone;
   lastScore = won.size;
-  $('#hover').setAttribute('aria-pressed',String(car.hover));
-  document.body.classList.toggle('road',!car.hover);
-  pedal.hidden=!car.hover;
-  stick.setAttribute('aria-label',car.hover ? 'Drive joystick' : 'Steering');
   for (const t of trials) {
     t.button.classList.toggle('won',won.has(t.id));
     t.button.setAttribute('aria-label',won.has(t.id) ? `${t.name}, completed` : t.name);
@@ -494,9 +506,14 @@ function bind() {
     link.target='_blank';
     link.rel='noopener';
   }
-  listen(video,'playing',()=>{ mediaStatus.textContent=''; });
+  listen(play,'click',playVideo);
+  listen(video,'playing',()=>{
+    if (document.activeElement===play) video.focus();
+    play.hidden=true;
+    mediaStatus.textContent='';
+  });
   listen(video,'error',()=>{
-    if (video.error && video.hasAttribute('src')) mediaStatus.textContent='Video unavailable. Open the project below.';
+    if (video.error && video.hasAttribute('src')) unavailable();
   });
   let tap;
   listen(canvas,'pointerdown',event=>{
@@ -657,9 +674,9 @@ function bind() {
   if (window.visualViewport) listen(window.visualViewport,'resize',resize);
   listen(motion,'change',() => { dirty = true; wake(); });
   listen(window,'pagehide',e => {
-    releaseVideo();
     if (e.persisted) pause();
     else {
+      releaseVideo();
       cancelAnimationFrame(frame);
       controls.abort();
       audio.dispose();

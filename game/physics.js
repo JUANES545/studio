@@ -65,7 +65,7 @@ function suspend(car,fx,fz,dt,ax,az) {
   } else if (!car.hover && car.y <= floor+.08) {
     pitch += 52*(-fz*slope+fx*hill-car.pitch);
     roll += 52*(-fx*slope-fz*hill-car.roll);
-  } else if (!contact) {
+  } else {
     pitch -= 6*car.pitch;
     roll -= 6*car.roll;
   }

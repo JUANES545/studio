@@ -189,7 +189,8 @@ dialog::backdrop { background: #030712af; }
 .bar { position: sticky; z-index: 1; top: 0; padding: 1rem 0; background: var(--night); justify-content: space-between; flex-wrap: wrap; }
 dialog:has(#presentation:not([hidden])) { width: min(60rem, 94vw); }
 #presentation video { display:block; width:100%; height:auto; max-height:54dvh; background:black; border-radius:.5rem; }
-#media-status:not(:empty) { margin-top:.5rem; color:var(--gold); }
+#media-status { color:var(--gold); }
+#media-status:has(button:not([hidden]),span:not(:empty)) { margin-top:.5rem; }
 #help a { display:inline-flex; align-items:center; padding-inline:.75rem; }
 @media (max-height: 520px) and (min-width: 32rem) {
   #presentation { display:grid; grid-template-columns: minmax(0,1.5fr) minmax(12rem,1fr); gap:.75rem; }
@@ -374,6 +375,7 @@ body:not(.tactile.road) :is([data-key="Brake"],[data-key="Gas"]) { display:none;
 }
 @media (max-height: 400px) {
   body.tactile { --edge: 9px; --stick: 104px; --key: 66px; --high: 46px; }
+  .tactile.road #stick { width:min(28vw,186px); bottom:var(--bottom); }
   .tactile #map { width: 62px; }
 }
 @media (orientation: portrait) and (max-height: 675px) {

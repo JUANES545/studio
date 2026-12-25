@@ -66,6 +66,6 @@ The conversion keeps the 1,099 vertices, source normals, UV seams and all 1,090 
 
 ## Review
 
-`discovery-screens` includes the five approaches and video cards, decoding metrics, mobile steering and pedal layouts, and the no-WebGL fallback. The browser checks follow the roads with a simulated stick and tap the projected circle with emulated touch.
+`discovery-screens` includes the five approaches, video cards and decoding metrics. `touch-screens` covers mobile steering, pedal layouts and the no-WebGL fallback. The browser checks follow the roads with a simulated stick and tap the projected circle with emulated touch.
 
 The **Cordillera Drive** workflow serves the Pages subpath on the runner and exercises Chrome with Playwright and SwiftShader. Inspect `drive-screens` for the circuit, weather, turbo trails, storefronts, trials, touch layouts, fallback, automated accessibility findings and `metrics.json`. `readyMs` measures navigation to first render submission. Bytes are encoded response bodies served by the runner, not a production transfer estimate. Draw calls and triangles describe individual frames. The suspension checks feed the same physics loop simulated 30, 60, 90 and 144 Hz frame intervals on flat ground and slopes. These are not measured frame rates. Software rendering, simulated controller input and touch emulation do not replace physical controller, phone, listening and screen reader checks.

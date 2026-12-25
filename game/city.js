@@ -569,7 +569,7 @@ export function createCity(canvas, context, sim, stops) {
     return Math.hypot(ray.x-stop.x,ray.z-stop.z)<=5;
   }
   function circlePoint(stop) {
-    projected.set(stop.x-2.3,0,stop.z-2.3).project(camera);
+    projected.set(stop.x+2.18,0,stop.z-2.18).project(camera);
     return {x:(1+projected.x)*canvas.clientWidth/2,y:(1-projected.y)*canvas.clientHeight/2};
   }
   function heading(x,up) {

@@ -153,7 +153,7 @@ export function streets(scene, stops, random) {
       lettering(dataset.sign.toUpperCase(),x,z+.38,1.06,'#b3fbff');
       for (const side of [-1,1]) {
         ctx.save();
-        ctx.translate(x,z+side*2.42);
+        ctx.translate(x+side*2.18,z-side*2.18);
         ctx.rotate(-.76);
         ring(dataset.color,0,0,.93,.14);
         ctx.beginPath();
