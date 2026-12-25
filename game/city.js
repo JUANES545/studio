@@ -606,6 +606,7 @@ export function createCity(canvas, context, sim, stops) {
     return cue.hit(stop,sim.car,camera,canvas,x,y);
   }
   function circlePoint(stop) {
+    if (stop && stop!==cue.zone) return;
     if (stop) projected.copy(cue.point);
     else projected.set(sim.car.x,sim.car.y+1.4,sim.car.z);
     projected.project(camera);

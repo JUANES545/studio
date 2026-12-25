@@ -222,7 +222,10 @@ async function stickDrive(cdp,name) {
   await wait(()=>window.readDrive().turbo && window.readDrive().speed>10);
   await send('touchStart',boost,brake);
   await wait(()=>!window.readDrive().turbo && window.readDrive().brake && window.readDrive().throttle<0);
-  await wait(() => window.readDrive().brake && window.readDrive().vz>1);
+  await wait(()=>{
+    const car=window.readDrive();
+    return car.brake && car.vx*Math.sin(car.angle)-car.vz*Math.cos(car.angle)<-1;
+  });
   await send('touchStart',boost,brake,button(await page.locator('#hover').boundingBox(),5));
   await send('touchEnd');
   await wait(()=>window.readDrive().hover && !window.readDrive().turbo && window.readDrive().throttle===0);
@@ -1182,6 +1185,7 @@ async function zoneChecks() {
   await press('Escape');
   await wait(()=>!window.readDrive().inspect && window.readDrive().circle);
   let point=(await state()).roof;
+  assert.equal(await page.evaluate(p=>document.elementFromPoint(p.x,p.y)?.id,point),'city');
   await page.mouse.click(point.x,point.y);
   await wait(()=>window.readDrive().inspect);
   await press('e');
