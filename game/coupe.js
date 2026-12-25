@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { decal, texture, halos, model } from './model.js';
 import { ground } from './physics.js';
 import { condor } from './condor.js';
+import { grade } from './circuit.js';
 
 // Each block contains counts, positions in 0.1 mm, UVs, indices and padded normals.
 function unpack(buffer) {
@@ -184,8 +185,10 @@ export function coupe(scene) {
         const pool = pools[i], px = x+fx*offsets[i], pz = z+fz*offsets[i];
         const h = ground(px,pz);
         pool.position.set(px,h+.048+i*.005,pz);
-        pool.rotation.set(-Math.PI/2+(h ? Math.atan(.36) : 0),0,-angle);
+        pool.rotation.set(-Math.PI/2+(h && px<0 ? Math.atan(.36) : 0),0,-angle);
+        if (px>0) pool.rotateOnWorldAxis(uphill,Math.atan(grade(px)));
       }
   }
-  return {move,selectClassic};
+  const uphill = new T.Vector3(0,0,1);
+  return {move,selectClassic,get classic(){return current!==gt;}};
 }

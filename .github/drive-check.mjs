@@ -37,6 +37,13 @@ async function open(width, height, options = {}, mode = 'drive') {
   await cdp.send('Emulation.setDefaultBackgroundColorOverride',{color:{r:0,g:0,b:0,a:1}});
   if (mode==='drive') await page.addInitScript(() => {
     window.voices = [];
+    window.noise = [];
+    const buffer = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function() {
+      const node=buffer.call(this);
+      window.noise.push(node);
+      return node;
+    };
     const create = AudioContext.prototype.createOscillator;
     AudioContext.prototype.createOscillator = function() {
       const voice = create.call(this);
@@ -133,13 +140,13 @@ async function closeUp(name) {
 
 async function touchLayout() {
   const problems = await page.evaluate(() => {
-    const controls = [...document.querySelectorAll('header a,nav button,#hud button,#stick,#status:not(:empty)')]
+    const controls = [...document.querySelectorAll('header a,nav button,#hud button,#stick,#status:not(:empty),#timing')]
       .filter(el => el.getClientRects().length);
     const issues=[];
     for (const [i,element] of controls.entries()) {
       const r=element.getBoundingClientRect();
       if (r.left<0 || r.right>innerWidth || r.top<0 || r.bottom>innerHeight ||
-          (element.id!=='status' && (r.width<44 || r.height<44))) issues.push(element.outerHTML.slice(0,90));
+          (!['status','timing'].includes(element.id) && (r.width<44 || r.height<44))) issues.push(element.outerHTML.slice(0,90));
       for (const b of controls.slice(i+1)) {
         const s=b.getBoundingClientRect();
         if (s.left<r.right && s.right>r.left && s.top<r.bottom && s.bottom>r.top) {
@@ -281,10 +288,115 @@ async function goalLine() {
   assert.deepEqual(counts,[0,0,0,1,1],'Only an inbound crossing between the posts scores');
 }
 
+async function circuitChecks() {
+  const result = await page.evaluate(async () => {
+    const {simulation} = await import('./physics.js');
+    const {pointAt,distanceAt,track,lapTimer,length,offsetAt} = await import('./circuit.js');
+    const runs = [];
+    for (const hover of [false,true]) {
+      const sim=simulation([]);
+      sim.park(track);
+      const {car,lap}=sim;
+      car.hover=hover;
+      sim.advance(.1,{gas:0,turn:0});
+      let high=0, drift=0;
+      // Aim ten metres ahead. Only steer and accelerate; never set the pose.
+      for (let i=0;i<60*65 && lap.laps<2;i++) {
+        const target=pointAt(distanceAt(car.x,car.z)+10);
+        const error=Math.atan2(target.x-car.x,car.z-target.z)-car.angle;
+        const correction=Math.atan2(Math.sin(error),Math.cos(error))-.22*car.yawRate;
+        sim.advance(1/60,{gas:.62,turn:Math.max(-1,Math.min(1,correction*2)),turbo:false});
+        high=Math.max(high,car.y);
+        drift=Math.max(drift,Math.abs(offsetAt(car.x,car.z)));
+      }
+      const run={hover,laps:lap.laps,best:lap.best,last:lap.last,trap:lap.record,high,drift};
+      sim.recover();
+      run.reset=!lap.running && lap.best===run.best && car.x===track.x && car.z===track.z;
+      runs.push(run);
+    }
+    const invalid=lapTimer();
+    let time=0;
+    const sample=d=>invalid.update({...pointAt(d),speed:18},time+=.02);
+    for (let d=12;d>-length-12;d-=.4) sample(d);
+    const reverse=invalid.wrong && !invalid.running && invalid.laps===0;
+    invalid.reset();
+    for (let d=-3;d<12;d+=.4) sample(d);
+    const begun=invalid.running;
+    for (let d=length*.45;d<length+3;d+=.4) sample(d);
+    const skipped=invalid.laps===0;
+    invalid.update({x:123,z:0},time);
+    const shortcut=!invalid.running && invalid.next===0;
+    const sim=simulation([]);
+    sim.park(track);
+    sim.car.angle=-Math.PI/2;
+    for (let i=0;i<160;i++) sim.advance(1/60,{gas:1,turn:0});
+    const city=sim.car.x<52;
+    sim.car.angle=Math.PI/2;
+    for (let i=0;i<230;i++) sim.advance(1/60,{gas:1,turn:0});
+    return {runs,reverse,begun,skipped,shortcut,city,returnX:sim.car.x};
+  });
+  console.log('Circuit',result);
+  metrics.circuit=result;
+  for (const lap of result.runs) {
+    assert.equal(lap.laps,2);
+    assert(lap.best>10 && lap.best<=lap.last && lap.trap>30 && lap.high>=8 && lap.drift<=8.01 && lap.reset);
+  }
+  assert(result.reverse && result.begun && result.skipped && result.shortcut);
+  assert(result.city && result.returnX>80 && result.returnX<=96.01);
+}
+
+async function drivePass() {
+  await press('m');
+  await shot('map');
+  await click('#circuit');
+  await page.locator('#timing').waitFor();
+  await shot('start-line');
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().lap.running);
+  assert.equal((await state()).flames,0);
+  await shot('hover-boost');
+  await page.keyboard.up('w');
+  await page.keyboard.up('Shift');
+  await press('r');
+  await press('h');
+  await wait(()=>window.readDrive().wheelContact);
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().flames>30 && window.readDrive().lap.running);
+  await shot('tire-fire');
+  await page.keyboard.down('d');
+  await wait(()=>window.readDrive().angle>.33);
+  await page.keyboard.up('d');
+  await shot('curve-fire');
+  await press('Space');
+  await wait(()=>!window.readDrive().wheelContact && window.readDrive().y>1);
+  const air=await state();
+  await page.waitForFunction(time=>window.readDrive().time>time+.24,air.time);
+  assert((await state()).flames<=air.flames);
+  await page.keyboard.up('w');
+  await page.keyboard.up('Shift');
+  await press('r');
+  await wait(()=>!window.readDrive().lap.running && window.readDrive().flames===0);
+  await press('m');
+  await click('#city-return');
+  await wait(()=>window.readDrive().x<52);
+  await shot('city-exit');
+}
+
 try {
   await open(1440,900);
   assert(await page.locator('#stick').isHidden());
   await captureScene('arrival');
+  await circuitChecks();
+  assert.equal(await page.locator('#goal').textContent(),'GOAL!');
+  assert.doesNotMatch(await page.content(),/Bolera|Cancha|El Salto|Mercado|Ánimas|¡GOL!/);
+  assert((await state()).raining);
+  await press('v');
+  await wait(()=>!window.readDrive().raining);
+  await shot('dry');
+  await click('#rain');
+  await wait(()=>window.readDrive().raining);
   await closeUp('rear-close');
   assert((await state()).hover && (await state()).contact===4);
   await press('p');
@@ -308,8 +420,10 @@ try {
   assert.equal((await state()).hover,false);
   await press('r');
   assert.equal(await page.evaluate(() => window.voices.length),0);
+  assert.equal(await page.evaluate(() => window.noise.length),0);
   await click('#sound');
   await wait(() => window.voices.length===2 && window.voices[0].context.state==='running');
+  assert(await page.evaluate(()=>window.noise.length===1 && window.noise[0].loop && window.noise[0].buffer.duration===3));
   await press('h');
   await wait(() => !window.readDrive().hover && window.readDrive().y===0);
   await shot('landed');
@@ -353,6 +467,7 @@ try {
   await page.getByText('Paused',{ exact:true }).waitFor();
   await wait(() => window.voices[0].context.state==='suspended');
   await click('#close');
+  await drivePass();
   for (const id of slugs) {
     await press('i');
     assert.equal(await page.locator('#catalog details:visible').count(),10);
@@ -463,6 +578,9 @@ try {
 
   const cdp = await open(390,844,{isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await captureScene('phone');
+  await page.locator('#rain').tap();
+  assert.equal(await page.locator('#rain').getAttribute('aria-pressed'),'false');
+  await page.locator('#rain').tap();
   await stickDrive(cdp,'phone-stick');
   await access('touch');
   await page.locator('#hover').tap();
@@ -489,6 +607,11 @@ try {
   await page.locator('#amon summary').tap();
   await shot('phone-amon');
   await page.locator('#close').tap();
+  await page.locator('#route').tap();
+  await page.locator('#circuit').tap();
+  await page.locator('#timing').waitFor();
+  await touchLayout();
+  await shot('phone-circuit');
   await page.locator('#route').tap();
   await page.locator('#courtyard').tap();
   await page.locator('#action').tap();

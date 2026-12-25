@@ -4,6 +4,8 @@ import { streets, plots } from './streets.js';
 import { trials, clamp, courtyard } from './physics.js';
 import { makeCourtyard } from './courtyard.js';
 import { coupe } from './coupe.js';
+import { mountainPass } from './pass.js';
+import { exhaust, weather } from './effects.js';
 
 const navy = 0x142444, ink = 0x0b1028, aqua = 0x25faff, sun = 0xffc345, cream = 0xffedc5;
 const pi = Math.PI;
@@ -338,14 +340,14 @@ function valley(scene, random) {
     const hills = model(), lights = model();
     const colors = [0x173275,0x163d63,0x354886,0x263975,0x174e73];
     for (let i=0;i<20;i++) {
-      const offset = i*13-135, distance = -90-random()*12, size = 14+random()*17;
+      const offset = i*13-135, distance = -90-random()*12-(!west && offset>45 ? 40 : 0), size = 14+random()*17;
       const x = west ? distance : offset, z = west ? offset : distance;
       hills.tube(colors[i%5],x,size/2-2,z,2,29,size,7,0,i);
       if (size > 25) hills.tube(0xbbcdea,x,size-4,z,.6,7,5,7,0,i);
       hills.shape(rock,colors[(i+2)%5],x,-6,z,27,size*.73,26,.2,i,.2);
     }
     for (let j=0;j<125;j++) {
-      const offset = j*1.72-113, distance = -59-random()*8;
+      const offset = j*1.72-113, distance = -59-random()*8-(!west && offset>55 ? 31 : 0);
       const x = west ? distance : offset, z = west ? offset : distance;
       const h = 1.4+random()*5;
       hills.box([0x733645,0x663d51,0x6c403b,steelBlue,0x254360][j%5],x,h/2,z,2.8,h,2.65);
@@ -540,7 +542,10 @@ export function createCity(canvas, context, sim, stops) {
   const palms = gardens(scene,random,sim.walls);
   const scenery = [...buildings,...palms];
   const toys = sports(scene,sim.bodies);
-  const {move,selectClassic} = coupe(scene);
+  const vehicle = coupe(scene);
+  const pass = mountainPass(scene);
+  const rain = weather(scene), trails = exhaust(scene);
+  let flames=0;
   const celebrate = goalBurst(scene);
   const bird = hummingbird(scene);
   const fire = makeCourtyard(scene,random);
@@ -555,10 +560,21 @@ export function createCity(canvas, context, sim, stops) {
     renderer.setSize(w,h,false);
   }
   resize();
-  function render(dt, reduced, snap) {
+  function render(dt, reduced, snap, raining) {
     const car = sim.car;
     const t = reduced ? 0 : sim.time;
-    move(car,t,reduced);
+    vehicle.move(car,t,reduced);
+    rain(car,t,raining && !reduced,camera.aspect<1);
+    flames=trails(car,t,reduced,vehicle.classic);
+    pass.visible=car.x>24;
+    if (pass.visible) {
+      for (const part of pass.children) {
+        if (part.material.map) {
+          const x=part.position.x-car.x,z=part.position.z-car.z;
+          part.visible=x+z<0 || Math.abs(x-z)>8 || x+z>48;
+        }
+      }
+    }
     celebrate(sim.goalAge,reduced);
     fire(sim.lit,t);
     for (const {mesh,b,shade} of toys) {
@@ -579,7 +595,8 @@ export function createCity(canvas, context, sim, stops) {
     const instant = snap || reduced;
     const smooth = instant ? 1 : 1-Math.exp(-dt*6);
     const zone = sim.nearby();
-    const target = reduced ? .32 : clamp(car.speed/19,zone===courtyard ? .86 : zone?.goal ? .32 : 0,1);
+    const target = car.x>52 ? (reduced ? .84 : clamp(.64+car.speed/68,.64,1.15))
+      : reduced ? .32 : clamp(car.speed/19,zone===courtyard ? .86 : zone?.goal ? .32 : 0,1);
     zoom += (target-zoom)*(instant ? 1 : 1-Math.exp(-dt*3.8));
     const dist = Math.max(1,.71/camera.aspect) * (1.04+zoom*.52);
     lead.set(car.vx,0,car.vz).multiplyScalar(reduced ? 0 : .18).clampLength(0,5.6);
@@ -589,7 +606,7 @@ export function createCity(canvas, context, sim, stops) {
     }
     focus.x += (car.x+lead.x-focus.x)*smooth;
     focus.z += (car.z+lead.z-focus.z)*smooth;
-    focus.y += (.95+car.y*.58-focus.y)*(instant ? 1 : 1-Math.exp(-dt*5));
+    focus.y += (.95+car.y*(car.x>52 ? .92 : .58)-focus.y)*(instant ? 1 : 1-Math.exp(-dt*5));
     const parked = 1-zoom;
     camera.position.set(focus.x+8.4*dist,focus.y+(4.6+zoom*6.3)*dist,focus.z+8.8*dist);
     const portrait = camera.aspect<.73;
@@ -605,7 +622,7 @@ export function createCity(canvas, context, sim, stops) {
   function dispose() {
     const resources = new Set([scene.background]);
     scene.traverse(o => {
-      if (o.isMesh || o.isSprite) {
+      if (o.isMesh || o.isSprite || o.isLine) {
         resources.add(o.geometry);
         resources.add(o.material);
         if (o.material.map) resources.add(o.material.map);
@@ -615,5 +632,6 @@ export function createCity(canvas, context, sim, stops) {
     for (const item of resources) item.dispose();
     renderer.dispose();
   }
-  return { render, resize, dispose, selectClassic, info: renderer.info };
+  return { render, resize, dispose, selectClassic:vehicle.selectClassic, info:renderer.info,
+    get flames(){return flames;} };
 }

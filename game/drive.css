@@ -64,8 +64,35 @@ h1 { font-size: clamp(1rem, 2vw, 1.5rem); letter-spacing: -.04em; }
 .playing :is(#action,#hover[aria-pressed="true"]) { box-shadow: 0 0 18px #00e5ff4d; }
 .home { text-decoration: none; }
 nav { margin-left: auto; }
-#guide, #sound { padding: .5rem; }
-#sound[aria-pressed="false"] .on, #sound[aria-pressed="true"] .off { display: none; }
+#guide, #sound, #rain { padding: .5rem; }
+:is(#projects,#rain,#hover,#reset,#action,[data-key]) svg {
+  width: 24px; height: 24px; fill: none; stroke: currentColor;
+  stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+}
+[aria-pressed="false"] .on, [aria-pressed="true"] .off { display: none; }
+#timing {
+  position: fixed;
+  top: calc(max(env(safe-area-inset-top), var(--edge)) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: .3rem .75rem;
+  color: var(--ice);
+  background: #040c22ed;
+  font-variant-numeric: tabular-nums;
+  border-radius: .4rem;
+  line-height: 1.25;
+  pointer-events: none;
+}
+#clock { font-size: 1.25rem; color: var(--cyan); }
+#best { color: var(--gold); }
+#courses p { margin-block: .65rem; }
+#courses #circuit { color: var(--night); background: var(--gold); }
+#route.racing #map { width: clamp(76px, 8vw, 115px); }
+#route.racing #score { color: var(--cyan); }
 #city { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; outline-offset: -4px; }
 .playing :is(#city, header, #hud, button, summary, details > a, #title img) {
   user-select: none;
@@ -200,6 +227,15 @@ body.tactile {
   --high: clamp(46px, 14vw, 62px);
 }
 .tactile #touch { display: contents; }
+.tactile #action span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tactile #hud :is(#action,#hover,[data-key]) svg { width: 29px; height: 29px; }
 .tactile .touch-help { display: block; margin-top: .75rem; }
 .tactile kbd { display: none; }
 .tactile :is(#dash,#route) { top: calc(max(env(safe-area-inset-top), var(--edge)) + 56px); bottom: auto; }
@@ -290,7 +326,21 @@ body.tactile {
   .tactile #dash { top: auto; bottom: calc(var(--bottom) + var(--high)*2 + 16px); }
   .tactile .speed { position: fixed; top: calc(max(env(safe-area-inset-top), var(--edge)) + 56px); right: calc(var(--right) + 96px); width: auto; }
   .tactile #reset { width: 44px; padding: 0; font-size: 0; gap: 0; }
-  .tactile #reset::after { content: "↺"; font-size: 1.6rem; }
+}
+@media (max-width: 32rem) {
+  #projects { padding: .5rem; }
+  #projects span { display: none; }
+  #timing { font-size: .8rem; width: 117px; }
+  #clock { font-size: 1.05rem; }
+  #route.racing #map { width: 60px; }
+  #route.racing { padding: .25rem; }
+  #route.racing #score { font-size: .78rem; }
+  .tactile:has(#route.racing) .speed { display:none; }
+}
+@media (max-height: 400px) {
+  #timing { font-size: .78rem; line-height: 1.12; }
+  #clock { font-size: 1rem; }
+  #route.racing #map { width: 62px; }
 }
 @media (orientation: portrait) and (max-width: 27rem) {
   .tactile #route { padding: .25rem .45rem; font-size: .875rem; }

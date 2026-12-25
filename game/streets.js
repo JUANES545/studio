@@ -183,7 +183,7 @@ export function streets(scene, stops, random) {
   for (let j = -53; j <= 53; j += 2) {
     for (const s of [-1,1]) {
       fixtures.box(j%4===1 ? 0xffb734 : 0x42567a,j,.38,s*51,1.94,.76,.5);
-      fixtures.box(j%4===1 ? 0xffb734 : 0x42567a,s*54,.38,j,.5,.76,1.94);
+      if (s<0 || Math.abs(j)>7) fixtures.box(j%4===1 ? 0xffb734 : 0x42567a,s*54,.38,j,.5,.76,1.94);
     }
   }
   fixtures.mesh(scene);

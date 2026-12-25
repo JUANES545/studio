@@ -1,8 +1,10 @@
+import { track, cityExit, elevation, grade, limitCircuit, lapTimer } from './circuit.js';
+
 export const trials = [
-  { id: 'bowling', name: 'Bolera', goal: 'Knock down three pins', x: -20, z: -18 },
-  { id: 'football', name: 'Cancha', goal: 'Put the ball in the net', x: 20, z: -18 },
-  { id: 'ramp', name: 'El Salto', goal: 'Launch off the ramp and clear the stripe', x: -20, z: 18 },
-  { id: 'crates', name: 'Mercado', goal: 'Scatter three coffee crates', x: 20, z: 18 }
+  { id: 'bowling', name: 'Bowling', goal: 'Knock down three pins', x: -20, z: -18 },
+  { id: 'football', name: 'Football', goal: 'Put the ball in the net', x: 20, z: -18 },
+  { id: 'ramp', name: 'High Jump', goal: 'Launch off the ramp and clear the stripe', x: -20, z: 18 },
+  { id: 'crates', name: 'Market', goal: 'Scatter three coffee crates', x: 20, z: 18 }
 ];
 export const courtyard = { id: 'courtyard', x: 48, z: 16 };
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -16,6 +18,7 @@ const supports = [[-.847,1.21],[.847,1.21],[-.847,-1.61],[.847,-1.61]];
 const tick = 1/90;
 
 export function ground(x, z) {
+  if (x>track.x) return elevation(x);
   const run = ramp.z + 4 - z;
   return Math.abs(x - ramp.x) <= 4 && run >= 0 && run <= 7 ? run * .36 : 0;
 }
@@ -31,7 +34,8 @@ function suspend(car,fx,fz,dt) {
     const height = ground(x,z);
     const distance = car.y + arm*Math.sin(car.pitch) + side*Math.sin(car.roll) - height;
     if (distance >= reach || !car.hover) continue;
-    const speed = car.vy + arm*car.pitchRate + side*car.rollRate + (height ? car.vz*.36 : 0);
+    const speed = car.vy + arm*car.pitchRate + side*car.rollRate +
+      (x>track.x ? -car.vx*grade(x) : height ? car.vz*.36 : 0);
     const force = clamp(spring*(1-distance/reach) - 1.3*speed,0,2*spring);
     if (!force) continue;
     up += force;
@@ -39,10 +43,11 @@ function suspend(car,fx,fz,dt) {
     roll += side*force;
     contact++;
   }
-  const slope = floor ? Math.atan(.36) : 0;
+  const slope = floor && car.x<track.x ? Math.atan(.36) : 0;
+  const hill = Math.atan(grade(car.x));
   if (!car.hover && car.y <= floor+.08) {
-    pitch += 52*(-fz*slope-car.pitch);
-    roll += 52*(-fx*slope-car.roll);
+    pitch += 52*(-fz*slope+fx*hill-car.pitch);
+    roll += 52*(-fx*slope-fz*hill-car.roll);
   } else if (!contact) {
     pitch -= 6*car.pitch;
     roll -= 6*car.roll;
@@ -55,16 +60,18 @@ function suspend(car,fx,fz,dt) {
   car.y += car.vy*dt;
   if (car.y <= floor) {
     car.y = floor;
-    car.vy = Math.max(0,floor ? -car.vz*.36 : 0);
+    car.vy = car.x>track.x ? car.vx*grade(car.x) : Math.max(0,floor ? -car.vz*.36 : 0);
   }
   car.contact = contact;
   car.grounded = car.y-floor <= 5;
+  car.wheelContact = !car.hover && car.y-floor<.025 && car.vy-car.vx*grade(car.x)<.25;
   const clearance = clamp((car.y-floor)/rideHeight,0,1);
   car.fold = car.hover ? Math.max(car.fold,clearance) : Math.min(car.fold,clearance);
 }
 
 export function simulation(stops) {
   const car = {};
+  const lap = lapTimer();
   let lit = false;
   let goals = 0, lastGoal = -Infinity;
   const won = new Set();
@@ -87,13 +94,15 @@ export function simulation(stops) {
   }
   function park(zone) {
     checkpoint = zone;
+    lap.reset();
     launch = false;
     lastGoal = -Infinity;
     Object.assign(car, {
-      x: zone?.x ?? 0, z: zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : 1) : 10,
-      y: rideHeight, vy: 0, vx: 0, vz: 0, angle: 0, steer: 0, roll: 0, pitch: 0,
+      x: zone?.x ?? 0, z: zone===track || zone===cityExit ? zone.z : zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : 1) : 10,
+      y: rideHeight, vy: 0, vx: 0, vz: 0, angle: zone===cityExit ? -Math.PI/2 : 0, steer: 0, roll: 0, pitch: 0,
       yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1,
-      hover: true, brake: false, turbo: false, speed: 0, wheels: 0
+      hover: true, brake: false, turbo: false, speed: 0, wheels: 0, wheelContact:false,
+      spawn:(car.spawn??0)+1
     });
     for (const b of bodies) {
       if (b.zone === zone) Object.assign(b, b.home, { vx: 0, vz: 0, tilt: 0, spin: 0, hit: false });
@@ -111,7 +120,7 @@ export function simulation(stops) {
     reload = time+2;
   }
 
-  function collide() {
+  function collide(previousX,previousZ) {
     for (const wall of walls) {
       const dx = car.x - wall.x, dz = car.z - wall.z;
       const px = wall.w + 1.75 - Math.abs(dx), pz = wall.d + 1.75 - Math.abs(dz);
@@ -123,6 +132,10 @@ export function simulation(stops) {
         car.z += Math.sign(dz) * pz;
         car.vz *= -.32;
       }
+    }
+    if (car.x>52 && (previousX>52 || Math.abs(previousZ)<=6)) {
+      limitCircuit(car,previousX);
+      return;
     }
     if (Math.abs(car.x) > 52) {
       car.x = Math.sign(car.x) * 52;
@@ -215,12 +228,13 @@ export function simulation(stops) {
     if (car.grounded) forward = clamp(forward,-12,36);
     car.vx = forward * fx - slide * fz;
     car.vz = forward * fz + slide * fx;
+    const previousX=car.x, previousZ=car.z;
     car.x += car.vx * dt;
     car.z += car.vz * dt;
-    collide();
+    collide(previousX,previousZ);
     suspend(car,fx,fz,dt);
     const floor = ground(car.x,car.z);
-    if (floor > 2 && car.vz < -5 && car.y-floor <= reach) launch = true;
+    if (Math.abs(car.x-ramp.x)<=4 && floor > 2 && car.vz < -5 && car.y-floor <= reach) launch = true;
     // Rear probes can still push on the lip after the centre clears it.
     if (launch && (car.vz >= 0 || Math.abs(car.x-ramp.x)>=5 || (!floor && car.y <= reach))) launch = false;
     if (launch && car.z < ramp.z-8) {
@@ -229,6 +243,7 @@ export function simulation(stops) {
     }
     objects(dt);
     car.speed = Math.hypot(car.vx, car.vz);
+    lap.update(car,time);
     car.wheels -= forward * dt * (1-car.fold) / .46;
   }
   function advance(elapsed,input) {
@@ -238,7 +253,8 @@ export function simulation(stops) {
       accumulator -= tick;
     }
   }
-  return { car, bodies, walls, won, park, nearby, jump, advance, recover: () => park(checkpoint),
+  return { car, bodies, walls, won, lap, park, nearby, jump, advance,
+    recover: () => park(car.x>52 ? track : checkpoint===track ? cityExit : checkpoint),
     get goals() { return goals; }, get goalAge() { return time-lastGoal; },
     get charging() { return time < reload; },
     toggleFire() { lit = !lit; }, get lit() { return lit; },
