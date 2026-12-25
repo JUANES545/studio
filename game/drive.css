@@ -67,7 +67,7 @@ h1 { font-size: clamp(1rem, 2vw, 1.5rem); letter-spacing: -.04em; }
 .home { text-decoration: none; }
 nav { margin-left: auto; }
 #guide, #sound, #rain, #hover, #reset, .home { padding: .5rem; }
-:is(#rain,#sound,#hover,#reset,#action,#courses,[data-key]) svg {
+:is(#rain,#sound,#hover,#reset,#action,#courses,#close,[data-key]) svg, #folded-map {
   width: 24px; height: 24px; fill: none; stroke: currentColor;
   stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
 }
@@ -91,16 +91,24 @@ nav { margin-left: auto; }
 }
 #clock { font-size: 1.25rem; color: var(--cyan); }
 #best { color: var(--gold); }
-#courses { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.75rem; }
-#courses > button { justify-content:start; padding-block:1rem; text-align:left; }
-#courses svg { flex:none; }
+#folded-map, #close svg { display:none; }
+dialog.map { width:min(27rem,94vw); }
+dialog.map #title { position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; height:1px; }
+dialog.map :is(#pad-menu,#close span,#close kbd) { display:none; }
+dialog.map #folded-map, dialog.map #close svg { display:block; }
+dialog.map #folded-map { color:var(--cyan); }
+dialog.map #close { padding:.5rem; }
+#courses { display:grid; grid-template-columns:repeat(4,1fr); gap:.5rem; }
+#courses > button { min-height:56px; padding:.5rem 0; }
+#courses > button svg { width:28px; height:28px; }
+#courses button:focus-visible { outline-offset:1px; }
 #courses #circuit { color: var(--night); background: var(--gold); }
 #activities { grid-column:1/-1; display:grid; grid-template-columns:repeat(6,1fr); gap:.5rem; }
 #activities button { position:relative; padding:.6rem 0; min-height:52px; color:var(--cyan); }
 #activities button:hover, #activities button:active { color:var(--night); background:var(--cyan); }
 #activities #courtyard:not(:hover) { color:#ff848e; }
 #activities button.won::after { content:""; position:absolute; top:7px; right:7px; width:8px; height:4px; border:solid #80ffa2; border-width:0 0 2px 2px; transform:rotate(-45deg); }
-@media(max-width:26rem) { #activities { grid-template-columns:repeat(3,1fr); } }
+@media(max-width:24rem) { #activities { grid-template-columns:repeat(3,1fr); } }
 #route.racing #map { width: clamp(76px, 8vw, 115px); }
 #route.racing #markers { display: none; }
 @media (min-width: 58.01rem) {

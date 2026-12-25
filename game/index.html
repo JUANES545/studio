@@ -115,7 +115,11 @@
       </details>
     </section>
     <dialog aria-labelledby="title">
-      <div class="bar"><h2 id="title">Paused</h2><button id="close"><kbd data-pad="1" hidden></kbd>Resume</button></div>
+      <div class="bar">
+        <h2 id="title">Paused</h2>
+        <svg id="folded-map" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3V6Zm7-3v15m6-12v15"/></svg>
+        <button id="close"><kbd data-pad="1" hidden></kbd><span>Resume</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+      </div>
       <div id="pad-menu" hidden><kbd data-pad="0"></kbd> Select <kbd data-pad="1"></kbd> Back</div>
       <div id="help" hidden>
         <div id="options">
@@ -152,10 +156,10 @@
         </dl>
       </div>
       <div id="courses" hidden>
-        <button id="city-return"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V9h5v12m0 0V4h7v17m0-10h4v10M12 4V1m0 7h1m-1 4h1m-1 4h1"/></svg>Bogotá</button>
-        <button id="circuit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3h16v12H4M4 9h16M9 3v12m6-12v12"/><path fill="currentColor" d="M4 3h5v6H4zm5 6h6v6H9zm6-6h5v6h-5z"/></svg>Andes Circuit</button>
-        <button id="plaza"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9 12 3l10 6H2zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20"/></svg>Central Plaza</button>
-        <button id="monument"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18v-2q0-3 5-4v-1Q7 8 8 5a4 4 0 0 1 8 0q1 3-2 6v1q5 1 5 4v2H5zm-2 3h18"/></svg>Sculpture</button>
+        <button id="city-return" aria-label="Bogotá" title="Bogotá"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V9h5v12m0 0V4h7v17m0-10h4v10M12 4V1m0 7h1m-1 4h1m-1 4h1"/></svg></button>
+        <button id="circuit" aria-label="Andes Circuit" title="Andes Circuit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3h16v12H4M4 9h16M9 3v12m6-12v12"/><path fill="currentColor" d="M4 3h5v6H4zm5 6h6v6H9zm6-6h5v6h-5z"/></svg></button>
+        <button id="plaza" aria-label="Central Plaza" title="Central Plaza"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9 12 3l10 6H2zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20"/></svg></button>
+        <button id="monument" aria-label="Sculpture" title="Sculpture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18v-2q0-3 5-4v-1Q7 8 8 5a4 4 0 0 1 8 0q1 3-2 6v1q5 1 5 4v2H5zm-2 3h18"/></svg></button>
         <div id="activities">
           <button id="bowling" aria-label="Bowling" title="Bowling"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="7"/><path d="M7 11h.1m3 1h.1M8 15h.1M17 21h4q2-4-1-10-1-2 0-5a2.5 2.5 0 1 0-5 0l1 3m0 0h4"/></svg></button>
           <button id="football" aria-label="Football" title="Football"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m12 7 5 4-2 5H9l-2-5 5-4V2M7 11 3 9m14 2 4-2M9 16l-3 4m9-4 3 4"/></svg></button>

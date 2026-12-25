@@ -2,7 +2,7 @@
 
 Start above a Bogotá intersection in the Cóndor GT. Follow the cable cars toward Monserrate or stop at the Stolas theater. Open **Pause** to change cars, toggle sound or rain, see **Controls** or contact Juan Mejía.
 
-Drive to a cyan circle for Stolas Captions, Superior Controller, Amon View, DeckBridge or DeckBridge Agent. Tap the circle or press Enter to watch the app in action. Use the player to pause or enable audio. **Resume** closes the video and returns you to the same spot. For direct access to all ten entries, visit [Studio](../#work). Without JavaScript or WebGL 2, the five app links remain available on the game page.
+Drive to a cyan circle for Stolas Captions, Superior Controller, Amon View, DeckBridge or DeckBridge Agent. Tap the circle or the car inside it, or press Enter to watch the app in action. Use the player to pause or enable audio. **Resume** closes the video and returns you to the same spot. For direct access to all ten entries, visit [Studio](../#work). Without JavaScript or WebGL 2, the five app links remain available on the game page.
 
 The game requests a local MP4 only when you open a stop. DeckBridge and its desktop Agent share the same presentation. Closing the dialog releases the player. If your browser blocks playback, use the play button. Project links remain available if a video fails. [Play Cordillera Drive](https://juanes545.github.io/studio/game/) or browse the [Three.js source](https://github.com/JUANES545/studio/tree/master/game).
 
@@ -26,13 +26,13 @@ The game uses the browser’s standard Gamepad API layout. Sony and Microsoft id
 
 ## Central Plaza
 
-Open the map and choose **Central Plaza**. Hit the letters of **JUANES DEVELOPER** in either drive mode to scatter them. The map’s **Reset letters** action returns the sign and the car to their starting positions. **Sculpture** opens a close view of Juan, his two dogs and a motorcycle. Select **Back** or press **Escape** to drive again. The raised bronze base keeps vehicles away.
+Open the minimap and choose the columns for **Central Plaza**. Hit the letters of **JUANES DEVELOPER** in either drive mode to scatter them. The circular arrow around the A resets the sign and the car. The bust opens a close view of Juan, his two dogs and a motorcycle. Select **Back** or press **Escape** to drive again. The raised bronze base keeps vehicles away.
 
 `plaza.js` tracks the independent letter bodies and the hidden courtyard state. `square.js` builds the sign from solid glyphs. `sculpture.js` combines the bronze forms and turquoise inlays into two meshes. The dogs, crown, wings and bike are original geometry.
 
 ## Andes Circuit
 
-Take the east road past the Arcade or open the map and select **Andes Circuit**. Cross the checkered line heading north. Follow the arrows clockwise through four gates and return to the line. The cyan ring on the minimap marks the next crossing. The far straight has a speed trap. The race timer shows the trap speed and your best lap.
+Take the east road past the Arcade or select the checkered flag on the map for **Andes Circuit**. Cross the start line heading north. Follow the arrows clockwise through four gates and return to the line. The cyan ring on the minimap marks the next crossing. The far straight has a speed trap. The race timer shows the trap speed and your best lap.
 
 The 351 m loop climbs 8 m. The timer checks signed travel along the course at every physics tick. Leaving the course, reversing more than two metres, skipping a section or recovering cancels the current attempt. Cross the line again to restart. **Recover** puts the car back on the grid. The west turn before the finish leads back to Bogotá.
 

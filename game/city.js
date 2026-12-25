@@ -560,16 +560,25 @@ export function createCity(canvas, context, sim, stops) {
   let zoom = 0;
   const focus = new T.Vector3(), lead = new T.Vector3();
   const ray = new T.Vector3(), tangent = new T.Vector3(), projected = new T.Vector3();
+  const bodyRay=new T.Ray(), vertical=new T.Vector3(0,1,0);
+  const bodyBox=new T.Box3(new T.Vector3(-1.58,0,-3),new T.Vector3(1.58,1.65,3));
   function onCircle(stop,x,y) {
     const box=canvas.getBoundingClientRect();
     ray.set(2*(x-box.left)/box.width-1,1-2*(y-box.top)/box.height,.5)
       .unproject(camera).sub(camera.position);
+    // A hovering car occludes part of its stop. The road behind the roof may be outside the circle.
+    const car=sim.car;
+    bodyRay.origin.copy(camera.position).sub(tangent.set(car.x,car.y,car.z)).applyAxisAngle(vertical,car.angle);
+    bodyRay.direction.copy(ray).normalize().applyAxisAngle(vertical,car.angle);
+    if (bodyRay.intersectsBox(bodyBox)) return true;
     if (ray.y>=0) return false;
     ray.multiplyScalar(-camera.position.y/ray.y).add(camera.position);
     return Math.hypot(ray.x-stop.x,ray.z-stop.z)<=5;
   }
   function circlePoint(stop) {
-    projected.set(stop.x+2.18,0,stop.z-2.18).project(camera);
+    if (stop) projected.set(stop.x+2.18,0,stop.z-2.18);
+    else projected.set(sim.car.x,sim.car.y+1.4,sim.car.z);
+    projected.project(camera);
     return {x:(1+projected.x)*canvas.clientWidth/2,y:(1-projected.y)*canvas.clientHeight/2};
   }
   function heading(x,up) {

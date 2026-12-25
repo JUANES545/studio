@@ -521,7 +521,11 @@ async function displayChecks() {
   await press('f');
   assert(await page.evaluate(()=>!document.fullscreenElement && !document.body.classList.contains('expanded')));
   await press('m');
-  assert.equal(await page.locator('#activities').innerText(),'');
+  assert.equal((await page.locator('#courses').innerText()).trim(),'');
+  assert(await page.getByRole('button',{name:'Close map'}).isVisible());
+  assert(await page.locator('#close span').isHidden());
+  assert(await page.locator('#courses button').evaluateAll(nodes=>nodes.every(node=>
+    node.title && node.getAttribute('aria-label').startsWith(node.title) && node.querySelector('svg'))));
   assert.equal(await page.locator('#courses button:visible').count(),10);
   await access('map');
   await press('Tab');
@@ -860,6 +864,11 @@ async function touchVisit(cdp) {
   const {x,y}=(await state()).circle;
   await page.touchscreen.tap(x,y);
   await playing('stolas');
+  await page.locator('#close').tap();
+  await released();
+  const {roof}=await state();
+  await page.touchscreen.tap(roof.x,roof.y);
+  await playing('stolas');
 }
 
 async function visitSuite() {
@@ -944,6 +953,7 @@ async function visitSuite() {
   await page.route('**/media/deck.mp4',route=>route.fulfill({contentType:'video/mp4',body:'bad video'}));
   await press('Enter');
   await page.getByText(/Video unavailable/).waitFor();
+  assert(await page.locator('video').isHidden());
   assert(await page.locator('#agent a').first().isVisible());
   await shot('video-unavailable');
   await press('Escape');
@@ -1152,13 +1162,20 @@ async function driveSuite() {
   await wait(() => window.readDrive().angle>.1 && window.readDrive().speed>2);
   await page.evaluate(() => { window.pad.buttons[3].pressed=true; });
   await wait(() => !window.readDrive().hover);
-  await page.evaluate(() => { window.pad.buttons[3].pressed=false; window.pad.axes[0]=0; window.pad.buttons[7].value=0; });
-  // Resume and device switches require one observed neutral sample, not just a DOM update.
-  await wait(()=>window.readDrive().throttle===0);
+  // Changing modes clears the output before the pad samples neutral. Wait for an actual poll.
+  await page.evaluate(async () => {
+    window.pad.buttons[3].pressed=false;
+    window.pad.axes[0]=0;
+    window.pad.buttons[7].value=0;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+  assert.equal((await state()).throttle,0);
   await press('m');
   await page.locator('#football').focus();
   await page.evaluate(() => { window.pad.buttons[0].pressed=true; });
   await wait(()=>window.readDrive().zone==='football');
+  assert.equal((await state()).device,'generic');
+  assert(await page.locator('dialog').isHidden());
   await page.evaluate(() => { window.pad.buttons[0].pressed=false; });
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await press('p');

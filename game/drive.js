@@ -137,8 +137,11 @@ function releaseVideo() {
 }
 
 function unavailable() {
+  const focused=document.activeElement===video || document.activeElement===play;
   play.hidden=true;
+  video.hidden=true;
   mediaStatus.textContent='Video unavailable. Open the project below.';
+  if (focused) catalog.querySelector('details[open] a').focus();
 }
 
 function playVideo() {
@@ -155,6 +158,10 @@ function panel(which, title, stop) {
   clearInput();
   audio.pause(true);
   for (const element of panels) element.hidden = element.id !== which;
+  dialog.classList.toggle('map',which==='courses');
+  const closeLabel=which==='courses' ? 'Close map' : 'Resume';
+  $('#close').setAttribute('aria-label',closeLabel);
+  $('#close').title=closeLabel;
   if (stop) $('#title').replaceChildren(...[...stop.querySelector('summary').childNodes].map(node=>node.cloneNode(true)));
   else $('#title').textContent = title;
   if (which==='help') {
@@ -166,6 +173,7 @@ function panel(which, title, stop) {
       item.hidden = item!==stop;
       item.open = item === stop;
     }
+    video.hidden=false;
     video.muted=true;
     video.src=stop.querySelector('.clip').href;
   }
@@ -722,6 +730,7 @@ export function telemetry() {
     device, absolute:input.absolute, heading:input.heading, throttle:input.gas,
     motion:city?.project(sim.car.vx*.02,sim.car.vz*.02),
     circle:stops.includes(sim.nearby()) ? city?.circlePoint(sim.nearby()) : undefined,
+    roof:stops.includes(sim.nearby()) ? city?.circlePoint() : undefined,
     east:city?.project(.01,0), south:city?.project(0,.01),
     nose:city?.project(Math.sin(sim.car.angle),-Math.cos(sim.car.angle)),
     goals: sim.goals, goalAge:sim.goalAge, raining:raining && !sim.world.active, flames:city?.flames,
