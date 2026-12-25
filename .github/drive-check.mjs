@@ -265,6 +265,22 @@ async function suspension() {
   }
 }
 
+async function goalLine() {
+  const counts = await page.evaluate(async () => {
+    const {simulation,trials} = await import('./physics.js');
+    const sim = simulation([]);
+    const ball = sim.bodies.find(b => b.zone===trials[1]);
+    const line = ball.zone.z-9;
+    function kick(offset,z,vz) {
+      Object.assign(ball,{x:ball.zone.x+offset,z:line+z,vx:0,vz,hit:true});
+      sim.advance(1/90,{gas:0,turn:0,turbo:false});
+      return sim.goals;
+    }
+    return [kick(4.3,.1,-20),kick(0,-.2,-15),kick(0,-.1,20),kick(3.9,.1,-20),kick(0,-.4,-15)];
+  });
+  assert.deepEqual(counts,[0,0,0,1,1],'Only an inbound crossing between the posts scores');
+}
+
 try {
   await open(1440,900);
   assert(await page.locator('#stick').isHidden());
@@ -366,6 +382,7 @@ try {
   await click('#action');
   await wait(() => !window.readDrive().lit);
   assert.equal((await state()).won.length,0);
+  await goalLine();
   await suspension();
   for (const id of ['bowling','football','ramp','crates']) {
     console.log('Trial', id);

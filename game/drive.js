@@ -102,7 +102,7 @@ function panel(which, title, stop) {
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   if (stop) {
-    stop.querySelector('a').focus({ preventScroll: true });
+    stop.querySelector('a').focus();
   } else $('#close').focus();
 }
 
@@ -364,6 +364,7 @@ function bind() {
     const key = event.code;
     if (dialog.open) {
       if (key === 'KeyP' && !event.repeat) resume();
+      if (key === 'KeyI' && !event.repeat) actions.KeyI();
       return;
     }
     if (event.target.matches('input[type="range"]') && key.startsWith('Arrow')) return;
@@ -427,7 +428,7 @@ function bind() {
   listen(window,'resize',resize);
   if (window.visualViewport) listen(window.visualViewport,'resize',resize);
   listen(document,'dragstart',event => {
-    if (event.target.closest('#hud, header, #city, button')) event.preventDefault();
+    if (event.target.closest('#hud, header, #city, button, details > a, #title img')) event.preventDefault();
   });
   listen(document,'contextmenu',event => {
     if (touch && event.target.closest('#hud, header button, #city, dialog button, details > a')) event.preventDefault();
