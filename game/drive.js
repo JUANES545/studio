@@ -23,6 +23,7 @@ function formatTime(seconds) {
 }
 const input = {gas:0, turn:0, turbo:false, absolute:false, analog:false, heading:0};
 const keys = new Set(), pointers = new Map();
+let shiftReady=0;
 const controls = new AbortController();
 const listen = (target, type, fn, capture=false) => target.addEventListener(type, fn, { signal: controls.signal, capture });
 const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space'];
@@ -402,7 +403,7 @@ function wake() {
 function loop(now) {
   frame = undefined;
   if (document.hidden) return;
-  const pad = padReader.poll();
+  const pad = padReader.poll(!sim.car.hover);
   if (dialog.open) {
     if (pad) wake();
     return;
@@ -429,15 +430,20 @@ function loop(now) {
     input.gas=magnitude*(1+Math.min(0,trigger));
     input.turn=0;
   } else if (!car.hover && !padActive && (device==='touch' || down('Gas') || down('Brake'))) {
-    input.gas=down('Brake') ? -1 : Number(down('Gas') || input.turbo);
+    input.gas=down('Brake') ? -1 : Number(down('Gas'));
     input.turn=x;
   } else if (input.analog) {
-    input.gas=trigger || up;
+    input.gas=!car.hover && up<0 && trigger>=0 ? up : trigger || up;
     input.turn=x;
   } else {
-    input.gas=Number(down('KeyW','ArrowUp'))-Number(down('KeyS','ArrowDown'));
+    const reverse=down('KeyS','ArrowDown');
+    input.gas=!car.hover && reverse ? -1 : Number(down('KeyW','ArrowUp'))-Number(reverse);
     input.turn=Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'));
   }
+  // Allow Shift+Tab and browser shortcuts to resolve before launching from Shift alone.
+  const launch=!car.hover && input.turbo && input.gas===0;
+  const pendingShift=launch && device==='keyboard' && now<shiftReady;
+  if (launch && !pendingShift) input.gas=1;
   const reduced = motion.matches;
   const dt = Math.min(.1, (now-(last ?? now))/1000);
   last = now;
@@ -465,7 +471,7 @@ function loop(now) {
     hud();
     snap = dirty = false;
   }
-  if (!reduced || active || pad || sim.charging) wake();
+  if (!reduced || active || pad || sim.charging || pendingShift) wake();
   else last = undefined;
 }
 
@@ -602,8 +608,13 @@ function bind() {
   listen($('#close'),'click',resume);
   listen(dialog,'cancel',event => { event.preventDefault(); resume(); });
   listen(window,'keydown',event => {
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const key = event.code;
+    const shortcut=event.ctrlKey || event.altKey || event.metaKey;
+    if (shortcut || !driveKeys.includes(key)) {
+      keys.delete('ShiftLeft');
+      keys.delete('ShiftRight');
+    }
+    if (shortcut) return;
     setDevice('keyboard');
     if (inspect && (key==='Escape' || (key==='Enter' && !event.target.closest('button,a')))) {
       event.preventDefault();
@@ -613,6 +624,13 @@ function bind() {
     if (inspect && !['KeyP','KeyM'].includes(key)) return;
     if (dialog.open) {
       if (key === 'KeyP' && !event.repeat) resume();
+      return;
+    }
+    if (key==='ShiftLeft' || key==='ShiftRight') {
+      if (event.repeat || (event.target!==canvas && event.target!==document.body)) return;
+      if (!down('ShiftLeft','ShiftRight')) shiftReady=performance.now()+150;
+      keys.add(key);
+      wake();
       return;
     }
     if (event.target.matches('input[type="range"]') && key.startsWith('Arrow')) return;

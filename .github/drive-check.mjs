@@ -871,6 +871,79 @@ async function touchVisit(cdp) {
   await playing('stolas');
 }
 
+async function roadTurbo() {
+  const idle=async()=>{
+    await page.waitForFunction(t=>window.readDrive().time>t+.32,(await state()).time);
+    const car=await state();
+    assert(!car.speed && !car.turbo && !car.throttle,'Unexpected throttle from a modifier or held boost');
+  };
+  const launch=()=>wait(()=>window.readDrive().turbo && window.readDrive().vz < -6);
+  const reverse=()=>wait(()=>{
+    const c=window.readDrive();
+    return c.throttle<0 && c.brake && !c.turbo && c.vz>1;
+  });
+  await page.keyboard.down('Shift');
+  await idle();
+  await page.keyboard.up('Shift');
+  await press('h');
+  await wait(()=>window.readDrive().wheelContact);
+  await page.locator('#city').focus();
+  await page.keyboard.down('Shift');
+  await press('Tab');
+  await idle();
+  await page.keyboard.up('Shift');
+  await page.locator('#city').focus();
+  for (const modifier of ['Control','Alt','Meta']) {
+    await page.keyboard.down(modifier);
+    await page.keyboard.down('Shift');
+    await idle();
+    await page.keyboard.up('Shift');
+    await page.keyboard.up(modifier);
+  }
+  await press('p');
+  await page.keyboard.down('Shift');
+  await click('#close');
+  await idle();
+  await page.keyboard.up('Shift');
+  await page.keyboard.down('Shift');
+  await launch();
+  await page.keyboard.down('ArrowDown');
+  await reverse();
+  await page.keyboard.up('ArrowDown');
+  await launch();
+  await page.evaluate(()=>dispatchEvent(new Event('blur')));
+  await page.locator('dialog').waitFor();
+  await click('#close');
+  await wait(()=>!window.readDrive().turbo && window.readDrive().throttle===0);
+  await page.keyboard.up('Shift');
+  await press('r');
+  for (const id of ['Xbox Wireless Controller','DualSense']) {
+    await page.evaluate(id=>{window.remote.id=id;},id);
+    await idle();
+    await page.evaluate(()=>{window.remote.buttons[5].pressed=true;});
+    await idle();
+    await page.evaluate(()=>{window.remote.buttons[5].pressed=false;});
+    await press('h');
+    await wait(()=>window.readDrive().wheelContact);
+    await page.evaluate(()=>{window.remote.buttons[5].pressed=true;});
+    await launch();
+    assert.equal(await page.locator('[data-key="ShiftLeft"] kbd').textContent(),id==='DualSense'?'R1':'RB');
+    await page.evaluate(()=>{window.remote.buttons[6].value=1;});
+    await reverse();
+    await page.evaluate(()=>{window.remote.buttons[7].value=1;});
+    await wait(()=>window.readDrive().vz>3);
+    assert.equal((await state()).throttle,-1);
+    await page.evaluate(()=>{
+      window.remote.buttons[5].pressed=false;
+      window.remote.buttons[6].value=window.remote.buttons[7].value=0;
+    });
+    await wait(()=>window.readDrive().throttle===0);
+    await press('r');
+  }
+  await page.evaluate(()=>{window.remote.id='Xbox Wireless Controller';});
+  await wait(()=>window.readDrive().device==='xbox');
+}
+
 async function visitSuite() {
   await open(1080,720);
   await transitionChecks();
@@ -896,6 +969,7 @@ async function visitSuite() {
     dispatchEvent(new Event('gamepadconnected'));
   });
   await wait(()=>window.readDrive().device==='xbox');
+  await roadTurbo();
   const button=async index=>{
     await page.evaluate(async i=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));

@@ -41,7 +41,7 @@ export function controller(onInput,action) {
     }
     connected=states.size>0;
   }
-  function poll() {
+  function poll(road) {
     const pads=navigator.getGamepads?.();
     if (!pads) return;
     for (const index of states.keys()) {
@@ -66,7 +66,7 @@ export function controller(onInput,action) {
       for (let i=0;i<16;i++) if (buttons[i].pressed) mask|=1<<i;
       const x=pad.axes[0], y=-pad.axes[1], magnitude=Math.hypot(x,y);
       const scale=magnitude>.17 ? Math.min(1,(magnitude-.17)/.83)/magnitude : 0;
-      const trigger=buttons[7].value-buttons[6].value;
+      const trigger=road && buttons[6].value>.08 ? -buttons[6].value : buttons[7].value-buttons[6].value;
       const pedal=Math.abs(trigger)>.08 ? trigger : 0;
       const pressed=mask&~state.mask;
       state.mask=mask;

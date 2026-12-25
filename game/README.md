@@ -20,7 +20,9 @@ The game requests a local MP4 only when you open a stop. DeckBridge and its desk
 
 In hover mode, point the touch or controller stick toward a spot on the screen. The car turns the shorter way toward it. Stick travel controls speed, and releasing the stick slows the car.
 
-On wheels, slide the left control sideways to steer. Hold the green chevrons to accelerate or the red arrow to brake and then reverse. The lightning bolt accelerates from a standstill with turbo. Braking takes priority. The car icon switches modes. Release held controls before driving in the new mode. Tap the up arrow to jump. Jumps recharge in two seconds.
+On wheels, slide the left control sideways to steer. Hold the green chevrons to accelerate or the red arrow to brake and then reverse. Hold the lightning bolt, Shift or RB/R1 to launch with turbo from a standstill. Brake and reverse take priority over turbo. In hover mode, turbo only boosts forward thrust or stick movement.
+
+The car icon switches modes. Release held controls before driving in the new mode. Tap the up arrow to jump. Jumps recharge in two seconds.
 
 The game uses the browser’s standard Gamepad API layout. Sony and Microsoft identifiers select PlayStation and Xbox prompts. Other standard pads use neutral button numbers. Unknown raw layouts are not guessed. The last active input takes over; return held controls to neutral after switching or closing a menu. The canvas follows the available viewport when you rotate your phone or resize the window.
 
