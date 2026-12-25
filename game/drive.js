@@ -386,20 +386,19 @@ function fallback(message) {
 function bind() {
   document.body.dataset.input=device;
   const ui='header, #hud, #city, dialog button, dialog summary, dialog a, #title';
+  function blockControlGesture(event) {
+    // A selection can start on a text node inside a button or a project description.
+    const element=event.target instanceof Element ? event.target : event.target.parentElement;
+    if (element?.closest(ui)) event.preventDefault();
+  }
+  for (const name of ['selectstart','dragstart','contextmenu']) listen(document,name,blockControlGesture);
   listen(document,'pointerdown',event=>{
     setDevice(event.pointerType==='touch' ? 'touch' : 'keyboard');
-    if (event.pointerType==='touch' && event.target.closest(ui)) {
-      const selection=window.getSelection();
-      if (selection?.anchorNode && document.querySelector('#hud').contains(selection.anchorNode)) selection.removeAllRanges();
-    }
   },true);
   listen(document,'click',event=>{
     if (event.detail && event.target.closest(ui) && document.activeElement?.matches('button,summary,a')) {
       document.activeElement.blur();
     }
-  });
-  listen(document,'selectstart',event=>{
-    if (event.target.closest(ui)) event.preventDefault();
   });
   if (touch) {
     document.body.classList.add('tactile');
@@ -557,12 +556,6 @@ function bind() {
   listen(window,'resize',resize);
   if (window.visualViewport) listen(window.visualViewport,'resize',resize);
   expand=displayMode($('#expand'),$('#screen-state'),listen,resize);
-  listen(document,'dragstart',event => {
-    if (event.target.closest(ui)) event.preventDefault();
-  });
-  listen(document,'contextmenu',event => {
-    if (event.target.closest(ui)) event.preventDefault();
-  });
   listen(motion,'change',() => { dirty = true; wake(); });
   listen(window,'pagehide',e => {
     if (e.persisted) pause();

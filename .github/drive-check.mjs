@@ -23,7 +23,7 @@ const click = selector => page.locator(selector).click();
 async function open(width, height, options = {}, mode = 'drive') {
   page = await browser.newPage({ viewport: { width, height }, colorScheme: 'dark', ...options });
   page.setDefaultTimeout(25000);
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => { console.error(error.stack); errors.push(error.message); });
   page.on('console', message => {
     if (message.type() === 'error') {
       console.error(message.text());
@@ -840,6 +840,12 @@ try {
   assert.equal(await page.locator('#catalog details:visible').count(),1);
   await page.locator('#title').tap();
   assert(await page.locator('#game[open] p').isVisible());
+  assert(await page.evaluate(()=>{
+    const allowed=(selector,event)=>document.querySelector(selector).firstChild
+      .dispatchEvent(new Event(event,{bubbles:true,cancelable:true}));
+    return ['selectstart','dragstart','contextmenu'].every(name=>
+      !allowed('#close',name) && !allowed('#game a',name) && allowed('#game p',name));
+  }));
   const text = await page.locator('#game p').boundingBox();
   await page.mouse.move(text.x+2,text.y+10);
   await page.mouse.down();
@@ -855,6 +861,7 @@ try {
   await page.locator('#amon summary').tap();
   await shot('phone-amon');
   await page.locator('#close').tap();
+  assert(await page.evaluate(()=>!document.activeElement.matches('button,a,summary') && !getSelection().toString()));
   await page.locator('#route').tap();
   await page.locator('#circuit').tap();
   await page.locator('#timing').waitFor();

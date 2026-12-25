@@ -5,7 +5,8 @@ export function displayMode(button, status, listen, resize) {
     const native=document.fullscreenElement===root;
     if (native) document.body.classList.remove('expanded');
     const expanded=document.body.classList.contains('expanded');
-    const label=native ? 'Exit full screen' : expanded ? 'Restore view' : 'Full screen';
+    const label=native ? 'Exit full screen' : expanded ? 'Restore view' :
+      document.fullscreenEnabled && root.requestFullscreen ? 'Full screen' : 'Expand in tab';
     button.dataset.mode=native ? 'fullscreen' : expanded ? 'expanded' : 'window';
     button.setAttribute('aria-pressed',String(native || expanded));
     button.setAttribute('aria-label',label);

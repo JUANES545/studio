@@ -1,21 +1,25 @@
 # Cordillera Drive
 
-Start above a Bogotá intersection in the Cóndor GT. Follow the cable cars toward Monserrate, pass the Stolas theater or find the record shop at Vinilos. Open **Pause → Classic DeLorean** to change cars without losing your place.
+Start above a Bogotá intersection in the Cóndor GT. Follow the cable cars toward Monserrate, pass the Stolas theater or find the record shop at Vinilos. Open **Pause** to change cars, toggle sound or rain, or reveal **Controls**.
 
 Select **Projects** to skip the drive, park at any of the ten stops or contact Juan Mejía, Senior Software Engineer. Choosing a project opens only its GitHub link, short description and available demos or downloads. **All projects** returns to the index. **Resume** returns to the street. The same catalog works without JavaScript or WebGL 2. [Play Cordillera Drive](https://juanes545.github.io/studio/game/) or browse the [Three.js source](https://github.com/JUANES545/studio/tree/master/game).
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
-| Steer, accelerate, brake and reverse | WASD or arrows | Left stick, RT / LT |
-| Visit a cyan stop or restart a gold trial | Enter | A |
-| Hover / land | H | Y |
-| Jump / turbo | Space / Shift | X / RB |
-| Recover or reset the current lap | R | Back |
+| Steer, accelerate, brake and reverse | WASD or arrows | Left stick, RT / LT or R2 / L2 |
+| Visit a stop, retry or select | Enter | A or cross |
+| Hover / land | H | Y or triangle |
+| Jump / turbo | Space / Shift | X / RB or square / R1 |
+| Recover or reset the current lap | R | View or Share |
 | Toggle rain | V | Left stick click |
-| Projects / trials | I / M | Start, then D-pad and A |
-| Pause / resume | P or Esc | Start |
+| Projects / map | I / M | LB or L1 / right stick click |
+| Pause / resume | P or Esc | Menu or Options |
+| Move through menus / close | Tab / Esc | D-pad / B or circle |
+| Full screen / restore | F | Use the screen button |
 
-Hover is on at the start. Press **H** to land and unfold the wheels. On a touchscreen, drag the left stick up to accelerate, down to brake or reverse, and sideways to steer. Release to coast. Hold the lightning bolt for turbo and tap the up arrow to jump. The car icon switches between hover and road modes. Use the gold return arrow at a stop. Jumps recharge in two seconds.
+In hover mode, point the touch or controller stick toward a spot on the screen. The car turns the shorter way toward it. Stick travel controls speed, and releasing the stick slows the car. On wheels, move the stick sideways to steer and up or down to accelerate, brake or reverse. Steering becomes less sensitive at speed. On touchscreens, hold the lightning bolt for turbo and tap the up arrow to jump. The car icon switches modes. Jumps recharge in two seconds.
+
+The game uses the browser’s standard Gamepad API layout. Sony and Microsoft identifiers select PlayStation and Xbox prompts. Other standard pads use neutral button numbers. Unknown raw layouts are not guessed. The last active input takes over; return held controls to neutral after switching or closing a menu. When the browser cannot enter full screen, the same button switches to a reduced HUD inside the current tab. Browser controls may remain visible.
 
 ## Andes Circuit
 
@@ -29,7 +33,7 @@ The red dot east of the Market marks an optional detour, the Courtyard of Spirit
 
 ## Implementation
 
-`drive.js` maps input to the 90 Hz simulation in `physics.js`. Four corner probes sample the ramp height field. Their compression and velocity relative to the slope drive lift, pitch and roll. With a 1,000 kg chassis and 12,500 N per support at full compression, the 2 m springs balance gravity at about 1.61 m. The center probe cuts thrust and lateral grip above 5 m while allowing rotation. The model uses damped angular motion. Turbo multiplies thrust by 2.5 before the circuit’s 36 m/s speed cap. The jump impulse adds 9 m/s. Disc impulses transfer momentum to pins, crates and the ball.
+`drive.js` maps input to the 90 Hz simulation in `physics.js`. In hover mode, `city.js` projects stick direction onto the horizontal plane through the vehicle along the camera ray. Keyboard driving retains relative steering. Four corner probes sample the ramp height field. Their compression and velocity relative to the slope drive lift, pitch and roll. With a 1,000 kg chassis and 12,500 N per support at full compression, the 2 m springs balance gravity at about 1.61 m. The center probe cuts thrust and lateral grip above 5 m while allowing rotation. The circuit caps forward speed at 36 m/s. The jump impulse adds 9 m/s. Disc impulses transfer momentum to pins, crates and the ball.
 
 `city.js`, `courtyard.js` and `streets.js` build the city locally. `model.js` merges painted triangles by block or moving part so Three.js can cull whole blocks. The drawing buffer caps at 2.2 million pixels and 1.65 DPR. No application build or CDN is required. Serve the parent Studio directory with its [Three.js r128](../vendor/three-LICENSE.txt), [Space Grotesk](../art/OFL.txt) and project icons intact.
 
