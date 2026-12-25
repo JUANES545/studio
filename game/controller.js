@@ -30,7 +30,7 @@ export function controller(onInput,action) {
   }
   function clear() {
     neutral();
-    for (const state of states.values()) state.locked=Boolean(state.mask || state.x || state.y || state.trigger);
+    for (const state of states.values()) state.locked=state.held;
   }
   function disconnect(index) {
     states.delete(index);
@@ -72,11 +72,12 @@ export function controller(onInput,action) {
       const pedal=Math.abs(trigger)>.08 ? trigger : 0;
       const pressed=mask&~state.mask;
       state.mask=mask;
+      state.held=Boolean(mask || scale || pedal);
       const dpad=mask&0xf000;
       const direction=!menu ? 0 : dpad || (Math.max(Math.abs(x),Math.abs(y))>.55
         ? 1<<(Math.abs(x)>Math.abs(y) ? (x<0?14:15) : (y>0?12:13)) : 0);
       if (!direction) state.direction=0;
-      if (!mask && !scale && !pedal) {
+      if (!state.held) {
         state.locked=false;
         state.x=state.y=state.trigger=0;
         if (active===index) neutral();

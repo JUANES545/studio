@@ -2,14 +2,14 @@
 
 Start above a Bogotá intersection in the Cóndor GT. Follow the cable cars toward Monserrate or stop at the Stolas theater. Open **Pause** to change cars, toggle sound or rain, or contact Juan Mejía. The gamepad icon opens a guide for the device you’re using.
 
-Drive to a cyan circle for Stolas Captions, Superior Controller, Amon View, DeckBridge or DeckBridge Agent. Tap the circle or the car inside it, or press Enter to watch the app in action. Use the player to pause or enable audio. The close icon returns you to the same spot. For direct access to all ten entries, visit [Studio](../#work). Without JavaScript or WebGL 2, the five app links remain available on the game page.
+Drive to a cyan circle for Stolas Captions, Superior Controller, Amon View, DeckBridge or DeckBridge Agent. Tap the circle or the car inside it, or press E to watch the app in action. Use the player to pause or enable audio. The close icon returns you to the same spot. For direct access to all ten entries, visit [Studio](../#work). Without JavaScript or WebGL 2, the five app links remain available on the game page.
 
 The game requests a local MP4 only when you open a stop. DeckBridge and its desktop Agent share the same presentation. Closing the dialog releases the player. If your browser blocks playback, use the play button. Project links remain available if a video fails. [Play Cordillera Drive](https://juanes545.github.io/studio/game/) or browse the [Three.js source](https://github.com/JUANES545/studio/tree/master/game).
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
 | Steer, accelerate, brake and reverse | WASD or arrows | Left stick, RT / LT or R2 / L2 |
-| Visit a stop, retry or select | Enter | A or cross |
+| Visit a stop, retry or inspect | E | A or cross |
 | Hover / land | H | Y or triangle |
 | Jump / turbo | Space / Shift | X / RB or square / R1 |
 | Recover or reset the current lap | R | View or Share |
@@ -32,7 +32,7 @@ The game uses the browser’s standard Gamepad API layout. Sony and Microsoft id
 
 ## Central Plaza
 
-Open the minimap and choose the columns for **Central Plaza**. Hit the letters of **JUANES DEVELOPER** in either drive mode to scatter them. The circular arrow around the A resets the sign and the car. The bust opens a close view of Juan, his two dogs and a motorcycle. Select **Back** or press **Escape** to drive again. The raised bronze base keeps vehicles away.
+Open the minimap and choose the columns for **Central Plaza**. Hit the letters of **JUANES DEVELOPER** in either drive mode to scatter them. Tap the amber ring to reset the sign and car. The bust opens a close view of Juan, his two dogs and a motorcycle. Select the X or press **Escape** to drive again. The raised bronze base keeps vehicles away.
 
 `plaza.js` tracks the independent letter bodies and the hidden courtyard state. `square.js` builds the sign from solid glyphs. `sculpture.js` combines the bronze forms and turquoise inlays into two meshes. The dogs, crown, wings and bike are original geometry.
 
@@ -42,9 +42,9 @@ Take the east road past the Arcade or select the checkered flag on the map for *
 
 The 351 m loop climbs 8 m. The timer checks signed travel along the course at every physics tick. Leaving the course, reversing more than two metres, skipping a section or recovering cancels the current attempt. Cross the line again to restart. **Recover** puts the car back on the grid. The west turn before the finish leads back to Bogotá.
 
-Open the map to start bowling, score a goal, jump the stripe or scatter coffee crates. When the ball crosses the goal line between the posts, a tricolor burst marks the goal. Retrying resets the props but keeps completed trials. Complete all four gold trials in one visit to meet the hummingbird.
+Open the map to start bowling, score a goal, jump the stripe or scatter coffee crates. When the ball crosses the goal line between the posts, a tricolor burst marks the goal. Tap the activity area or your car inside it to retry without losing completed trials. Complete all four gold trials in one visit to meet the hummingbird.
 
-The red dot east of the Market marks the Courtyard of Spirits. Press Enter nearby to light or extinguish the circle. Stay inside for six uninterrupted seconds of play to change the city and circuit. Pausing stops the countdown. Leaving early cancels it. Choose **Return to night** at the circle or in the pause menu to restore your previous rain setting. Leave the circle before triggering it again. The transition keeps the same roads, projects, scores and lap records.
+The red dot east of the Market marks the Courtyard of Spirits. Stay inside for six seconds of play to change the city and circuit. The gold arc tracks your progress. Pausing stops the countdown. Leaving early cancels it. Choose the moon in **Pause** to restore the night and your previous rain setting. Leave the circle before triggering it again. The transition keeps the same roads, projects, scores and lap records.
 
 `inferno.js` builds the fire, horned skulls and embers on first activation. The sculpture has its own lighting for close viewing. Reduced motion stops ambient animation, rain streaks, turbo trails, bobbing, camera zoom and flame movement, and replaces the goal burst with a static message.
 
@@ -52,7 +52,7 @@ The red dot east of the Market marks the Courtyard of Spirits. Press Enter nearb
 
 `drive.js` maps input to the 90 Hz simulation in `physics.js`. In hover mode, `city.js` projects stick direction onto the horizontal plane through the vehicle along the camera ray. Keyboard driving retains relative steering. Four corner probes sample the ramp height field. Their compression and velocity relative to the slope drive lift, pitch and roll. With a 1,000 kg chassis and 12,500 N per support at full compression, the 2 m springs balance gravity at about 1.61 m. The center probe cuts thrust and lateral grip above 5 m while allowing rotation. The circuit caps forward speed at 36 m/s. The jump impulse adds 9 m/s. Disc impulses transfer momentum to pins, crates and the ball.
 
-`city.js`, `courtyard.js` and `streets.js` build the city locally. `model.js` merges painted triangles by block or moving part so Three.js can cull whole blocks. The drawing buffer caps at 2.2 million pixels and 1.65 DPR. No application build or CDN is required. Serve the parent Studio directory with its [Three.js r128](../vendor/three-LICENSE.txt), [Space Grotesk](../art/OFL.txt) and project icons intact.
+`city.js`, `courtyard.js` and `streets.js` build the city locally. `model.js` merges painted triangles by block or moving part. Visible pins, crates, the ball and their shadows use four instanced batches. `zone.js` shares one hologram between stops and projects pointer coordinates through the camera to the active area. The drawing buffer caps at 2.2 million pixels and 1.65 DPR. No application build or CDN is required. Serve the parent Studio directory with its [Three.js r128](../vendor/three-LICENSE.txt), [Space Grotesk](../art/OFL.txt) and project icons intact.
 
 Both cars extend and retract their wheels as the suspension changes height. Longitudinal and lateral acceleration adjust the spring extension, pitch and bank. The transition can reverse in midair without resetting velocity. The camera follows the chassis rather than the small idle motion of the body.
 
@@ -71,6 +71,8 @@ Only when you select **Classic DeLorean** does `coupe.js` load the optimized ver
 The conversion keeps the 1,099 vertices, source normals, UV seams and all 1,090 distinct triangles. It removes duplicate triangles and unused tangents, maps the nose to −Z and packs the body and four wheel components in `delorean.bin`. The original material’s color and emission maps use 1024 px and 512 px WebP textures. Together these three files add 91,412 bytes. The wheels turn from horizontal to vertical on landing. The doors are part of the textured shell, with no separate door meshes or interior, so they stay closed.
 
 ## Review
+
+`zones-screens` covers wheel and hover approaches, touch and mouse hits, drag cancellation and the timed ritual. On the compact controls branch, the runner also captures the original Football and High Jump layouts from `a81143f` for comparison.
 
 `menus-screens` covers spatial navigation, device-specific controls, controller changes and 320 px layouts. Its `metrics.json` counts HUD mutations and Gamepad API reads over 20 browser frames at the starting point and circuit grid. The live timer refreshes at most 20 times per second without changing the 90 Hz simulation or recorded lap times. With no controller, the game checks twice a second and responds immediately to connection events.
 

@@ -53,7 +53,7 @@ export function signPhysics() {
 }
 
 export function ritual(circle) {
-  let dwell=0, latched=false, active=false, blend=0, manual=false;
+  let dwell=0, latched=false, active=false, blend=0;
   function advance(car,dt) {
     const inside=Math.hypot(car.x-circle.x,car.z-circle.z)<4.15 && car.y<2.5;
     if (!inside) {
@@ -63,21 +63,18 @@ export function ritual(circle) {
       dwell+=dt;
       if (dwell>=6-1e-8) {
         active=latched=true;
-        manual=false;
       }
     }
     blend=Math.max(0,Math.min(1,blend+(active ? dt : -dt)/2.2));
   }
   function restore() {
-    active=manual=false;
+    active=false;
     dwell=0;
     latched=true;
   }
   return {
     advance,restore,
-    toggle(){if (active) restore(); else manual=!manual;},
     leave(){dwell=0;latched=false;},
-    get lit(){return manual || active;},
     get active(){return active;},
     get blend(){return blend;},
     get dwell(){return dwell;},

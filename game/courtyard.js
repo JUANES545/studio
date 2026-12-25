@@ -47,8 +47,15 @@ export function makeCourtyard(scene,random) {
   }
   bone.mesh(corner);
   const flames = fire.mesh(corner,true);
-  return (lit,t) => {
-    flames.visible = lit;
-    if (lit) flames.scale.y = 1+.065*Math.sin(t*3.2)+.045*Math.sin(t*5);
+  const progress=new T.Mesh(new T.RingGeometry(4.94,5.18,120,1,Math.PI/2,-Math.PI*2),
+    new T.MeshBasicMaterial({color:0xffb437,side:T.DoubleSide}));
+  progress.rotation.x=-Math.PI/2;
+  progress.position.y=.075;
+  corner.add(progress);
+  return (world,t) => {
+    progress.visible=world.dwell>0 && !world.active;
+    if (progress.visible) progress.geometry.setDrawRange(0,6*Math.floor(20*world.dwell));
+    flames.visible=world.active;
+    if (world.active) flames.scale.y=1+.065*Math.sin(t*3.2)+.045*Math.sin(t*5);
   };
 }

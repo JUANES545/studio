@@ -11,11 +11,13 @@
 </head>
 <body>
   <main>
-    <canvas hidden id="city" aria-label="Cordillera Drive. Use arrows or WASD to drive and Enter at a stop." tabindex="0"></canvas>
+    <canvas hidden id="city" aria-label="Cordillera Drive. Drive with arrows or WASD. Press E in a glowing zone." aria-describedby="nearby" tabindex="0"></canvas>
+    <span id="nearby" role="status"></span>
     <header>
       <a href="../" class="home" aria-label="Studio" title="Studio"><img src="../art/jm.svg" width="30" height="30" alt=""></a>
       <h1>Cordillera Drive</h1>
       <nav hidden aria-label="Drive">
+        <button id="art-back" hidden title="Back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
         <button id="guide" aria-label="Pause and controls" title="Pause and controls (P)">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path stroke="currentColor" stroke-width="5" d="M6 2v16M14 2v16"/></svg>
           <kbd data-pad="9" hidden></kbd>
@@ -45,10 +47,6 @@
         <button id="reset" aria-label="Recover" title="Recover or reset lap (R)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/><circle cx="12" cy="12" r="2"/></svg><kbd data-pad="8" hidden></kbd>
         </button>
-      </div>
-      <div id="hint">
-        <span id="status" role="status"></span>
-        <button id="action" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v10H4m6-6-6 6 6 6"/></svg><kbd data-pad="0" hidden></kbd> <span></span></button>
       </div>
       <div id="touch" role="group" aria-label="Touch driving controls">
         <div id="stick" role="group" aria-label="Drive joystick">
@@ -158,7 +156,7 @@
         <dt>Map</dt><dd><kbd>M</kbd><span data-icons="trials">Minimap</span><kbd data-pad="11" hidden></kbd></dd>
         <dt>Rain</dt><dd><kbd>V</kbd><span data-icons="rain">Cloud</span><kbd data-pad="10" hidden></kbd></dd>
         <dt>Pause</dt><dd><kbd>P / Esc</kbd><span data-icons="guide">Pause</span><kbd data-pad="9" hidden></kbd></dd>
-        <dt>Visit / select</dt><dd><kbd>Enter</kbd><span>Tap circle</span><kbd data-pad="0" hidden></kbd></dd>
+        <dt>Interact</dt><dd><kbd>E</kbd><span>Tap zone</span><kbd data-pad="0" hidden></kbd></dd>
         <dt>Back</dt><dd><kbd>Esc</kbd><span data-icons="close">Close</span><kbd data-pad="1" hidden></kbd></dd>
         <dt>Video sound</dt><dd><kbd>M</kbd><span data-icons="sound">Speaker</span><kbd data-pad="2" hidden></kbd></dd>
       </dl>

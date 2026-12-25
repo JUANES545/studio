@@ -47,14 +47,14 @@ button, .home {
   padding: .5rem .9rem;
 }
 button:hover, summary:hover, .home:hover { background: var(--button); }
-button:active, button.held, button[aria-pressed="true"], #action, #close {
+button:active, button.held, button[aria-pressed="true"], #art-back, #close {
   background: var(--cyan);
   color: var(--night);
 }
-#close:hover, #action:hover { background: var(--gold); }
+#close:hover, #art-back:hover { background: var(--gold); }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 header, .bar, nav, .home, #dash { display: flex; align-items: center; gap: .5rem; }
-header, #dash, #hint, #route { position: fixed; z-index: 1; }
+header, #dash, #route { position: fixed; z-index: 1; }
 header {
   inset: max(env(safe-area-inset-top), var(--edge)) max(env(safe-area-inset-right), var(--edge)) auto max(env(safe-area-inset-left), var(--edge));
   flex-wrap: wrap;
@@ -63,11 +63,11 @@ body:not(.playing) header { position: static; margin-bottom: 2rem; }
 h1 { font-size: clamp(1rem, 2vw, 1.5rem); letter-spacing: -.04em; }
 .playing h1, .speed { text-shadow: 0 2px 5px #000, 0 0 14px #00ceff70; }
 .playing :is(header,#hud) :is(button,.home) { box-shadow: inset 0 0 0 1px #78dbff55; }
-.playing :is(#action,#hover[aria-pressed="true"]) { box-shadow: 0 0 18px #00e5ff4d; }
+.playing #hover[aria-pressed="true"] { box-shadow: 0 0 18px #00e5ff4d; }
 .home { text-decoration: none; }
 nav { margin-left: auto; }
 #guide, #sound, #rain, #hover, #reset, .home { padding: .5rem; }
-:is(#options,#hover,#reset,#action,#courses,#close,[data-key],[data-icons]) svg, #folded-map {
+:is(#options,#hover,#reset,#art-back,#courses,#close,[data-key],[data-icons]) svg, #folded-map {
   width: 24px; height: 24px; fill: none; stroke: currentColor;
   stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
 }
@@ -93,7 +93,7 @@ nav { margin-left: auto; }
 #best { color: var(--gold); }
 #folded-map, #close .return, .nested #close .dismiss { display:none; }
 .nested #close .return { display:block; }
-dialog.map #title { position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; height:1px; }
+dialog.map #title, #nearby { position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; height:1px; }
 dialog.map #pad-menu { display:none; }
 dialog.map #folded-map { display:block; color:var(--cyan); }
 #close { padding:.5rem; margin-left:auto; }
@@ -170,19 +170,7 @@ dialog.map #folded-map { display:block; color:var(--cyan); }
 body:has(#route.racing) .speed { display:none; }
 #speed { font-size: 2.25rem; line-height: 1; color: var(--cyan); }
 kbd { font: inherit; color: var(--gold); }
-[aria-pressed="true"] kbd, #action kbd { color: inherit; }
-#hint {
-  bottom: max(var(--edge), env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
-  gap: .5rem;
-  text-align: center;
-  width: max-content;
-  max-width: 45vw;
-}
-#status:not(:empty) { background: #050d1bf2; padding: .55rem .9rem; border-inline-start: 3px solid var(--gold); }
+[aria-pressed="true"] kbd { color: inherit; }
 #touch { display: none; }
 #catalog, #fallback { max-width: 42rem; margin: 1rem auto; }
 dialog {
@@ -271,19 +259,15 @@ details a[href$="/releases/latest"]::before {
   #dash { flex-direction: column; align-items: end; }
   .speed { font-size: .875rem; }
   #speed { font-size: 1.5rem; }
-  #hint { max-width: 88vw; }
 }
 @media (max-height: 520px) {
   #map { width: 65px; }
-  #hint { bottom: var(--edge); max-width: 42vw; }
   .speed { display: none; }
-  #status:not(:empty) { padding: .25rem .5rem; }
 }
 @media (max-width: 24rem) {
   button, .home { padding-inline: .6rem; }
   .playing .home { padding: .4rem; }
   #map { width: 72px; }
-  #hint { font-size: .9rem; }
 }
 body.tactile {
   --left: max(var(--edge), env(safe-area-inset-left));
@@ -294,32 +278,10 @@ body.tactile {
   --high: clamp(46px, 14vw, 62px);
 }
 .tactile #touch { display: contents; }
-.tactile #hud #action.visit:not(:focus-visible) {
-  width: 1px; height: 1px; min-width: 0; min-height: 0; overflow: hidden;
-  padding: 0; border: 0; pointer-events: none; clip-path: inset(50%);
-}
-.tactile #action.visit:focus-visible span { position:static; width:auto; height:auto; clip-path:none; }
-.tactile #hud #action.visit:focus-visible { width:auto; max-width:64vw; padding-inline:.75rem; }
-.tactile #action span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  overflow: hidden;
-  white-space: nowrap;
-}
-.tactile #hud :is(#action,#hover,[data-key]) svg { width: 29px; height: 29px; }
+.tactile #hud :is(#hover,[data-key]) svg { width: 29px; height: 29px; }
 .tactile :is(#dash,#route) { top: calc(max(env(safe-area-inset-top), var(--edge)) + 56px); bottom: auto; }
 .tactile #dash { flex-direction: column; align-items: end; }
-.tactile #hint {
-  inset: auto var(--right) calc(var(--bottom) + var(--stick) + 10px) var(--left);
-  width: auto;
-  max-width: none;
-  transform: none;
-  pointer-events: none;
-}
-.tactile #status { max-width: 34ch; line-height: 1.25; }
-#stick, .tactile :is(#hover,#action,[data-key]) {
+#stick, .tactile :is(#hover,[data-key]) {
   position: fixed;
   z-index: 2;
   touch-action: none;
@@ -354,7 +316,7 @@ body.tactile {
   pointer-events: none;
 }
 #stick.held #thumb { background: var(--cyan); box-shadow: 0 0 22px #02eaff; }
-.tactile #hud :is(#hover,#action,[data-key]) {
+.tactile #hud :is(#hover,[data-key]) {
   --accent: var(--cyan);
   bottom: var(--bottom);
   right: var(--right);
@@ -369,11 +331,10 @@ body.tactile {
   box-shadow: 0 0 10px #00b4ff36, inset 0 0 14px #0a95ff4d;
 }
 .tactile #hud :is(#hover,[data-key="Space"]) { right: calc(var(--right) + var(--key) + 8px); }
-.tactile #hud :is(#hover,#action) { bottom: calc(var(--bottom) + var(--high) + 8px); }
-.tactile #hud #action { --accent: var(--gold); }
+.tactile #hud #hover { bottom: calc(var(--bottom) + var(--high) + 8px); }
 .tactile #hud #touch [data-key="ShiftLeft"] { --accent: #ff429e; }
 .tactile #hud #touch [data-key="ShiftLeft"].held { --accent: #ff70b5; }
-.tactile #hud :is(#hover[aria-pressed="true"],#action,[data-key].held) {
+.tactile #hud :is(#hover[aria-pressed="true"],[data-key].held) {
   color: var(--night);
   background: var(--accent);
 }
@@ -397,25 +358,14 @@ body:not(.tactile.road) :is([data-key="Brake"],[data-key="Gas"]) { display:none;
 .tactile.road #hud #touch :is([data-key="Space"],[data-key="ShiftLeft"]) {
   bottom:calc(var(--bottom) + var(--high) + 8px);
 }
-.tactile.road #hud :is(#hover,#action) { bottom:calc(var(--bottom) + var(--high)*2 + 16px); }
-@media (orientation:portrait) {
-  .tactile.road #hint { bottom:calc(var(--bottom) + var(--high)*3 + 24px); }
-}
-@media (orientation: landscape) and (min-width: 32rem) {
-  .tactile #hint {
-    inset: auto calc(var(--right) + var(--key)*2 + 16px) var(--bottom) calc(var(--left) + var(--stick) + 8px);
-    font-size: .875rem;
-  }
-}
+.tactile.road #hud #hover { bottom:calc(var(--bottom) + var(--high)*2 + 16px); }
 @media (max-height: 400px) {
   body.tactile { --edge: 9px; --stick: 104px; --key: 66px; --high: 46px; }
   .tactile.road #stick { width:min(28vw,186px); bottom:var(--bottom); }
   .tactile #map { width: 62px; }
 }
 @media (orientation: portrait) and (max-height: 675px) {
-  .tactile #hint { top: calc(max(env(safe-area-inset-top), var(--edge)) + 152px); bottom: auto; }
   .tactile #map { width: 65px; }
-  .tactile #status:not(:empty) { padding-block: .25rem; }
 }
 @media (orientation: portrait) and (max-width: 23rem) and (max-height: 675px) {
   .tactile #route { left: auto; right: var(--right); }
@@ -467,7 +417,6 @@ body[data-pad]:not([data-pad=""]) button:focus { outline:3px solid var(--gold); 
 body[data-pad]:not([data-pad=""]) :is(video,a,summary):focus { outline:3px solid var(--gold); outline-offset:2px; }
 @media (max-width:58rem) {
   body[data-pad]:not([data-pad=""]) #touch { bottom:max(var(--edge),env(safe-area-inset-bottom)); }
-  body[data-pad]:not([data-pad=""]) #hint { bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 54px); }
 }
 @media (max-width:27rem) {
   body[data-pad]:not([data-pad=""]) nav { gap:.25rem; }
@@ -475,7 +424,4 @@ body[data-pad]:not([data-pad=""]) :is(video,a,summary):focus { outline:3px solid
   body[data-pad]:not([data-pad=""]) #dash { gap:.25rem; }
   body[data-pad]:not([data-pad=""]) :is(#hover,#reset) { padding:.35rem; gap:.2rem; }
 }
-body.inspecting #hud :is(#touch,#route,#dash,#timing,#goal,#status) { display:none; }
-body.inspecting #hud #hint { inset:auto 0 max(env(safe-area-inset-bottom),var(--edge)); width:100%; max-width:none; transform:none; }
-body.inspecting #hud #action { position:static; width:auto; padding-inline:1rem; border-radius:.4rem; }
-body.inspecting #hud #action span { position:static; width:auto; height:auto; clip-path:none; }
+body.inspecting :is(#hud,#guide) { display:none; }

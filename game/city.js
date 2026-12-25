@@ -9,6 +9,7 @@ import { exhaust, weather } from './effects.js';
 import { square } from './square.js';
 import { signZ } from './plaza.js';
 import { inferno } from './inferno.js';
+import { hologram } from './zone.js';
 
 const navy = 0x142444, ink = 0x0b1028, aqua = 0x25faff, sun = 0xffc345, cream = 0xffedc5;
 const pi = Math.PI;
@@ -593,6 +594,7 @@ export function createCity(canvas, context, sim, stops) {
   const celebrate = goalBurst(scene);
   const bird = hummingbird(scene);
   const fire = makeCourtyard(scene,random);
+  const cue=hologram(scene);
   const plazaView=square(scene,sim);
   let hell, blend=0;
   const nightKey=key.color.clone(), nightRim=rim.color.clone();
@@ -600,23 +602,11 @@ export function createCity(canvas, context, sim, stops) {
   let zoom = 0;
   const focus = new T.Vector3(), lead = new T.Vector3();
   const ray = new T.Vector3(), tangent = new T.Vector3(), projected = new T.Vector3();
-  const bodyRay=new T.Ray(), vertical=new T.Vector3(0,1,0);
-  const bodyBox=new T.Box3(new T.Vector3(-1.58,0,-3),new T.Vector3(1.58,1.65,3));
   function onCircle(stop,x,y) {
-    const box=canvas.getBoundingClientRect();
-    ray.set(2*(x-box.left)/box.width-1,1-2*(y-box.top)/box.height,.5)
-      .unproject(camera).sub(camera.position);
-    // A hovering car occludes part of its stop. The road behind the roof may be outside the circle.
-    const car=sim.car;
-    bodyRay.origin.copy(camera.position).sub(tangent.set(car.x,car.y,car.z)).applyAxisAngle(vertical,car.angle);
-    bodyRay.direction.copy(ray).normalize().applyAxisAngle(vertical,car.angle);
-    if (bodyRay.intersectsBox(bodyBox)) return true;
-    if (ray.y>=0) return false;
-    ray.multiplyScalar(-camera.position.y/ray.y).add(camera.position);
-    return Math.hypot(ray.x-stop.x,ray.z-stop.z)<=5;
+    return cue.hit(stop,sim.car,camera,canvas,x,y);
   }
   function circlePoint(stop) {
-    if (stop) projected.set(stop.x+2.18,0,stop.z-2.18);
+    if (stop) projected.copy(cue.point);
     else projected.set(sim.car.x,sim.car.y+1.4,sim.car.z);
     projected.project(camera);
     return {x:(1+projected.x)*canvas.clientWidth/2,y:(1-projected.y)*canvas.clientHeight/2};
@@ -669,7 +659,7 @@ export function createCity(canvas, context, sim, stops) {
       }
     }
     celebrate(sim.goalAge,reduced);
-    fire(sim.lit,t);
+    fire(sim.world,t);
     gondolas.forEach((g,i) => {
       const phase = (t*3.2+i*42+11)%126;
       g.position.set(31-Math.abs(phase-63)*62/63,0,phase<63 ? -43.5 : -42.5);
@@ -717,6 +707,7 @@ export function createCity(canvas, context, sim, stops) {
       previousX=car.x; previousZ=car.z; previousDistance=dist;
     }
     plazaView(camera,car,inspect);
+    cue.show(inspect ? null : sim.interaction(),car,camera,t);
     toys(camera,car.x<65);
     renderer.render(scene,camera);
   }

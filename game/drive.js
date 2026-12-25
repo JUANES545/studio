@@ -17,7 +17,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let raining=true, lastLaps=0, lastGate=-1, wasRacing, inspect=false, infernal=false;
 const gatePoints=gates.map(pointAt);
 const clock=$('#clock'), sector=$('#sector'), best=$('#best'), next=$('#next');
-const carMarker=$('#car'), speedometer=$('#speed'), goal=$('#goal'), action=$('#action');
+const carMarker=$('#car'), speedometer=$('#speed'), goal=$('#goal'), nearby=$('#nearby');
 let markerX, markerZ, markerAngle, lastClock=-1;
 function formatTime(seconds) {
   const ticks=Math.round(seconds*100);
@@ -35,7 +35,7 @@ function down(a,b) {
   return false;
 }
 let city, frame, last, lastDraw = 0, dirty = true, snap = true, lastZone, lastScore = -1;
-let lastGoals=0, wasActive=false;
+let lastGoals=0, wasActive=false, tap;
 const panels = [$('#help'), $('#courses'), $('#presentation'), $('#shortcuts')];
 const closeButton=$('#close'), shortcuts=$('#shortcuts'), context=$('#context');
 let parentButton;
@@ -128,6 +128,7 @@ function clearManual() {
 }
 
 function clearInput() {
+  tap=null;
   clearManual();
   padReader.clear();
   input.absolute=false;
@@ -223,9 +224,11 @@ function park(zone) {
 function viewArt(active) {
   if (inspect===active) return;
   inspect=active;
+  $('#art-back').hidden=!active;
   document.body.classList.toggle('inspecting',active);
-  canvas.setAttribute('aria-label',active ? 'Bronze sculpture of Juan with two dogs and a motorcycle. Back to return.' :
+  canvas.setAttribute('aria-label',active ? 'Bronze sculpture of Juan with two dogs and a motorcycle. Escape to return.' :
     driveLabel);
+  canvas.focus({preventScroll:true,focusVisible:false});
   clearInput();
   audio.pause(active);
   dirty=snap=true;
@@ -244,19 +247,11 @@ function restoreNight() {
 }
 
 function interact() {
-  const zone = sim.nearby();
+  const zone = sim.interaction();
   if (!zone) return;
   if (zone===monument) viewArt(!inspect);
-  else if (zone===plaza) {
-    sim.sign.reset();
-    park(plaza);
-  } else if (zone === courtyard) {
-    if (sim.world.active) restoreNight();
-    else sim.toggleFire();
-    audio.cue(sim.lit ? 82 : 221,sim.lit ? 221 : 82,.48);
-    dirty = true;
-    wake();
-  } else if (zone.goal) park(zone);
+  else if (zone===plaza) { sim.sign.reset(); park(plaza); }
+  else if (zone.goal) park(zone);
   else panel('presentation','',zone);
 }
 
@@ -288,7 +283,7 @@ function changeRain() {
 const actions = {
   KeyP: () => panel('help','Paused'), Escape: () => panel('help','Paused'),
   KeyM: () => panel('courses','Map'),
-  Enter: interact, KeyH: toggle, KeyV:changeRain, Space: () => sim.jump(),
+  KeyE: interact, KeyH: toggle, KeyV:changeRain, Space: () => sim.jump(),
   KeyR: () => { clearInput(); sim.recover(); syncMode(); snap = dirty = true; wake(); }
 };
 
@@ -307,12 +302,16 @@ function navigate(direction,root=dialog) {
     (root===dialog ? closeButton : root.querySelector('summary')).focus();
     return;
   }
+  if (direction===1 && current.matches('details[open] > summary')) {
+    current.parentElement.querySelector('a').focus();
+    return;
+  }
   const origin=current.getBoundingClientRect();
   const horizontal=direction>=2;
   const sign=direction%2 ? 1 : -1;
   let nearest, distance=Infinity;
   for (const item of root.querySelectorAll('button:enabled,video,a,summary')) {
-    if (item===current) continue;
+    if (item===current || item.matches('details:not([open]) a')) continue;
     const r=item.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     const dx=(r.left+r.right-origin.left-origin.right)/2;
@@ -421,8 +420,8 @@ function hud() {
     carMarker.setAttribute('transform',`translate(${x/10} ${z/10}) rotate(${angle})`);
     markerX=x; markerZ=z; markerAngle=angle;
   }
-  const zone = sim.nearby();
-  if (lastZone === zone && lastScore === won.size && !dirty && !(zone===plaza && sim.sign.moved && action.hidden)) return;
+  const zone=inspect ? null : sim.interaction();
+  if (lastZone===zone && lastScore===won.size && !dirty) return;
   if (!scored && lastScore >= 0 && won.size > lastScore) audio.cue(440,880,.36);
   else if (zone && zone!==lastZone) audio.cue(260,390);
   lastZone = zone;
@@ -432,33 +431,9 @@ function hud() {
     t.marker.setAttribute('fill',won.has(t.id)?'#80ffa2':'#ffdb5c');
   }
   lastScore=won.size;
-  action.hidden = !zone;
-  action.classList.toggle('visit',stops.includes(zone));
-  const status = $('#status');
-  if (zone===monument) {
-    status.textContent='';
-    $('#action span').textContent=inspect ? 'Back' : 'Sculpture';
-  } else if (zone===plaza) {
-    status.textContent='';
-    $('#action').hidden=!sim.sign.moved;
-    $('#action span').textContent='Reset letters';
-  } else if (zone === courtyard) {
-    status.textContent = 'Courtyard of Spirits';
-    $('#action span').textContent = sim.world.active ? 'Return to night' : sim.lit ? 'Extinguish' : 'Ignite';
-  } else if (zone?.goal) {
-    status.textContent = won.has(zone.id) ? `${zone.name} ✓` : zone.name;
-    $('#action span').textContent = 'Retry';
-  } else if (zone) {
-    const name = zone.querySelector('summary').textContent;
-    status.textContent = '';
-    $('#action span').textContent = `Watch ${name}`;
-  } else {
-    status.textContent = '';
-  }
-  if (zone) {
-    action.title=$('#action span').textContent;
-    action.setAttribute('aria-label',action.title);
-  }
+  const label=!zone ? '' : zone===monument ? 'View sculpture' : zone===plaza ? 'Reset letters'
+    : zone.goal ? `Retry ${zone.name}` : `Watch ${zone.querySelector('summary').textContent}`;
+  if (nearby.textContent!==label) nearby.textContent=label;
 }
 
 function wake() {
@@ -615,6 +590,7 @@ function bind() {
   }
   for (const name of ['selectstart','dragstart','contextmenu']) listen(document,name,blockControlGesture);
   listen(document,'pointerdown',event=>{
+    tap=null;
     setDevice(event.pointerType==='touch' ? 'touch' : 'keyboard');
   },true);
   listen(document,'click',event=>{
@@ -654,17 +630,20 @@ function bind() {
   listen(video,'error',()=>{
     if (video.error && video.hasAttribute('src')) unavailable();
   });
-  let tap;
   listen(canvas,'pointerdown',event=>{
-    const stop=sim.nearby();
-    tap=event.button===0 && event.isPrimary && stops.includes(stop) &&
+    const stop=sim.interaction();
+    tap=!inspect && event.button===0 && event.isPrimary && stop &&
       city.onCircle(stop,event.clientX,event.clientY) ? {stop,id:event.pointerId,x:event.clientX,y:event.clientY} : null;
   });
+  listen(canvas,'pointermove',event=>{
+    if (tap?.id===event.pointerId && Math.hypot(event.clientX-tap.x,event.clientY-tap.y)>=12) tap=null;
+  });
+  listen(canvas,'pointerleave',()=>{ tap=null; });
   listen(canvas,'pointercancel',()=>{ tap=null; });
   listen(canvas,'pointerup',event=>{
     const start=tap;
     tap=null;
-    if (start?.id===event.pointerId && start.stop===sim.nearby() &&
+    if (start?.id===event.pointerId && start.stop===sim.interaction() &&
         Math.hypot(event.clientX-start.x,event.clientY-start.y)<12 &&
         city.onCircle(start.stop,event.clientX,event.clientY)) interact();
   });
@@ -674,6 +653,7 @@ function bind() {
   listen($('#plaza'),'click',()=>park(plaza));
   listen($('#rebuild'),'click',()=>{sim.sign.reset();park(plaza);});
   listen($('#monument'),'click',()=>{park(monument);viewArt(true);});
+  listen($('#art-back'),'click',()=>viewArt(false));
   listen($('#restore'),'click',restoreNight);
   listen($('#hover'),'pointerup',event=>{
     if (event.pointerType==='touch' && !event.isPrimary) toggle();
@@ -722,7 +702,7 @@ function bind() {
   });
   for (const [selector,code] of Object.entries({
     '#guide':'KeyP','#route':'KeyM',
-    '#hover':'KeyH','#reset':'KeyR','#action':'Enter','#rain':'KeyV'
+    '#hover':'KeyH','#reset':'KeyR','#rain':'KeyV'
   })) listen($(selector),'click',() => {
     actions[code]();
     if (!dialog.open && device!=='touch') canvas.focus({preventScroll:true});
@@ -738,7 +718,7 @@ function bind() {
     }
     if (shortcut) return;
     setDevice('keyboard');
-    if (inspect && (key==='Escape' || (key==='Enter' && !event.target.closest('button,a')))) {
+    if (inspect && (key==='Escape' || key==='KeyE')) {
       event.preventDefault();
       if (!event.repeat) viewArt(false);
       return;
@@ -832,6 +812,7 @@ function bind() {
   });
   let landscape = innerWidth>innerHeight;
   function resize() {
+    tap=null;
     const next = innerWidth>innerHeight;
     if (touch && next!==landscape) clearInput();
     landscape = next;
@@ -887,11 +868,11 @@ start().catch(error => {
 // Read-only diagnostics for the browser checks. No shortcuts into the simulation.
 export function telemetry() {
   return {
-    ...sim.car, time: sim.time, zone: sim.nearby()?.id, won: [...sim.won], lit: sim.lit,
+    ...sim.car, time: sim.time, zone: sim.nearby()?.id, won: [...sim.won],
     device, absolute:input.absolute, heading:input.heading, throttle:input.gas,
     motion:city?.project(sim.car.vx*.02,sim.car.vz*.02),
-    circle:stops.includes(sim.nearby()) ? city?.circlePoint(sim.nearby()) : undefined,
-    roof:stops.includes(sim.nearby()) ? city?.circlePoint() : undefined,
+    circle:!inspect && sim.interaction() ? city?.circlePoint(sim.interaction()) : undefined,
+    roof:!inspect && sim.nearby() ? city?.circlePoint() : undefined,
     east:city?.project(.01,0), south:city?.project(0,.01),
     nose:city?.project(Math.sin(sim.car.angle),-Math.cos(sim.car.angle)),
     goals: sim.goals, goalAge:sim.goalAge, raining:raining && !sim.world.active, flames:city?.flames,

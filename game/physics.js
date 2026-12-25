@@ -150,6 +150,10 @@ export function simulation(stops) {
     car.vy += 9000/1000;
     reload = time+2;
   }
+  function interaction() {
+    const zone=nearby();
+    if (zone!==courtyard && (zone!==plaza || sign.moved)) return zone;
+  }
 
   function collide(previousX,previousZ) {
     const dx=car.x-monument.x, dz=car.z-monument.z;
@@ -333,10 +337,9 @@ export function simulation(stops) {
       accumulator -= tick;
     }
   }
-  return { car, bodies, walls, won, lap, park, nearby, jump, advance, sign, world,
+  return { car, bodies, walls, won, lap, park, nearby, interaction, jump, advance, sign, world,
     recover: () => park(car.x>52 ? track : checkpoint===track ? cityExit : checkpoint),
     get goals() { return goals; }, get goalAge() { return time-lastGoal; },
     get charging() { return time < reload; },
-    toggleFire() { world.toggle(); }, get lit() { return world.lit; },
     get time() { return time; } };
 }
