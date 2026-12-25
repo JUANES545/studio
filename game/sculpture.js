@@ -20,11 +20,16 @@ export function sculpture(scene) {
     part.tube(color,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,top,r,
       Math.hypot(dx,dy,dz),8,Math.atan2(dz,dy),0,-Math.atan2(dx,Math.hypot(dy,dz)));
   }
-  for (const [r,y,h,c] of [[5.6,.14,.28,dark],[5.43,.32,.14,bronze],[5.28,.5,.21,patina],[5.15,.63,.12,dark]]) {
+  for (const [r,y,h,c] of [[5.6,.14,.28,bronze],[5.43,.32,.14,gold],[5.28,.5,.21,patina],[5.15,.63,.12,0x6f4434]]) {
     m.tube(c,0,y,0,r,r,h,40);
   }
   lights.tube(aqua,0,.405,0,5.4,5.4,.055,40);
   lights.tube(aqua,0,.651,0,5.22,5.22,.045,40);
+  for (let j=0;j<40;j++) {
+    const a=j*pi/20;
+    m.box(gold,5.41*Math.sin(a),.286,5.41*Math.cos(a),.43,.32,.17,0,a);
+    lights.box(aqua,5.41*Math.sin(a),.31,5.41*Math.cos(a),.121,.21,.197,0,a);
+  }
   decal(group,0,.024,0,15,15);
 
   // A relaxed stance, one hand resting on the tank, one near the Maltese.
@@ -49,7 +54,7 @@ export function sculpture(scene) {
   m.tube(0xe8b389,x,4.61,.03,.32,.32,.51,10);
   for (const s of [-1,1]) {
     const shoulder=[x+s*.84,4.28,0], elbow=[x+s*1.14,3.62,.12];
-    const wrist=s===1 ? [1.45,3.3,.26] : [-1.53,3,.53];
+    const wrist=s===1 ? [1.36,3.08,-.27] : [-1.53,3,.53];
     orb(leather,...shoulder,.445,.394,.44);
     rod(leather,elbow,shoulder,.27,.36);
     rod(black,wrist,elbow,.204,.28);
@@ -73,12 +78,12 @@ export function sculpture(scene) {
     orb(cream,x+s*.287,5.315,.813,.157,.121,.058);
     orb(0x281c1a,x+s*.287,5.31,.856,.084,.104,.047);
     tip(cream,x+s*.287+.026,5.36,.9,.028,.028,.019);
-    rod(black,[x+s*.12,5.54,.796],[x+s*.453,5.59,.71],.034,.055);
+    rod(black,[x+s*.12,5.54,.796],[x+s*.453,5.57,.71],.034,.051);
     rod(0x804336,[x,4.896,.824],[x+s*.168,4.94,.787],.018,.025);
     for (let i=0;i<5;i++) {
       const xp=x+s*(.61+.055*i);
       rod(i%2 ? leather : black,[xp,5.97,-.67+i*.28],
-        [xp+s*.17,4.47+i*.128,-.7+i*.29],.304,.02);
+        [xp+s*.08,4.47+i*.128,-.7+i*.29],.227,.02);
     }
   }
   tip(0xe2a781,x,5.109,.847,.082,.12,.092);
@@ -95,7 +100,7 @@ export function sculpture(scene) {
       for (let i=0;i<6;i++) {
         const start=[cx+s*.38,1.39+i*.075,z-.39];
         const end=[cx+s*(1.79-i*.092),1.81+i*.39,z-.42-i*.025];
-        rod(i%2 ? 0xe2cba7 : cream,start,end,.257,.018);
+        rod(i%2 ? 0xe2cba7 : cream,start,end,.318,.052);
         rod(aqua,[start[0],start[1],start[2]+.2],[end[0],end[1],end[2]+.026],.029,.009,lights);
       }
       orb(0xfff0cd,cx+s*.61,1.81,z-.25,.44,.56,.35,0,0,-s*.6);
@@ -135,12 +140,12 @@ export function sculpture(scene) {
       for (let i=-2;i<=2;i++) tip(coat,cx+i*.134,2.816,z+.391,.187,.3,.211,0,0,-i*.29);
     }
   }
-  dog(-2.83,1.31,true);
-  dog(1.46,2.234,false);
+  dog(-2.78,1.41,true);
+  dog(.66,2.48,false);
 
   // A bronze sport bike in profile, with separate forks, brake rotors and fairings.
   const wheelRing=new T.TorusGeometry(.69,.142,7,24);
-  for (const cx of [1.14,4.05]) {
+  for (const cx of [1.89,4.24]) {
     m.shape(wheelRing,black,cx,1.536,-.72,1,1,1);
     m.tube(bronze,cx,1.536,-.72,.557,.557,.132,20,pi/2);
     m.tube(black,cx,1.536,-.629,.467,.467,.12,20,pi/2);
@@ -149,13 +154,19 @@ export function sculpture(scene) {
       rod(trim,[cx,1.536,-.548],[cx+.51*Math.cos(a),1.536+.51*Math.sin(a),-.548],.058);
     }
     m.tube(gold,cx,1.536,-.51,.147,.147,.16,12,pi/2);
-    lights.shape(wheelRing,aqua,cx,1.536,-.532,.805,.805,.14);
+    lights.shape(wheelRing,aqua,cx,1.536,-.532,.78,.78,.1);
+    m.tube(0xc19b62,cx,1.536,-.468,.29,.29,.045,20,pi/2);
+    m.tube(dark,cx,1.536,-.419,.123,.123,.071,12,pi/2);
+    for (let i=0;i<8;i++) {
+      const angle=i*pi/4;
+      m.tube(dark,cx+.211*Math.cos(angle),1.536+.211*Math.sin(angle),-.437,.031,.031,.026,6,pi/2);
+    }
   }
-  for (const z of [-.95,-.42]) rod(gold,[4.05,1.53,z],[3.42,3.31,z],.095);
-  rod(trim,[1.14,1.536,-.476],[2.56,1.793,-.476],.123);
+  for (const z of [-.95,-.42]) rod(gold,[4.24,1.53,z],[3.65,3.43,z],.084);
+  rod(trim,[1.89,1.536,-.42],[2.82,1.793,-.42],.117);
   orb(dark,2.55,2,-.72,.91,.73,.48);
   orb(bronze,2.95,2.83,-.72,.793,.531,.481);
-  m.box(black,1.806,2.635,-.72,1.38,.184,.73,0,0,-.224);
+  m.box(black,2.19,2.635,-.72,1.38,.184,.73,0,0,-.224);
   m.face(0xbd7540,[.495,2.94,-.37],[1.93,2.476,-.37],[2.365,2.1,-.37],[1.319,2.371,-.37]);
   m.face(bronze,[2.31,1.22,-.239],[3.16,1.28,-.261],[3.57,2.58,-.236],[2.89,2.559,-.21]);
   m.face(dark,[2.89,2.55,-.211],[3.73,3.26,-.224],[4.35,2.645,-.292],[3.51,2.286,-.23]);
@@ -163,8 +174,16 @@ export function sculpture(scene) {
   rod(aqua,[2.34,1.31,-.189],[3.55,2.587,-.186],.044,.044,lights);
   rod(aqua,[3.684,2.88,-.158],[4.32,2.661,-.219],.07,.037,lights);
   rod(aqua,[.56,2.87,-.31],[1.866,2.46,-.295],.034,.034,lights);
-  rod(black,[3.34,3.28,-1.28],[3.34,3.28,.03],.088);
-  rod(edgeMetal,[.87,1.874,-.26],[2.316,1.454,-.181],.161,.101);
+  m.face(0xbb6842,[2.7,2.72,-.181],[3.66,3.24,-.221],[4.62,2.681,-.27],[3.29,2.094,-.181]);
+  m.face(0x493331,[3.36,2.73,-.133],[4.58,2.679,-.254],[3.35,2.372,-.126]);
+  rod(aqua,[3.82,2.85,-.122],[4.55,2.686,-.214],.072,.026,lights);
+  rod(cream,[4.55,2.686,-.214],[4.14,2.506,-.213],.077,.024,lights);
+  rod(black,[3.47,3.33,-1.26],[3.21,3.39,.19],.089);
+  rod(trim,[3.26,3.35,.053],[3.085,3.808,.163],.042);
+  orb(black,3.03,3.826,.196,.23,.117,.079);
+  rod(gold,[3.208,3.398,.194],[3.531,3.316,.166],.036);
+  rod(edgeMetal,[1.38,2.019,-.227],[2.573,1.533,-.169],.122,.098);
+  rod(black,[1.341,2.034,-.227],[1.589,1.947,-.228],.137);
   for (let i=0;i<5;i++) m.box(edgeMetal,2.372,1.804+i*.105,-.177,.524,.046,.129,0,0,.12);
   const cast=m.mesh(group);
   cast.material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x765743,shininess:21});

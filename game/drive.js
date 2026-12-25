@@ -177,6 +177,8 @@ function viewArt(active) {
   if (inspect===active) return;
   inspect=active;
   document.body.classList.toggle('inspecting',active);
+  canvas.setAttribute('aria-label',active ? 'Bronze sculpture of Juan with two dogs and a motorcycle. Back to return.' :
+    'Cordillera Drive. Use arrows or WASD to drive, Enter at a stop, or browse Projects.');
   clearInput();
   audio.pause(active);
   dirty=snap=true;
@@ -408,6 +410,7 @@ function loop(now) {
     Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
     sim.goalAge<1.55 || !$('#goal').hidden || sim.lap.running || sim.world.changing ||
     sim.sign.pieces.some(b=>b.hit && (b.tilt<1.57 || Math.abs(b.vx)+Math.abs(b.vz)>.02)) ||
+    sim.world.blend!==city.blend ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
   if (dirty || active || (!reduced && now-lastDraw >= 1000/24)) {
     city.render(Math.min(.1,(now-lastDraw)/1000),reduced,snap,wet);
@@ -541,11 +544,12 @@ function bind() {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     const key = event.code;
     setDevice('keyboard');
-    if (inspect && (key==='Escape' || key==='Enter')) {
+    if (inspect && (key==='Escape' || (key==='Enter' && !event.target.closest('button,a')))) {
       event.preventDefault();
       if (!event.repeat) viewArt(false);
       return;
     }
+    if (inspect && !['KeyF','KeyP','KeyI','KeyM'].includes(key)) return;
     if (dialog.open) {
       if (key === 'KeyP' && !event.repeat) resume();
       if (key === 'KeyI' && !event.repeat) actions.KeyI();

@@ -23,7 +23,12 @@ export function signPhysics() {
     if (!moved && (Math.abs(car.z-signZ)>4 || Math.abs(car.x)>16)) return;
     for (let i=0;i<pieces.length;i++) {
       const b=pieces[i];
+      const first=!b.hit;
       if (car.y<(b.tilt>1.35 ? .7 : 2.8)) bump(car,b,2.42);
+      if (first && b.hit) {
+        b.vx+=(b.x<car.x ? -1 : 1)*Math.min(10,car.speed*.5);
+        b.vz+=Math.sign(car.vz)*Math.min(5,Math.abs(car.vz)*.3);
+      }
       for (let j=0;j<i;j++) {
         const a=pieces[j];
         if (a.hit || b.hit) bump(a,b,1.54);

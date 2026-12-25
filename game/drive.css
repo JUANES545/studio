@@ -101,10 +101,6 @@ nav { margin-left: auto; }
 #square { display:flex; flex-wrap:wrap; gap:.5rem; }
 #courses #square button { flex:1 1 8rem; text-align:center; }
 #courses #plaza { color:var(--cyan); }
-.inspecting :is(#route,#dash,#touch,#timing,#goal,#status) { display:none; }
-.inspecting #hint { inset:auto 0 max(var(--edge),env(safe-area-inset-bottom)); width:100%; max-width:none; transform:none; }
-.inspecting #hud #action { position:static; width:auto; padding-inline:1rem; border-radius:.4rem; }
-.inspecting #action span { position:static; width:auto; height:auto; clip-path:none; }
 #route.racing #map { width: clamp(76px, 8vw, 115px); }
 #route.racing #markers { display: none; }
 #route.racing #score { color: var(--cyan); }
@@ -406,7 +402,7 @@ body[data-pad]:not([data-pad=""]) dialog :is(summary,a):focus { outline:3px soli
   body[data-pad]:not([data-pad=""]) #dash { gap:.25rem; }
   body[data-pad]:not([data-pad=""]) :is(#hover,#reset) { padding:.35rem; gap:.2rem; }
 }
-body.inspecting #hud :is(#touch,#route,#dash) { display:none; }
-body.inspecting #hud #hint { inset:auto 0 max(env(safe-area-inset-bottom),var(--edge)); width:100%; }
+body.inspecting #hud :is(#touch,#route,#dash,#timing,#goal,#status) { display:none; }
+body.inspecting #hud #hint { inset:auto 0 max(env(safe-area-inset-bottom),var(--edge)); width:100%; max-width:none; transform:none; }
 body.inspecting #hud #action { position:static; width:auto; padding-inline:1rem; border-radius:.4rem; }
 body.inspecting #hud #action span { position:static; width:auto; height:auto; clip-path:none; }

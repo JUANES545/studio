@@ -5,7 +5,7 @@ export const trials = [
   { id: 'bowling', name: 'Bowling', goal: 'Knock down three pins', x: -26, z: -29 },
   { id: 'football', name: 'Football', goal: 'Put the ball in the net', x: 22, z: -29 },
   { id: 'ramp', name: 'High Jump', goal: 'Launch off the ramp and clear the stripe', x: -26, z: 29 },
-  { id: 'crates', name: 'Market', goal: 'Scatter three coffee crates', x: 26, z: 29 }
+  { id: 'crates', name: 'Market', goal: 'Scatter three coffee crates', x: 26, z: 22 }
 ];
 export const courtyard = { id: 'courtyard', x: 48, z: 16 };
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -109,9 +109,9 @@ export function simulation(stops) {
     launch = false;
     lastGoal = -Infinity;
     Object.assign(car, {
-      x: zone===monument ? monument.x+6 : zone?.x ?? 0,
+      x: zone===monument ? monument.x+7.8 : zone?.x ?? 0,
       z: zone===track || zone===cityExit || zone===plaza ? zone.z
-        : zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : zone===monument ? 6 : 1) : 10,
+        : zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : zone===monument ? 4.8 : 1) : 10,
       y: rideHeight, vy: 0, vx: 0, vz: 0, angle: zone===cityExit ? -Math.PI/2 : 0, steer: 0, roll: 0, pitch: 0,
       yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1,
       hover: true, brake: false, turbo: false, speed: 0, wheels: 0, wheelContact:false,

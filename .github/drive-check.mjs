@@ -678,10 +678,18 @@ async function plazaScreens(mobile=false) {
   await wait(()=>window.readDrive().letters>=2);
   await page.keyboard.up('w');
   await shot(`${prefix}impact`);
+  await visit('#plaza');
+  await wait(()=>window.readDrive().zone==='plaza' && window.readDrive().letters>=2);
+  await page.waitForFunction(t=>window.readDrive().time>t+.8,(await state()).time);
+  await shot(`${prefix}scattered`);
   await visit('#rebuild');
   await wait(()=>window.readDrive().letters===0);
   await visit('#football');
   await shot(`${prefix}football`);
+  if (!mobile) {
+    await press('v');
+    await wait(()=>!window.readDrive().raining);
+  }
   await visit('#courtyard');
   await page.keyboard.down('w');
   await wait(()=>window.readDrive().z<22);
@@ -704,7 +712,10 @@ async function plazaScreens(mobile=false) {
   await press('p');
   await click('#restore');
   await press('Escape');
-  await wait(()=>window.readDrive().blend===0 && window.readDrive().raining);
+  await wait(()=>window.readDrive().blend===0 && !window.readDrive().infernal);
+  assert.equal((await state()).raining,mobile);
+  if (!mobile) await press('v');
+  await wait(()=>window.readDrive().raining);
   await shot(`${prefix}restored`);
 }
 

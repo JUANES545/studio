@@ -7,6 +7,7 @@ import { coupe } from './coupe.js';
 import { mountainPass } from './pass.js';
 import { exhaust, weather } from './effects.js';
 import { square } from './square.js';
+import { signZ } from './plaza.js';
 import { inferno } from './inferno.js';
 
 const navy = 0x142444, ink = 0x0b1028, aqua = 0x25faff, sun = 0xffc345, cream = 0xffedc5;
@@ -553,7 +554,7 @@ export function createCity(canvas, context, sim, stops) {
   const bird = hummingbird(scene);
   const fire = makeCourtyard(scene,random);
   const plazaView=square(scene,sim);
-  let hell;
+  let hell, blend=0;
   const nightKey=key.color.clone(), nightRim=rim.color.clone();
   const hotKey=new T.Color(0xff8449),hotRim=new T.Color(0xff1f29);
   let zoom = 0;
@@ -586,7 +587,8 @@ export function createCity(canvas, context, sim, stops) {
   function render(dt, reduced, snap, raining, inspect=false) {
     const car = sim.car;
     const t = reduced ? 0 : sim.time;
-    const intensity=inspect ? 0 : sim.world.blend;
+    blend=sim.world.blend;
+    const intensity=inspect ? 0 : blend;
     if (intensity>0 && !hell) hell=inferno(scene,stops);
     hell?.update(car,intensity,t,inspect);
     ambient.intensity=inspect ? .89 : .36;
@@ -645,9 +647,11 @@ export function createCity(canvas, context, sim, stops) {
     const aim = portrait ? 1.5 : 1.74;
     camera.lookAt(focus.x,focus.y+aim*parked*dist,focus.z-1.5);
     // Cut away only foreground roofs and palms crossing the sightline to the coupe.
+    const facingSquare=Math.abs(car.x)<16.5 && car.z>=signZ-6 && car.z<39;
     for (const group of scenery) {
       const x = group.position.x-car.x, z = group.position.z-car.z;
-      group.visible = car.x<105 && (x+z < 0 || Math.abs(x-.92*z) > (buildings.includes(group)?11:4) || x+z > 23*dist);
+      group.visible = car.x<105 && !(facingSquare && group.position.z>signZ+8) &&
+        (x+z < 0 || Math.abs(x-.92*z) > (buildings.includes(group)?11:4) || x+z > 23*dist);
     }
     plazaView(camera,car,inspect);
     renderer.render(scene,camera);
@@ -667,5 +671,6 @@ export function createCity(canvas, context, sim, stops) {
     renderer.dispose();
   }
   return { render, resize, dispose, heading, project, selectClassic:vehicle.selectClassic, info:renderer.info,
+    get blend(){return blend;},
     get flames(){return flames;} };
 }

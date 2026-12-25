@@ -5,7 +5,7 @@ import { monument, signZ } from './plaza.js';
 
 // Five-bit rows form independent solid glyphs. Merge each run into a single bar.
 const alphabet={
-  J:[31,4,4,4,4,20,28], U:[17,17,17,17,17,17,14], A:[14,17,17,31,17,17,17],
+  J:[31,2,2,2,2,18,12], U:[17,17,17,17,17,17,14], A:[14,17,17,31,17,17,17],
   N:[17,25,25,21,19,19,17], E:[31,16,16,30,16,16,31], S:[15,16,16,14,1,1,30],
   D:[30,17,17,17,17,17,30], V:[17,17,17,17,17,10,4], L:[16,16,16,16,16,16,31],
   O:[14,17,17,17,17,17,14], P:[30,17,17,30,16,16,16], R:[30,17,17,30,20,18,17]
@@ -32,7 +32,13 @@ export function square(scene,sim) {
   const group=new T.Group();
   scene.add(group);
   const art=sculpture(scene);
-  const letters=sim.sign.pieces.map(b=>({b,mesh:letter(group,b)}));
+  const prototype=new Map();
+  const letters=sim.sign.pieces.map(b=>{
+    const key=`${b.letter}${b.home< -2}`;
+    if (!prototype.has(key)) prototype.set(key,letter(group,b));
+    else group.add(prototype.get(key).clone());
+    return {b,mesh:group.children.at(-1)};
+  });
   const facing=new T.Vector3();
   function update(camera,car,inspect) {
     const distance=Math.hypot(car.x-monument.x,car.z-monument.z);
@@ -47,14 +53,14 @@ export function square(scene,sim) {
     }
     if (inspect) {
       const angle=art.rotation.y;
-      const dist=Math.max(10.4,11.3/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect));
-      facing.set(monument.x,3.14,monument.z);
-      camera.position.set(facing.x+Math.sin(angle)*dist,5.2,facing.z+Math.cos(angle)*dist);
+      const dist=Math.max(12.3,11.8/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect));
+      facing.set(monument.x,2.96,monument.z);
+      camera.position.set(facing.x+Math.sin(angle)*dist,6.54,facing.z+Math.cos(angle)*dist);
       camera.lookAt(facing);
     } else if (Math.abs(car.x)<16.5 && car.z>=signZ-6 && car.z<39) {
       const span=Math.max(22,29/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect));
       const weight=Math.max(0,Math.min(1,(39-car.z)/6,(car.z-signZ+6)/5,(16.5-Math.abs(car.x))/5));
-      facing.set(car.x*.37,6.3+span*.16,signZ+span);
+      facing.set(car.x*.37,6.3+span*(camera.aspect<.85 ? .42 : .16),signZ+span);
       camera.position.lerp(facing,weight);
       camera.lookAt(car.x*(1-weight),1.54,car.z-1.5+(signZ+4-car.z+1.5)*weight);
     }

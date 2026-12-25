@@ -40,7 +40,7 @@ export function inferno(scene,stops) {
     for (const z of [-44,-19,11,37,60]) site(x,z,.84);
   }
   site(16.7,21,1.26);
-  site(-5,37);
+  site(-21,30);
   site(43,13,1.04);
   for (let i=0;i<26;i++) {
     const p=pointAt(i*length/26), shift=i%2 ? 11.7 : -11.7;
@@ -70,8 +70,10 @@ export function inferno(scene,stops) {
     const g=ctx.createLinearGradient(0,0,0,256);
     g.addColorStop(0,'#2c021c');g.addColorStop(.16,'#af1622');g.addColorStop(.29,'#ff6c12');g.addColorStop(1,'#2c0914');
     ctx.fillStyle=g;ctx.fillRect(0,0,512,256);
-    ctx.fillStyle='#ffcd57';ctx.beginPath();ctx.arc(312,28,18,0,2*Math.PI);ctx.fill();
-    ctx.fillStyle='#730414';ctx.beginPath();ctx.arc(312,28,15,0,2*Math.PI);ctx.fill();
+    for (let i=0;i<100;i++) {
+      ctx.fillStyle=i%2 ? '#ffcc8fbb' : '#fa5613';
+      ctx.fillRect(i*181%512,i*i*3.7%76,1.3,.67);
+    }
   });
   const original=scene.fog.color.clone();
   const red=new T.Color(0x97201a);
@@ -101,7 +103,8 @@ export function inferno(scene,stops) {
     for (let i=0;i<sites.length;i++) {
       const {x,y,z,scale}=sites[i];
       const dx=x-car.x,dz=z-car.z;
-      if (dx*dx+dz*dz>41*41 || (dx+dz>0 && Math.abs(dx-dz)<5)) continue;
+      if (dx*dx+dz*dz>41*41 || (dx+dz>0 && Math.abs(dx-dz)<5) ||
+        (Math.abs(car.x)<16.5 && car.z>16 && car.z<39 && z>car.z)) continue;
       scratch.position.set(x,y,z);
       scratch.rotation.y=.74;
       scratch.scale.set(scale*level,scale*level*(1+.15*Math.sin(t*3+i)),scale*level);
