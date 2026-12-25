@@ -21,7 +21,7 @@ async function open(width, height, options = {}) {
   });
   page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
   page.on('request', request => {
-    if (request.url().startsWith(`${url}game/`) && !request.isNavigationRequest() &&
+    if ((request.url().startsWith(`${url}game/`) || /\.mp4(?:$|\?)/i.test(request.url())) && !request.isNavigationRequest() &&
         !page.url().startsWith(`${url}game/`)) errors.push(`Game loaded before navigation: ${request.url()}`);
   });
   await page.goto(url);
@@ -156,8 +156,18 @@ async function checkAccess(page, name) {
 async function checkGameLinks(page) {
   assert.doesNotMatch(await page.content(), /WebJuan|PortfolioGame|\bUnity\b|Portfolio Game/i);
   assert.equal(await page.locator('a[href="./game/"]').count(), 2);
-  assert.equal(await page.locator('.drive').getAttribute('href'), './game/');
-  assert.equal(await page.locator('#game h3').innerText(), 'Cordillera Drive');
+  assert.equal(await page.locator('.intro .primary').getAttribute('href'), './game/');
+  assert.equal(await page.locator('.intro .primary').innerText(), 'Play Cordillera Drive');
+  assert.equal(await page.locator('#game + #work').count(), 1);
+  assert.equal(await page.locator('#game h2').innerText(), 'Cordillera Drive');
+  assert.equal(await page.locator('#work a[href="./game/"], #work #game, #game[data-category]').count(), 0);
+  for (const link of ['.intro .primary', '.intro a[href="#work"]']) {
+    assert(await page.locator(link).evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+        r.height >= 44 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), `First viewport must expose ${link}`);
+  }
   assert.deepEqual(await page.locator('#game a').evaluateAll(links => links.map(a => a.href)),
     [`${url}game/`, 'https://github.com/JUANES545/studio/tree/master/game']);
   assert.equal(await page.locator('#game #cat').getAttribute('href'), './game/');
@@ -177,33 +187,37 @@ async function checkRoundTrip(page, name) {
     title: el.querySelector('h3, dt').textContent.replace(' ↗', ''),
     source: el.querySelector('.actions a[href^="https://github.com/"]:last-child, dt a').href
   })));
-  const image = page.locator('#game > img');
+  const image = page.locator('#cat img');
   assert.equal(await image.getAttribute('loading'), 'lazy');
   await page.locator('#game').evaluate(el => el.scrollIntoView({ block: 'center' }));
   await image.evaluate(el => el.decode());
-  await capture(page, `${name}-game-article`);
-  await page.locator(name === 'desktop' ? '.drive' : '#cat').click();
-  await page.waitForURL(`${url}game/`);
-  await page.locator('#route').waitFor();
-  assert.equal(await page.locator('#projects, #browse, #all').count(),0);
-  assert(await page.locator('#catalog').isHidden());
-  const stops = await page.locator('#catalog details').evaluateAll(entries => entries.map(el => ({
-    id: el.id, title: el.querySelector('summary').textContent,
-    source: el.querySelector(':scope > a[href^="https://github.com/"]').href
-  })));
-  assert.equal(projects.length,10);
-  assert.deepEqual(stops,projects.filter(p=>['stolas','superior','amon','deck','agent'].includes(p.id)));
-  for (const link of websites.amon) assert.equal(await page.locator(`#amon a[href="${link}"]`).count(),1);
-  await capture(page, `${name}-game-street`);
-  await page.locator('#guide').click();
-  assert.equal(await page.locator('#catalog details:visible').count(),0);
-  await page.getByRole('link', { name: 'Contact', exact: true }).click();
-  await page.waitForURL(`${url}#contact`);
-  await page.waitForFunction(() => {
-    const rect = document.querySelector('#email').getBoundingClientRect();
-    return rect.top > 0 && rect.bottom <= innerHeight;
-  });
-  await capture(page, `${name}-return`);
+  await capture(page, `${name}-headliner`);
+  assert.equal(projects.length, 9);
+  for (const selector of ['#cat', '.drive']) {
+    const play = page.locator(selector);
+    if (name === 'mobile') await play.tap();
+    else await play.press('Enter');
+    await page.waitForURL(`${url}game/`);
+    await page.locator('#route').waitFor();
+    assert.equal(await page.locator('#projects, #browse, #all').count(), 0);
+    assert(await page.locator('#catalog').isHidden());
+    const stops = await page.locator('#catalog details').evaluateAll(entries => entries.map(el => ({
+      id: el.id, title: el.querySelector('summary').textContent,
+      source: el.querySelector(':scope > a[href^="https://github.com/"]').href
+    })));
+    assert.deepEqual(stops, projects.filter(p => ['stolas','superior','amon','deck','agent'].includes(p.id)));
+    for (const link of websites.amon) assert.equal(await page.locator(`#amon a[href="${link}"]`).count(), 1);
+    if (selector === '#cat') await capture(page, `${name}-game-street`);
+    await page.locator('#guide').click();
+    assert.equal(await page.locator('#catalog details:visible').count(), 0);
+    await page.getByRole('link', { name: 'Contact', exact: true }).click();
+    await page.waitForURL(`${url}#contact`);
+    await page.waitForFunction(() => {
+      const rect = document.querySelector('#email').getBoundingClientRect();
+      return rect.top > 0 && rect.bottom <= innerHeight;
+    });
+    if (selector === '#cat') await capture(page, `${name}-return`);
+  }
 }
 
 try {
@@ -217,7 +231,7 @@ try {
     assert.equal(await page.locator('.role').innerText(), 'Senior Software Engineer');
     await checkGameLinks(page);
     assert.deepEqual(await page.locator('[data-category]').evaluateAll(items => items.map(el => el.id)),
-      ['stolas','superior','amon','deck','agent','game','focus','solventa','solventa-web','vinilos']);
+      ['stolas','superior','amon','deck','agent','focus','solventa','solventa-web','vinilos']);
     console.log(name, 'deferred images', await page.evaluate(() =>
       [...document.images].filter(img => !img.complete).map(img => img.getAttribute('src'))));
     await capture(page, name);
@@ -236,7 +250,8 @@ try {
     }
     for (const img of await page.locator('img[loading=lazy]:visible').all()) await img.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.images].every(img => img.hidden || (img.complete && img.naturalWidth)));
-    await page.locator('#work').evaluate(el => el.scrollIntoView());
+    await page.locator('.intro a[href="#work"]').click();
+    assert.equal(new URL(page.url()).hash, '#work');
     await capture(page, `${name}-work`);
     await checkDemo(page, name, phone);
     await checkContact(page, name);
@@ -280,10 +295,12 @@ try {
     await capture(page, `${name}-selected`);
     await page.locator('#selection .detail').click();
     assert.equal(new URL(page.url()).hash, '#superior');
-    for (const [category, total, academic] of [['mobile', 2, 3], ['web', 1, 1], ['desktop', 3, 0], ['all', 6, 4]]) {
+    for (const [category, total, academic] of [['mobile', 2, 3], ['web', 0, 1], ['desktop', 3, 0], ['all', 5, 4]]) {
       await page.locator(`[data-filter="${category}"]`).click();
       assert.equal(await page.locator('article:visible').count(), total);
-      assert.equal(await page.locator('.pin:visible').count(), total);
+      assert.equal(await page.locator('.pin:visible').count(), total + 1);
+      assert(await page.locator('#game').isVisible());
+      assert(await page.getByRole('button', { name: 'Cordillera Drive', exact: true }).isVisible());
       assert.equal(await page.locator('.academic dt:visible').count(), academic);
       assert.equal(await page.locator('.pair').isVisible(), category !== 'web');
     }
@@ -293,10 +310,11 @@ try {
     assert.equal(await page.locator('#selection .try').evaluate(el => el.href), `${url}game/`);
     for (const hash of ['cat', 'game']) {
       await page.locator('[data-filter="desktop"]').click();
-      assert(await page.locator('#game').isHidden());
+      assert(await page.locator('#game').isVisible());
       await page.evaluate(id => { location.hash = id; }, hash);
       await page.locator(`#${hash}:target`).waitFor();
       assert(await page.locator('#game #cat').isVisible());
+      assert.equal(await page.locator('[data-filter="desktop"]').getAttribute('aria-pressed'), 'true');
     }
     await page.locator('#motion').click();
     await page.locator('#andes').waitFor();
@@ -357,7 +375,8 @@ try {
   const plain = await open(320, 800, { javaScriptEnabled: false });
   await checkGameLinks(plain);
   await checkWidth(plain);
-  assert.equal(await plain.locator('article:visible').count(), 6);
+  assert.equal(await plain.locator('#work article:visible').count(), 5);
+  assert(await plain.locator('#cat').isVisible());
   assert(await plain.locator('.relief').isVisible());
   await capture(plain, 'no-script');
   assert.deepEqual(errors, []);

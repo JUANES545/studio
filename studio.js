@@ -4,7 +4,7 @@ const paths = atlas.querySelector('.paths');
 const tools = atlas.querySelector('.tools');
 const origin = atlas.querySelector('.origin');
 const selection = document.querySelector('#selection');
-const projects = [...document.querySelectorAll('[data-pin]')];
+const projects = [...document.querySelectorAll('#work [data-pin]'), document.querySelector('#game')];
 const filters = document.querySelector('.filters');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const pause = document.querySelector('#motion');
@@ -25,7 +25,7 @@ function svg(tag) {
 
 const nodes = projects.map((project, index) => {
   const [x, y] = project.dataset.pin.split(' ').map(Number);
-  const name = project.querySelector('h3').textContent;
+  const name = project.querySelector('h2, h3').textContent;
   const button = document.createElement('button');
   button.className = `pin ${x > 70 ? 'east' : 'west'}`;
   button.style.left = `${x}%`;
@@ -74,7 +74,7 @@ function preview(node) {
   action.hidden = home;
   if (!home) {
     const demo = ['deck', 'agent'].includes(node.project.id);
-    const link = node.project.querySelector('.actions a');
+    const link = node.project.querySelector('#cat, .actions a');
     action.href = demo ? '#bridge' : link.href;
     action.textContent = demo ? 'Try controls ↓' : node.project.id === 'game' ? 'Play ↗' : 'Download ↗';
     action.setAttribute('aria-label', `${action.textContent.slice(0, -2)}: ${node.name}`);

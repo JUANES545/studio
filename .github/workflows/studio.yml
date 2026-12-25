@@ -1,7 +1,7 @@
 name: Studio
 on:
   push:
-    branches: [feature/interactive-americas, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, feature/adaptive-drive, feature/juanes-plaza, feature/drive-discovery, feature/compact-controls, develop, master]
+    branches: [feature/interactive-americas, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, feature/adaptive-drive, feature/juanes-plaza, feature/drive-discovery, feature/compact-controls, feature/studio-headliner, develop, master]
   pull_request:
     branches: [develop, master]
 

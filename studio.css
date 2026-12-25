@@ -103,26 +103,36 @@ h1 span { display: block; }
 .intro p:not(.role) { max-width: 33ch; }
 strong { color: var(--ice); font-weight: 500; }
 .actions { margin-top: 1.5rem; }
-.actions .primary {
-  background: var(--cyan);
-  padding: .95rem 1.25rem;
-  color: var(--night);
-  gap: 1.2rem;
-}
-.primary:hover, button[aria-pressed=true] { background: var(--gold); color: var(--night); }
-.drive {
+.primary {
   display: inline-flex;
   align-items: center;
-  gap: .8rem;
-  color: var(--ice);
-  margin-top: 1rem;
-  min-height: 48px;
+  background: var(--cyan);
+  padding: 1rem 1.35rem;
+  color: var(--night);
   font-size: 1.1rem;
-  font-weight: 600;
+  font-weight: 700;
+  gap: .75rem;
+}
+.primary::before {
+  content: "";
+  border-block: .4em solid transparent;
+  border-left: .65em solid currentColor;
+}
+.primary:hover, #cat:is(:hover, :target, :focus-visible) .primary, button[aria-pressed=true] {
+  background: var(--gold);
+  color: var(--night);
+}
+.intro .drive { font-weight: 700; gap: .75rem; }
+.intro a[href="#work"] { color: var(--ice); text-decoration: underline; }
+.intro a[href="#work"]:hover { color: var(--gold); }
+#explore {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  margin-top: .65rem;
+  min-height: 44px;
   text-decoration: none;
 }
-.drive svg { color: var(--cyan); }
-.drive:hover svg { color: var(--gold); }
 #atlas { min-width: 0; scroll-margin-top: 1rem; }
 .stage {
   position: relative;
@@ -246,6 +256,27 @@ figcaption { text-align: center; color: var(--mist); font-size: .95rem; }
 #selection .detail:focus-visible { outline-offset: 1px; }
 #selection .try { background: var(--deep); padding: .35rem .9rem; white-space: nowrap; }
 #selection a:hover { text-decoration: underline; }
+#game { scroll-margin-top: 2rem; padding-top: 1rem; }
+.game-intro, .game-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 2rem;
+}
+.game-intro { margin-bottom: 1.75rem; }
+.game-intro h2 { font-size: clamp(2.5rem, 6.2vw, 6rem); }
+.game-intro p {
+  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  max-width: 45ch;
+  color: var(--mist);
+  text-wrap: pretty;
+}
+#cat { display: block; position: relative; text-decoration: none; }
+#cat img { width: 100%; aspect-ratio: 2.1; object-fit: cover; object-position: center 49%; }
+#cat .primary { position: absolute; bottom: 5%; left: 3%; }
+.game-links { margin-top: .6rem; color: var(--mist); gap: 0 1rem; }
+.game-links a { display: inline-flex; align-items: center; min-height: 44px; }
 #work { padding-block: clamp(3rem, 7vw, 8rem); }
 h2 { font-size: clamp(2.55rem, 5vw, 5rem); }
 h3 { font-size: clamp(1.9rem, 3.5vw, 3.85rem); }
@@ -328,7 +359,6 @@ article:target h3 { color: var(--gold); }
 .academic dd { color: var(--mist); margin-top: .25rem; max-width: 54ch; }
 .academic dl > div, #cat { scroll-margin-top: 4rem; }
 .academic :target a { color: var(--gold); }
-#cat:target { background: var(--gold); }
 footer { background: rgb(11 28 50 / .54); padding-block: 5rem 5rem; }
 footer p { margin-top: 1.5rem; }
 #copy { background: var(--button); }
@@ -359,6 +389,8 @@ details p { font-size: 1rem; max-width: 68ch; }
   .role { margin: 1rem 0 .25rem; }
   .intro p:not(.role) { max-width: 48ch; }
   .intro .actions { margin-top: 1rem; }
+  .game-intro p { max-width: 62ch; }
+  #cat img { aspect-ratio: 1.75; }
   #atlas { width: min(100%, 44rem); margin: auto; }
   article, .academic { grid-template-columns: 1fr; gap: 1.6rem; }
   article > img, article:nth-of-type(even) > img { order: 0; max-width: 38rem; }
@@ -372,12 +404,16 @@ details p { font-size: 1rem; max-width: 68ch; }
   nav, .actions { gap: .5rem 1rem; }
   nav { gap: .65rem; font-size: .925rem; }
   .hero { padding-top: 1.4rem; }
-  .actions .primary { gap: .55rem; padding: .8rem; }
+  .intro .actions { gap: .35rem .95rem; }
+  .intro .drive, #cat .primary { font-size: 1rem; gap: .55rem; padding: .85rem .95rem; }
+  #explore { margin-top: .2rem; }
+  .game-intro { margin-bottom: 1rem; }
+  #cat img { aspect-ratio: 1.3; }
+  #cat .primary { position: static; width: 100%; justify-content: center; }
   .filters button, .tools button { padding-inline: .5rem; }
   .tools { gap: .25rem; }
   .origin span { left: 1.9rem; bottom: 2.25rem; }
   .role { font-size: clamp(1.05rem, 5.5vw, 1.35rem); }
-  .drive { margin-top: .6rem; }
   #atlas figcaption { min-height: 7rem; }
   #selection { gap: .55rem; }
   #selection .detail { font-size: 1.07rem; }
