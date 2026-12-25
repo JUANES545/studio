@@ -3,6 +3,7 @@ import { model, decal, texture, halos } from './model.js';
 import { streets, plots } from './streets.js';
 import { trials, clamp, courtyard } from './physics.js';
 import { makeCourtyard } from './courtyard.js';
+import { coupe } from './coupe.js';
 
 const navy = 0x142444, ink = 0x0b1028, aqua = 0x25faff, sun = 0xffc345, cream = 0xffedc5;
 const pi = Math.PI;
@@ -477,7 +478,37 @@ function hummingbird(scene) {
   return bird.mesh(scene,true);
 }
 
-export function createCity(canvas, context, sim, stops, coupe) {
+function goalBurst(scene) {
+  const count = 48;
+  const chips = new T.InstancedMesh(new T.PlaneGeometry(.32,.52),
+    new T.MeshBasicMaterial({side:T.DoubleSide}),count);
+  const scratch = new T.Object3D();
+  for (let i=0;i<count;i++) chips.setColorAt(i,new T.Color([sun,0x358aff,0xff2246][i%3]).convertSRGBToLinear());
+  const gate = new T.Group();
+  gate.position.set(trials[1].x,3,trials[1].z-9);
+  const ring = new T.Mesh(new T.RingGeometry(1,1.06,36),new T.MeshBasicMaterial({
+    color:0xffdf54,side:T.DoubleSide,transparent:true,depthWrite:false
+  }));
+  gate.add(chips,ring);
+  scene.add(gate);
+  return (age,reduced) => {
+    gate.visible = !reduced && age<1.55;
+    if (!gate.visible) return;
+    ring.scale.setScalar(.3+age*6);
+    ring.material.opacity = Math.max(0,1-age*1.26);
+    for (let i=0;i<count;i++) {
+      const a=i*2.4;
+      scratch.position.set(Math.cos(a)*(1+age*7),age*(6+i%7)-7.8*age*age,Math.sin(a)*age*5);
+      scratch.rotation.set(a+age*6,a+age*3,a);
+      scratch.scale.setScalar(Math.min(1,(1.55-age)*3));
+      scratch.updateMatrix();
+      chips.setMatrixAt(i,scratch.matrix);
+    }
+    chips.instanceMatrix.needsUpdate = true;
+  };
+}
+
+export function createCity(canvas, context, sim, stops) {
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true });
   renderer.outputEncoding = T.sRGBEncoding;
   const scene = new T.Scene();
@@ -509,7 +540,8 @@ export function createCity(canvas, context, sim, stops, coupe) {
   const palms = gardens(scene,random,sim.walls);
   const scenery = [...buildings,...palms];
   const toys = sports(scene,sim.bodies);
-  const move = coupe(scene);
+  const {move,selectClassic} = coupe(scene);
+  const celebrate = goalBurst(scene);
   const bird = hummingbird(scene);
   const fire = makeCourtyard(scene,random);
   let zoom = 0;
@@ -527,6 +559,7 @@ export function createCity(canvas, context, sim, stops, coupe) {
     const car = sim.car;
     const t = reduced ? 0 : sim.time;
     move(car,t,reduced);
+    celebrate(sim.goalAge,reduced);
     fire(sim.lit,t);
     for (const {mesh,b,shade} of toys) {
       const pin = b.zone === trials[0];
@@ -582,5 +615,5 @@ export function createCity(canvas, context, sim, stops, coupe) {
     for (const item of resources) item.dispose();
     renderer.dispose();
   }
-  return { render, resize, dispose, info: renderer.info };
+  return { render, resize, dispose, selectClassic, info: renderer.info };
 }

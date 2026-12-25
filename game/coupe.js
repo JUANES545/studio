@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { decal, texture, halos, model } from './model.js';
 import { ground } from './physics.js';
+import { condor } from './condor.js';
 
 // Each block contains counts, positions in 0.1 mm, UVs, indices and padded normals.
 function unpack(buffer) {
@@ -60,7 +61,7 @@ function circuit(original) {
   return map;
 }
 
-function propulsion(pivot,wheels) {
+function propulsion({pivot,wheels,material}) {
   const light = model(), glow = halos();
   const rim = new T.TorusGeometry(.464,.024,4,28);
   for (const {wheel} of wheels) {
@@ -73,6 +74,7 @@ function propulsion(pivot,wheels) {
   pivot.add(thrust);
   light.mesh(thrust,true);
   glow.mesh(thrust);
+  if (!material) return thrust;
   const accents = halos();
   for (const side of [-1,1]) {
     accents.add(0x19bfff,side*1.34,.63,0,3.48,.56,Math.PI/2,.33);
@@ -85,7 +87,7 @@ function propulsion(pivot,wheels) {
   return thrust;
 }
 
-export async function loadCoupe() {
+async function classic() {
   const loader = new T.TextureLoader();
   const [buffer,map,emissiveMap] = await Promise.all([
     fetch('./delorean.bin').then(response => {
@@ -111,7 +113,23 @@ export async function loadCoupe() {
     pivot.add(wheel);
     return { wheel, side: Math.sign(wheel.position.x), y: wheel.position.y };
   });
-  const thrust = propulsion(pivot,wheels);
+  return {pivot,wheels,material};
+}
+
+export function coupe(scene) {
+  const gt = condor();
+  gt.thrust = propulsion(gt);
+  let current = gt, original;
+  async function selectClassic(enabled) {
+    if (enabled && !original) {
+      original = await classic();
+      original.thrust = propulsion(original);
+      scene.add(original.pivot);
+    }
+    current.pivot.visible = false;
+    current = enabled ? original : gt;
+    current.pivot.visible = true;
+  }
   function pool(color,w,d,spread) {
     const glow = texture(128,256,ctx => {
       ctx.scale(1,2);
@@ -128,18 +146,18 @@ export async function loadCoupe() {
         ctx.fillRect(i*31%124,i*37%128,5+i%29,.7);
       }
     });
-    return decal(pivot,0,0,0,w,d,new T.MeshBasicMaterial({
+    return decal(scene,0,0,0,w,d,new T.MeshBasicMaterial({
       map: glow, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false
     }));
   }
-  const shade = decal(pivot,0,0,0,6.2,9.6);
+  const shade = decal(scene,0,0,0,6.2,9.6);
   shade.material = shade.material.clone();
   const beam = pool(0x75dfff,5.5,12,21), tail = pool(0xff0047,5,6,24), lift = pool(0x00cfff,5.8,9,24);
   const pools = [shade,beam,tail,lift];
   const offsets = [0,5.7,-3.42,0];
-  return scene => {
-    scene.add(pivot,...pools);
-    return (car,t,reduced) => {
+  scene.add(gt.pivot);
+  function move(car,t,reduced) {
+      const {pivot,wheels,material,thrust} = current;
       const { x, y, z, pitch, roll, angle, fold, brake, turbo } = car;
       const floor = ground(x,z);
       const bob = reduced ? 0 : fold*.045*Math.sin(t*2.7);
@@ -147,13 +165,13 @@ export async function loadCoupe() {
       pivot.rotation.set(pitch,-angle,reduced ? 0 : roll,'YXZ');
       for (const {wheel,side,y} of wheels) {
         const road = 1-fold;
-        wheel.position.y = y + road*(.46-y);
+        wheel.position.y = y + road*((current===gt ? .5 : .46)-y);
         wheel.rotation.set(car.wheels, wheel.position.z < 0 ? -car.steer*.32*road : 0,
           -side*road*Math.PI/2,'YXZ');
       }
       thrust.visible = fold>.7;
       thrust.scale.y = turbo ? 1.48 : 1;
-      material.emissive.setRGB(brake ? 3 : 1.25, turbo ? 2.2 : 1.2, turbo ? 3 : 1.45);
+      material?.emissive.setRGB(brake ? 3 : 1.25, turbo ? 2.2 : 1.2, turbo ? 3 : 1.45);
       shade.material.opacity = 1/(1+.09*(y-floor));
       beam.material.opacity = .49;
       tail.material.opacity = brake ? .97 : .48;
@@ -167,6 +185,6 @@ export async function loadCoupe() {
         pool.position.set(px,h+.048+i*.005,pz);
         pool.rotation.set(-Math.PI/2+(h ? Math.atan(.36) : 0),0,-angle);
       }
-    };
-  };
+  }
+  return {move,selectClassic};
 }

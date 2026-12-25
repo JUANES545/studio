@@ -164,6 +164,14 @@ async function checkGameLinks(page) {
 }
 
 async function checkRoundTrip(page, name) {
+  const websites = {
+    amon: ['https://juanes545.github.io/amon-view/', 'https://juanes545.github.io/amon-view/demo.html'],
+    solventa: ['https://appetize.io/app/b_gtzqvlruilrgvlrll4wschl6wy'],
+    'solventa-web': ['https://juanes545.github.io/solventa-web/']
+  };
+  for (const [id,urls] of Object.entries(websites)) {
+    for (const link of urls) assert.equal(await page.locator(`#${id} a[href="${link}"]`).count(),1);
+  }
   const projects = await page.locator('[data-category]').evaluateAll(entries => entries.map(el => ({
     id: el.id,
     title: el.querySelector('h3, dt').textContent.replace(' ↗', ''),
@@ -184,6 +192,14 @@ async function checkRoundTrip(page, name) {
   })));
   assert.deepEqual(stops, projects);
   await capture(page, `${name}-game-catalog`);
+  for (const [id,urls] of Object.entries(websites)) {
+    await page.locator(`#${id} summary`).click();
+    assert.equal(await page.locator('#catalog details:visible').count(),1);
+    for (const link of urls) assert(await page.locator(`#${id} a[href="${link}"]`).isVisible());
+    if (id==='amon') await capture(page,`${name}-amon-detail`);
+    await page.locator('#all').click();
+    assert.equal(await page.locator('#catalog details:visible').count(),10);
+  }
   await page.getByRole('link', { name: 'Contact', exact: true }).click();
   await page.waitForURL(`${url}#contact`);
   await page.waitForFunction(() => {

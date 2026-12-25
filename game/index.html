@@ -30,6 +30,7 @@
       </nav>
     </header>
     <div id="hud" hidden>
+      <output id="goal" hidden lang="es">¡GOL!</output>
       <button id="route" aria-label="Map and challenges">
         <svg id="map" viewBox="-55 -52 110 104" aria-hidden="true">
           <path stroke="#4b647d" stroke-width="5" fill="none" d="M-40 -36H40V36H-40ZM0 -36V36M-40 0H40"/>
@@ -67,68 +68,79 @@
       <p>Juan Mejía · Senior Software Engineer · Bogotá, Colombia · <a href="../#contact">Contact</a></p>
       <details id="stolas" data-x="0" data-z="0" data-sign="Stolas" data-color="#ff238d">
         <summary><img src="../art/stolas.webp" loading="lazy" alt="">Stolas Captions</summary>
-        <p>Read live English or Spanish captions for a Windows app. Rust runs the speech recognition and translation on your PC.</p>
-        <a href="https://github.com/JUANES545/stolas-captions">Source</a>
+        <p>Live English and Spanish captions that run on your PC.</p>
+        <a href="https://github.com/JUANES545/stolas-captions">GitHub</a>
         <a href="https://github.com/JUANES545/stolas-captions/releases/latest">Windows download</a>
       </details>
       <details id="superior" data-x="-40" data-z="0" data-sign="Superior" data-color="#08ffd0">
         <summary><img src="../art/superior.webp" loading="lazy" alt="">Superior Controller</summary>
-        <p>Use an Android phone as a Bluetooth gamepad. The computer sees a standard controller without a companion app.</p>
-        <a href="https://github.com/JUANES545/Superior-Controller">Source</a>
+        <p>Turn an Android phone into a Bluetooth gamepad.</p>
+        <a href="https://github.com/JUANES545/Superior-Controller">GitHub</a>
         <a href="https://github.com/JUANES545/Superior-Controller/releases/latest">Android download</a>
       </details>
       <details id="amon" data-x="-40" data-z="-36" data-sign="Amon" data-color="#e963ff">
         <summary><img src="../art/amon.webp" loading="lazy" alt="">Amon View</summary>
-        <p>Search live window previews across Windows 11 displays with Win + W. A fork of <a href="https://github.com/RuoChen5251/WindowScatter">WindowScatter</a>.</p>
-        <a href="https://github.com/JUANES545/amon-view">Source</a>
+        <p>Find and switch windows across Windows 11 displays.</p>
+        <a href="https://github.com/JUANES545/amon-view">GitHub</a>
+        <a href="https://juanes545.github.io/amon-view/">Website</a>
+        <a href="https://juanes545.github.io/amon-view/demo.html">Demo</a>
         <a href="https://github.com/JUANES545/amon-view/releases/latest">Windows download</a>
       </details>
       <details id="deck" data-x="0" data-z="-36" data-sign="DeckBridge" data-color="#19e8ff">
         <summary><img src="../art/deck.webp" loading="lazy" alt="">DeckBridge</summary>
-        <p>Pair your Android phone with a computer by QR code. Build a deck of shortcuts and control playback over HTTPS.</p>
-        <a href="https://github.com/JUANES545/DeckBridge">Source</a>
+        <p>Control desktop shortcuts and playback from Android.</p>
+        <a href="https://github.com/JUANES545/DeckBridge">GitHub</a>
+        <a href="../#bridge">Try controls</a>
         <a href="https://github.com/JUANES545/DeckBridge/releases/latest">Android download</a>
       </details>
       <details id="agent" data-x="40" data-z="-36" data-sign="Agent" data-color="#558fff">
         <summary><img src="../art/agent.webp" loading="lazy" alt="">DeckBridge Agent</summary>
-        <p>Edit decks offline and choose which actions your paired phone can run. The desktop companion runs in Rust on Windows and macOS.</p>
-        <a href="https://github.com/JUANES545/DeckBridgeAgent">Source</a>
+        <p>Edit decks and manage paired devices on Windows and macOS.</p>
+        <a href="https://github.com/JUANES545/DeckBridgeAgent">GitHub</a>
+        <a href="../#bridge">Try controls</a>
         <a href="https://github.com/JUANES545/DeckBridgeAgent/releases/latest">Windows and Mac downloads</a>
       </details>
       <details id="game" data-x="40" data-z="0" data-sign="Arcade" data-color="#ff3cd1">
         <summary><img src="../art/cat.svg" loading="lazy" alt="">Cordillera Drive</summary>
-        <p>I built this Bogotá arcade in Three.js. Four suspension points keep the DeLorean afloat over the streets and carry it off the ramp.</p>
-        <a href="https://github.com/JUANES545/studio/tree/master/game">Three.js source</a>
+        <p>Explore Bogotá in a Three.js hover car.</p>
+        <a href="https://github.com/JUANES545/studio/tree/master/game">GitHub</a>
+        <a href="../">Studio</a>
       </details>
       <details id="focus" data-x="-20" data-z="-36" data-sign="F.O.C.U.S." data-color="#ab9bff">
-        <summary>F.O.C.U.S.</summary>
-        <p>Academic scheduling app for Android and iOS. I worked on the design system and navigation in shared Kotlin and Compose Multiplatform code.</p>
-        <a href="https://github.com/JUANES545/FOCUS-App">Source</a>
+        <summary><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="M16 8v9l6 3"/></svg>F.O.C.U.S.</summary>
+        <p>Plan your schedule on Android and iOS.</p>
+        <a href="https://github.com/JUANES545/FOCUS-App">GitHub</a>
         <a href="https://github.com/JUANES545/FOCUS-App/releases/latest">Android download</a>
       </details>
       <details id="solventa" data-x="-40" data-z="36" data-sign="Solventa" data-color="#53ddd8">
-        <summary>Solventa Android PF2</summary>
-        <p>Our team built this Android insurance app for Proyecto Final II at Universidad de los Andes. Try it in a browser with Appetize.</p>
-        <a href="https://github.com/JUANES545/solventa-app-pf2">Team source</a>
+        <summary><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 11 4v8q-1 9-11 14Q6 24 5 15V7ZM10 15l4 4 8-8"/></svg>Solventa Android PF2</summary>
+        <p>Insurance claims on Android, built by our team at Universidad de los Andes.</p>
+        <a href="https://github.com/JUANES545/solventa-app-pf2">GitHub</a>
         <a href="https://appetize.io/app/b_gtzqvlruilrgvlrll4wschl6wy">Android demo</a>
         <a href="https://github.com/JUANES545/solventa-app-pf2/releases/latest">Android download</a>
       </details>
       <details id="solventa-web" data-x="0" data-z="36" data-sign="Solventa Web" data-color="#a7eb69">
-        <summary>Solventa Web</summary>
-        <p>Explore customer and assisted sales journeys in this responsive Angular prototype. The quotes and payments use simulated data.</p>
-        <a href="https://github.com/JUANES545/solventa-web">Angular source</a>
+        <summary><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="3"/><path d="M3 11h26M9 19l4 4 8-8"/></svg>Solventa Web</summary>
+        <p>Try an Angular insurance quote with simulated payments.</p>
+        <a href="https://github.com/JUANES545/solventa-web">GitHub</a>
+        <a href="https://juanes545.github.io/solventa-web/">Website</a>
       </details>
       <details id="vinilos" data-x="40" data-z="36" data-sign="Vinilos" data-color="#ff757e">
-        <summary>VinilosMobileApp</summary>
-        <p>Browse vinyl records, look up artists and manage an album catalog in this Kotlin app for Android.</p>
-        <a href="https://github.com/JUANES545/VinilosMobileApp">Source</a>
+        <summary><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="4"/><path d="M7 16a9 9 0 0 1 9-9m0 18a9 9 0 0 0 9-9"/></svg>VinilosMobileApp</summary>
+        <p>Browse artists and manage a vinyl collection on Android.</p>
+        <a href="https://github.com/JUANES545/VinilosMobileApp">GitHub</a>
         <a href="https://github.com/JUANES545/VinilosMobileApp/releases/latest">Android download</a>
       </details>
     </section>
     <dialog aria-labelledby="title">
-      <div class="bar"><h2 id="title"></h2><button id="close">Resume</button></div>
+      <div class="bar"><h2 id="title">Paused</h2><button id="close">Resume</button></div>
       <div id="help" hidden>
-        <p>You start in hover mode. Press H to land or lift off. Enter a cyan circle to visit a project. Finish the four gold trials to meet a visitor from the páramo.</p>
+        <div id="garage" role="group" aria-label="Vehicle">
+          <button id="gt" aria-pressed="true">Cóndor GT</button>
+          <button id="classic" aria-pressed="false">Classic DeLorean</button>
+        </div>
+        <p id="vehicle-state" role="status"></p>
+        <p>Visit cyan circles for projects. Finish four gold trials to meet a visitor from the páramo.</p>
         <p class="touch-help">Drag the stick up to accelerate, down to brake or reverse, and sideways to steer. Release to coast. Hold Turbo while driving or tap Jump.</p>
         <dl>
           <dt>Drive / steer</dt><dd>WASD, arrows or left stick</dd>
@@ -146,7 +158,7 @@
       <div id="courses" hidden>
         <p>Choose a starting line. Drive straight ahead and press Enter to try again. Gold squares mark the trials, cyan circles mark projects. The red dot marks a hidden courtyard.</p>
       </div>
-      <div id="list" hidden></div>
+      <div id="list" hidden><button id="all" hidden>All projects</button></div>
     </dialog>
   </main>
 </body>

@@ -55,7 +55,7 @@ async function open(width, height, options = {}, mode = 'drive') {
   assert.deepEqual(await page.locator('details').evaluateAll(nodes => nodes.map(n => n.id)), slugs);
   assert.doesNotMatch(await page.content(), /WebJuan|PortfolioGame|\bUnity\b|Portfolio Game/i);
   assert.equal(await page.locator('#game summary').textContent(),'Cordillera Drive');
-  assert.deepEqual(await page.locator('#game a').evaluateAll(links => links.map(a => a.href)),[gameSource]);
+  assert.deepEqual(await page.locator('#game a').evaluateAll(links => links.map(a => a.href)),[gameSource,new URL('../',url).href]);
   if (mode === 'drive') {
     await page.locator('#route').waitFor();
     await page.evaluate(async () => { window.readDrive = (await import('./drive.js')).telemetry; });
@@ -99,7 +99,7 @@ async function captureScene(name) {
   metrics[name] = { ...sizes, calls: sample.calls, triangles: sample.triangles };
   console.log(name,metrics[name]);
   assert.match(sizes.gpu,/SwiftShader/i);
-  assert(sizes.carBytes > 0 && sizes.carBytes < 150000);
+  assert.equal(sizes.carBytes,0,'Classic assets must wait for selection');
   assert(sizes.bytes > 643000 && sizes.bytes < 1050000 && sample.calls < 180);
   assert(sizes.buffer[0]*sizes.buffer[1] <= 2200000);
   checkCoupe(image,name);
@@ -199,7 +199,7 @@ function checkCoupe(image,name) {
       if (Math.min(r,g,b)>135 && Math.max(r,g,b)-Math.min(r,g,b)<55) silver++;
     }
   }
-  assert(silver>image.width*image.height*.002,`Missing silver car at ${name}`);
+  assert(silver>image.width*image.height*.002,`Missing silver bodywork at ${name}`);
 }
 
 async function suspension() {
@@ -269,6 +269,26 @@ try {
   await captureScene('arrival');
   await closeUp('rear-close');
   assert((await state()).hover && (await state()).contact===4);
+  await press('p');
+  assert.equal(await page.locator('#gt').getAttribute('aria-pressed'),'true');
+  await click('#classic');
+  await page.locator('#classic[aria-pressed="true"]').waitFor();
+  await press('Escape');
+  const classicBytes = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(r => /\/(delorean\.bin|delorean\.webp|emission\.webp)$/.test(r.name))
+    .reduce((sum,r) => sum+r.encodedBodySize,0));
+  metrics.classicBytes = classicBytes;
+  assert(classicBytes>0 && classicBytes<150000 && metrics.arrival.bytes+classicBytes<1050000);
+  checkCoupe(PNG.sync.read(await shot('classic')),'Classic');
+  await press('h');
+  await wait(() => !window.readDrive().hover && window.readDrive().y===0);
+  await shot('classic-landed');
+  await press('p');
+  await click('#gt');
+  await page.locator('#gt[aria-pressed="true"]').waitFor();
+  await press('Escape');
+  assert.equal((await state()).hover,false);
+  await press('r');
   assert.equal(await page.evaluate(() => window.voices.length),0);
   await click('#sound');
   await wait(() => window.voices.length===2 && window.voices[0].context.state==='running');
@@ -288,7 +308,8 @@ try {
   await page.keyboard.up('w');
   await press('Enter');
   await page.locator('#stolas[open]').waitFor();
-  assert(await page.locator('#stolas summary').evaluate(el => el === document.activeElement));
+  assert.equal(await page.locator('details:visible').count(),1);
+  assert(await page.locator('#stolas a').first().evaluate(el => el === document.activeElement));
   await shot('stolas-card');
   await access('index');
   await press('Escape');
@@ -315,12 +336,18 @@ try {
   await click('#close');
   for (const id of slugs) {
     await press('i');
+    assert.equal(await page.locator('#catalog details:visible').count(),10);
     await click(`#${id} summary`);
-    assert(await page.locator(`#${id} a[href^="https://github.com/"]`).count());
+    assert.equal(await page.locator('#catalog details:visible').count(),1);
+    assert(await page.locator(`#${id} a[href^="https://github.com/"]`).first().isVisible());
+    assert.equal(await page.locator(`#${id} summary :is(img,svg)`).count(),1);
+    assert((await page.locator(`#${id} p`).innerText()).length<90);
+    if (id==='amon' || id==='solventa-web') await shot(`${id}-card`);
     await click(`#${id} button`);
     await page.waitForFunction(slug => window.readDrive().zone === slug,id);
     await press('Enter');
     await page.locator(`#${id}[open]`).waitFor();
+    assert.equal(await page.locator('details:visible').count(),1);
     await press('Escape');
     checkCoupe(PNG.sync.read(await shot(id)),id);
   }
@@ -354,6 +381,22 @@ try {
     await page.waitForFunction(zone => window.readDrive().won.includes(zone),id);
     await page.keyboard.up('ArrowUp');
     await page.keyboard.up('Shift');
+    if (id==='football') {
+      await page.locator('#goal').waitFor();
+      assert.equal((await state()).goals,1);
+      await wait(() => window.readDrive().goalAge>.18);
+      await shot('gol');
+      await press('r');
+      await page.locator('#goal').waitFor({state:'hidden'});
+      await page.keyboard.down('w');
+      await wait(() => window.readDrive().goals===2);
+      await page.keyboard.up('w');
+      await page.locator('#goal').waitFor();
+      await shot('gol-retry');
+      await press('r');
+      await page.locator('#goal').waitFor({state:'hidden'});
+      continue;
+    }
     if (id !== 'ramp') {
       assert((await state()).hits > 0);
       await press('Enter');
@@ -397,8 +440,13 @@ try {
   await wait(() => window.readDrive().hover && window.readDrive().y>1);
   await page.locator('#projects').tap();
   await page.locator('#game summary').tap();
+  assert.equal(await page.locator('#catalog details:visible').count(),1);
+  assert.equal(await page.locator('#game p').evaluate(el=>getComputedStyle(el).userSelect),'auto');
   await shot('phone-index');
   await reflow();
+  await page.locator('#all').tap();
+  await page.locator('#amon summary').tap();
+  await shot('phone-amon');
   await page.locator('#close').tap();
   await page.locator('#route').tap();
   await page.locator('#courtyard').tap();
@@ -424,6 +472,9 @@ try {
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   };
   await hold();
+  await page.setViewportSize({width:390,height:805});
+  await wait(() => document.querySelector('#stick.held') && window.readDrive().turbo &&
+    document.querySelector('#city').clientHeight===805);
   await page.setViewportSize({width:844,height:390});
   await release();
   await shot('landscape');
@@ -465,6 +516,16 @@ try {
   const still = await page.screenshot();
   await page.waitForTimeout(340);
   assert(still.equals(await page.screenshot()),'Reduced motion must rest');
+  await press('m');
+  await click('#football');
+  await page.keyboard.down('w');
+  await wait(() => window.readDrive().goals===1);
+  await page.keyboard.up('w');
+  await page.locator('#goal').waitFor();
+  assert.equal(await page.locator('#goal').evaluate(el=>el.getAnimations().length),0);
+  await shot('reduced-goal');
+  await page.locator('#goal').waitFor({state:'hidden'});
+  await press('r');
   await page.keyboard.down('w');
   await wait(() => window.readDrive().speed>1);
   await page.keyboard.up('w');

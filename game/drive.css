@@ -66,7 +66,33 @@ h1 { font-size: clamp(1rem, 2vw, 1.5rem); letter-spacing: -.04em; }
 nav { margin-left: auto; }
 #guide, #sound { padding: .5rem; }
 #sound[aria-pressed="false"] .on, #sound[aria-pressed="true"] .off { display: none; }
-#city { position: fixed; inset: 0; width: 100%; height: 100%; outline-offset: -4px; }
+#city { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; outline-offset: -4px; }
+.playing :is(#city, header, #hud, button, summary) {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-drag: none;
+}
+.playing header img { pointer-events: none; }
+#goal {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%) skewX(-9deg);
+  z-index: 2;
+  pointer-events: none;
+  font-size: clamp(2.6rem,8vw,6rem);
+  font-weight: 700;
+  color: var(--gold);
+  text-shadow: 0 .05em #2262ed, 0 .09em #fa284e, 0 .15em .24em var(--night);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #goal:not([hidden]) { animation: score .28s ease-out; }
+  @keyframes score {
+    from { transform: translate(-50%,.3em) skewX(-9deg) scale(.76); }
+  }
+}
 .playing::after {
   content: "";
   position: fixed;
@@ -118,11 +144,29 @@ dl { display: grid; grid-template-columns: 2fr 3fr; gap: .6rem; }
 dd { margin: 0; }
 details { margin-top: .5rem; background: var(--deep); border-radius: .5rem; }
 summary { padding: .75rem; }
-summary img { vertical-align: middle; width: 2rem; height: 2rem; margin-right: .65rem; }
+summary img, summary svg { vertical-align: middle; width: 2rem; height: 2rem; margin-right: .65rem; }
+summary svg { fill: none; stroke: var(--cyan); stroke-width: 2; }
 details[open] { padding-bottom: .75rem; }
 details p { padding: .25rem .9rem; }
 details > a { display: inline-flex; align-items: center; margin: 0 .9rem; }
 details button { background: var(--button); margin: .4rem .9rem 0; }
+#garage { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .65rem; }
+#vehicle-state:not(:empty) { color: var(--cyan); margin-block: .5rem; }
+#catalog.single > p { display: none; }
+#catalog.single summary { list-style: none; font-size: 1.35rem; overflow-wrap: anywhere; }
+#catalog.single summary::-webkit-details-marker { display: none; }
+#catalog.single details { background: transparent; }
+#catalog.single :is(p,summary) { padding: 0 0 .75rem; }
+#catalog.single :is(button,a) {
+  background: var(--button);
+  color: var(--ice);
+  text-decoration: none;
+  margin: .25rem .25rem .25rem 0;
+  padding: .5rem .8rem;
+  border-radius: .35rem;
+}
+#catalog.single :is(a:first-of-type,a:hover,button:hover) { color: var(--night); background: var(--cyan); }
+#all { margin-bottom: .9rem; }
 #courses button { display: block; text-align: left; margin-top: .75rem; width: 100%; }
 #help button { margin-block: .3rem; }
 @media (max-width: 58rem) {

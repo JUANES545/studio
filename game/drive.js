@@ -16,6 +16,7 @@ const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft'
 const down = (...names) => names.some(name => keys.has(name) || [...pointers.values()].includes(name));
 let city, frame, last, lastDraw = 0, dirty = true, snap = true, lastZone, lastScore = -1;
 let padButtons = [], padReleased = true, started = false;
+let lastGoals = 0;
 const panels = [$('#help'), $('#courses'), $('#list')];
 const touch = navigator.maxTouchPoints > 0;
 const stick = $('#stick'), steer = $('#steer'), pedal = $('#pedal');
@@ -90,13 +91,17 @@ function panel(which, title, stop) {
   for (const element of panels) element.hidden = element.id !== which;
   $('#title').textContent = title;
   if (which === 'list') {
-    for (const item of stops) item.open = item === stop;
+    catalog.classList.toggle('single',Boolean(stop));
+    $('#all').hidden = !stop;
+    for (const item of stops) {
+      item.hidden = Boolean(stop && item!==stop);
+      item.open = item === stop;
+    }
   }
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   if (stop) {
-    stop.querySelector('summary').focus({ preventScroll: true });
-    stop.scrollIntoView({ block: 'center' });
+    stop.querySelector('a').focus({ preventScroll: true });
   } else $('#close').focus();
 }
 
@@ -126,7 +131,7 @@ function interact() {
     dirty = true;
     wake();
   } else if (zone.goal) park(zone);
-  else panel('list','Projects',zone);
+  else panel('list','Project',zone);
 }
 
 function toggle() {
@@ -189,6 +194,13 @@ function marker(zone) {
 
 function hud() {
   const { car, won } = sim;
+  $('#goal').hidden = sim.goalAge>=1.55;
+  if (sim.goals!==lastGoals) {
+    lastGoals=sim.goals;
+    audio.cue(392,1568,.69);
+    lastScore = won.size;
+    dirty = true;
+  }
   const speed = String(Math.round(car.speed*3.6));
   if ($('#speed').textContent !== speed) $('#speed').textContent = speed;
   $('#car').setAttribute('transform',`translate(${car.x} ${car.z}) rotate(${car.angle*180/Math.PI})`);
@@ -249,6 +261,7 @@ function loop(now) {
   const active = input.gas || input.turn || car.speed > .02 || Math.abs(car.vy) > .02 ||
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
     Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
+    sim.goalAge<1.55 || !$('#goal').hidden ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
   if (dirty || active || (!reduced && now-lastDraw >= 1000/24)) {
     city.render(Math.min(.1,(now-lastDraw)/1000),reduced,snap);
@@ -271,6 +284,8 @@ function fallback(message) {
   document.body.classList.remove('playing');
   $('#fallback').hidden = false;
   $('#fallback').textContent = message;
+  catalog.classList.remove('single');
+  for (const item of stops) item.hidden = false;
   for (const b of catalog.querySelectorAll('button')) b.remove();
   $('#fallback').after(catalog);
 }
@@ -283,10 +298,39 @@ function bind() {
   }
   for (const stop of stops) {
     marker(stop);
+    listen(stop.querySelector('summary'),'click',event => {
+      event.preventDefault();
+      if (stop.open) actions.KeyI();
+      else panel('list','Project',stop);
+    });
     const b = document.createElement('button');
     b.textContent = 'Park here';
     listen(b,'click',() => park(stop));
     stop.append(b);
+  }
+  listen($('#all'),'click',actions.KeyI);
+  for (const option of document.querySelectorAll('#garage button')) {
+    listen(option,'click',async () => {
+      if (option.getAttribute('aria-pressed')==='true') return;
+      const classic = option.id==='classic';
+      const state = $('#vehicle-state');
+      state.textContent = classic ? 'Loading Classic…' : '';
+      option.disabled = true;
+      try {
+        await city.selectClassic(classic);
+        $('#classic').setAttribute('aria-pressed',String(classic));
+        $('#gt').setAttribute('aria-pressed',String(!classic));
+        state.textContent = `${option.textContent} selected`;
+        dirty = true;
+        wake();
+      } catch (error) {
+        console.error('Vehicle:',error);
+        state.textContent = 'Could not load Classic. Cóndor GT is still selected.';
+      } finally {
+        option.disabled = false;
+        if (dialog.open && !$('#help').hidden) option.focus();
+      }
+    });
   }
   for (const trial of trials) {
     trial.marker = marker(trial);
@@ -371,11 +415,22 @@ function bind() {
   listen(document,'visibilitychange',() => document.hidden ? pause() : wake());
   listen(window,'gamepadconnected',wake);
   listen(window,'gamepaddisconnected',clearInput);
-  listen(window,'resize',() => {
-    if (touch) clearInput();
+  let landscape = innerWidth>innerHeight;
+  function resize() {
+    const next = innerWidth>innerHeight;
+    if (touch && next!==landscape) clearInput();
+    landscape = next;
     city.resize();
     dirty = true;
     wake();
+  }
+  listen(window,'resize',resize);
+  if (window.visualViewport) listen(window.visualViewport,'resize',resize);
+  listen(document,'dragstart',event => {
+    if (event.target.closest('#hud, header, #city, button')) event.preventDefault();
+  });
+  listen(document,'contextmenu',event => {
+    if (touch && event.target.closest('#hud, header button, #city, dialog button')) event.preventDefault();
   });
   listen(motion,'change',() => { dirty = true; wake(); });
   listen(window,'pagehide',e => {
@@ -393,13 +448,13 @@ function bind() {
 async function start() {
   const context = canvas.getContext('webgl2',{ alpha:false, antialias:true });
   if (!context) return fallback('WebGL 2 is unavailable. All ten projects are below.');
-  const [{ createCity }, coupe] = await Promise.all([
-    import('./city.js'), import('./coupe.js').then(module => module.loadCoupe()),
+  const [{ createCity }] = await Promise.all([
+    import('./city.js'),
     document.fonts.load('700 16px "Space Grotesk"')
   ]);
   if (context.isContextLost()) return fallback('Graphics interrupted. Reload to drive again.');
   canvas.hidden = false;
-  city = createCity(canvas,context,sim,stops,coupe);
+  city = createCity(canvas,context,sim,stops);
   listen(canvas,'webglcontextlost',() => fallback('Graphics interrupted. Reload to drive again.'));
   bind();
   $('#list').append(catalog);
@@ -420,6 +475,7 @@ start().catch(error => {
 export function telemetry() {
   return {
     ...sim.car, time: sim.time, zone: sim.nearby()?.id, won: [...sim.won], lit: sim.lit,
+    goals: sim.goals, goalAge:sim.goalAge,
     hits: sim.bodies.filter(body => body.hit).length,
     calls: city?.info.render.calls, triangles: city?.info.render.triangles
   };

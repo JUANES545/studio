@@ -66,6 +66,7 @@ function suspend(car,fx,fz,dt) {
 export function simulation(stops) {
   const car = {};
   let lit = false;
+  let goals = 0, lastGoal = -Infinity;
   const won = new Set();
   const bodies = [];
   const walls = stops.map(s => ({ x: s.x - 7, z: s.z - 10, w: 5.6, d: 3.6 }));
@@ -87,6 +88,7 @@ export function simulation(stops) {
   function park(zone) {
     checkpoint = zone;
     launch = false;
+    lastGoal = -Infinity;
     Object.assign(car, {
       x: zone?.x ?? 0, z: zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : 1) : 10,
       y: rideHeight, vy: 0, vx: 0, vz: 0, angle: 0, steer: 0, roll: 0, pitch: 0,
@@ -152,6 +154,7 @@ export function simulation(stops) {
 
   function objects(dt) {
     for (const [i, b] of bodies.entries()) {
+      const prevX = b.x, prevZ = b.z;
       const top = b.zone === trials[0] ? 2.3 : b.zone === trials[1] ? 2 : 1.8;
       if (car.y <= top) bump(car, b, 1.85 + b.radius);
       for (let j = 0; j < i; j++) {
@@ -167,7 +170,17 @@ export function simulation(stops) {
         b.tilt = Math.min(Math.PI / 2, b.tilt + dt * 6);
         b.spin += dt * Math.hypot(b.vx, b.vz) * (ball ? 1 : .16);
       }
-      if (ball && Math.abs(b.x - b.zone.x) <= 4 && b.z < b.zone.z - 9 && b.hit) won.add(b.zone.id);
+      if (ball && b.hit) {
+        const line = b.zone.z-9;
+        if (prevZ >= line && b.z < line) {
+          const crossing = prevX+(b.x-prevX)*(prevZ-line)/(prevZ-b.z);
+          if (Math.abs(crossing-b.zone.x)<=5-b.radius) {
+            won.add(b.zone.id);
+            goals++;
+            lastGoal = time;
+          }
+        }
+      }
       for (const axis of ['x', 'z']) {
         const limit = (axis === 'x' ? 7.7 : 12) - b.radius;
         const d = b[axis] - b.zone[axis];
@@ -226,6 +239,7 @@ export function simulation(stops) {
     }
   }
   return { car, bodies, walls, won, park, nearby, jump, advance, recover: () => park(checkpoint),
+    get goals() { return goals; }, get goalAge() { return time-lastGoal; },
     get charging() { return time < reload; },
     toggleFire() { lit = !lit; }, get lit() { return lit; },
     get time() { return time; } };
