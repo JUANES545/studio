@@ -890,8 +890,16 @@ async function roadTurbo() {
   await page.locator('#city').focus();
   await page.keyboard.down('Shift');
   await press('Tab');
-  await idle();
+  // Back-tabbing from the first focus target moves into Chrome and pauses the clock.
+  await page.getByText('Paused',{exact:true}).waitFor();
+  assert.equal((await state()).speed,0);
   await page.keyboard.up('Shift');
+  await click('#close');
+  await idle();
+  await page.locator('#guide').focus();
+  await press('Shift+Tab');
+  assert(await page.locator('.home').evaluate(el=>el===document.activeElement));
+  await idle();
   await page.locator('#city').focus();
   for (const modifier of ['Control','Alt','Meta']) {
     await page.keyboard.down(modifier);
