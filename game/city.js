@@ -584,10 +584,24 @@ export function createCity(canvas, context, sim, stops) {
   const gondolas = valley(scene,random);
   const buildings = [...stops,...blocks].map((s,i) => landmark(s,sim.walls[i],scene));
   const palms = gardens(scene,random,sim.walls);
-  const view=overview(canvas,camera,stops,buildings);
+  const view=overview(canvas,camera,stops,[...buildings,...palms]);
   const toys = sports(scene,sim.bodies);
   const vehicle = coupe(scene);
   const pass = mountainPass(scene);
+  // The oval's bounding sphere reaches the city. Test each static mesh's tighter
+  // bounds against the actual view, including the camera's eastmost corner.
+  const passParts=pass.children.map(part=>({part,box:new T.Box3().setFromObject(part)}));
+  const clip=new T.Matrix4(), frustum=new T.Frustum(), corner=new T.Vector3();
+  function cullPass() {
+    camera.updateMatrixWorld();
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(clip);
+    let east=camera.position.x;
+    for (let u=-1;u<=1;u+=2) for (let v=-1;v<=1;v+=2) {
+      east=Math.max(east,corner.set(u,v,1).unproject(camera).x);
+    }
+    for (const {part,box} of passParts) part.visible=east>=box.min.x && frustum.intersectsBox(box);
+  }
   const rings=skyRun(scene);
   const plazaView=square(scene,sim);
   const fade=sightlines([...buildings.map(group=>[group,6.6,10]),...palms.map(group=>[group,2,7]),
@@ -707,6 +721,7 @@ export function createCity(canvas, context, sim, stops) {
     camera.lookAt(focus.x-1.77*arrival,focus.y+aim*parked*dist,focus.z-1.5+1.38*arrival);
     plazaView.update(camera,subject,inspect,view.free);
     if (!inspect) view.apply(focus,dt,reduced);
+    cullPass();
     flash(weather,sim.world.active,camera,inspect);
     anchor.set(subject.x,inspect ? 20 : subject.y+.9,subject.z);
     fade.update(camera,anchor,dt,reduced || snap);

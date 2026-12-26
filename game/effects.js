@@ -198,6 +198,7 @@ export function exhaust(scene) {
   const trail=new T.InstancedMesh(new T.PlaneGeometry(1,1).translate(0,.42,0),
     new T.MeshBasicMaterial({map,side:T.DoubleSide,blending:T.AdditiveBlending,transparent:true,depthWrite:false}),size*2);
   trail.frustumCulled=false;
+  trail.renderOrder=2;
   trail.instanceMatrix.setUsage(T.DynamicDrawUsage);
   scene.add(trail);
   const embers=texture(64,16,ctx=>{
@@ -211,6 +212,7 @@ export function exhaust(scene) {
     map:embers,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide
   }),size*2);
   ribbon.frustumCulled=false;
+  ribbon.renderOrder=1;
   ribbon.instanceMatrix.setUsage(T.DynamicDrawUsage);
   scene.add(ribbon);
   const scratch=new T.Object3D();

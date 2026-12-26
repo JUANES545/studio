@@ -216,6 +216,9 @@ async function stickDrive(cdp,name) {
   assert.equal((await state()).speed,0);
   await send('touchStart',right,gas);
   await wait(()=>window.readDrive().angle>.07 && window.readDrive().vz<0);
+  const drift=button(await page.locator('[data-key="KeyC"]').boundingBox(),5);
+  await send('touchStart',right,gas,drift);
+  await wait(()=>window.readDrive().drift>.4 && !window.readDrive().jumping);
   await shot(`${name}-steer`);
   await send('touchEnd');
   await page.locator('#reset').tap();
@@ -604,6 +607,10 @@ async function inputChecks(cdp) {
     assert.equal(await page.locator('[data-key="Space"] [data-pad]').textContent(),jump);
     assert.equal(await page.locator('#nitro [data-pad]').textContent(),type==='generic'?'6':type==='xbox'?'RB':'R1');
     assert.equal(await page.locator('[data-key="KeyC"] [data-pad]').textContent(),type==='generic'?'5':type==='xbox'?'LB':'L1');
+    await page.evaluate(()=>{window.pads[0].buttons[4].pressed=true;});
+    await wait(()=>window.readDrive().drift>.4);
+    await release();
+    await wait(()=>window.readDrive().drift<.01);
     await touchLayout();
     await shot(`pad-${type}`);
     await button(9);
@@ -1222,7 +1229,9 @@ async function zoneChecks() {
     await shot(`desktop-${id}`);
     await page.mouse.click(circle.x,circle.y);
     await page.waitForFunction(n=>window.readDrive().retries===n+1,retries);
-    await press('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
     await press('e');
     assert.equal((await state()).retries,retries+3);
     assert.equal((await state()).spawn,spawn);
@@ -2209,6 +2218,12 @@ async function stormChecks() {
   for (const r of result.resets) assert(r.scoped && r.same && r.outside && r.free,JSON.stringify(r));
   await press('h');
   await wait(()=>window.readDrive().wheelContact);
+  await press('f');
+  assert(!(await state()).jumping);
+  await page.keyboard.down('n');
+  await page.waitForFunction(t=>window.readDrive().time>t+.22,(await state()).time);
+  await page.keyboard.up('n');
+  assert(!(await state()).turbo && !(await state()).speed);
   await page.keyboard.down('d');
   await wait(()=>window.readDrive().marks>12);
   await shot('stationary-skid');

@@ -196,7 +196,7 @@ export function simulation(stops) {
     reload=time;
   }
   function crossing(oldZ) {
-    if (Math.abs(car.x-gap.x)>10) return;
+    if (!car.crossing && Math.abs(car.x-gap.x)>10) return;
     const deck=elevation(car.x);
     if (oldZ<gap.edge && car.z>=gap.edge) {
       clearFlight();
@@ -206,23 +206,29 @@ export function simulation(stops) {
         car.y=Math.max(car.y,deck+gap.height);
       }
     }
-    if (pit(car.x,car.z) && !car.crossing) car.crossing=true;
+    if (pit(car.x,car.z) && !car.crossing) {
+      clearFlight();
+      lap.reset();
+      car.crossing=true;
+    }
     if (!car.crossing) return;
     if (car.y<deck-.1 || car.z<gap.edge || (oldZ<gap.end && car.z>=gap.end && car.y<deck)) {
       fall();
       return;
     }
+    if (car.z<oldZ && car.z<gap.end) {
+      flight.rings=0;
+      lap.reset();
+    }
     const z=hoops[flight.rings];
     if (oldZ<z && car.z>=z && Math.hypot(car.x-gap.x,car.y+1-14)<4.55) {
       flight.passed[flight.rings++]=time;
     }
-    if (oldZ<gap.end && car.z>=gap.end) {
-      lap.landed=flight.rings===hoops.length;
-      if (!lap.landed) lap.reset();
-    }
+    if (oldZ<gap.end && car.z>=gap.end && flight.rings!==hoops.length) lap.reset();
     if (car.z>=gap.end && car.vy<=0 && car.y-deck<=(car.hover?2.1:.15)) {
       car.crossing=false;
       if (flight.rings===hoops.length) {
+        lap.landed=true;
         flight.completed++;
         flight.landedAt=time;
       }
@@ -426,6 +432,10 @@ export function simulation(stops) {
       for (const key of poseFields) previous[key]=car[key];
       step(tick,input);
       accumulator -= tick;
+      if (car.spawn!==previous.spawn) {
+        accumulator=0;
+        break;
+      }
     }
   }
   function pose() {

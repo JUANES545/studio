@@ -418,13 +418,13 @@ function lapHud() {
   // The lap timer still samples every physics step. Only refresh its live digits at 20 Hz.
   const live=lap.running && !finished && !lap.wrong;
   if (!live || elapsed<lastClock || elapsed-lastClock>=.05) {
-      const value=lap.wrong ? 'Wrong way' : !lap.running ? car.x<80 ? 'East pass' : car.x>130 ? 'Sky Run' : 'Start line'
+    const value=lap.wrong ? 'Wrong way' : !lap.running ? car.x<80 ? 'East pass' : car.x>130 ? 'Sky Run' : 'Start line'
       : finished ? `Lap ${formatTime(lap.last)}` : formatTime(elapsed);
     if (clock.textContent!==value) clock.textContent=value;
     lastClock=live ? elapsed : -1;
   }
   const destination=!lap.running ? '' : lap.next===gates.length ? 'Finish' : `Gate ${lap.next}/4`;
-  const record=lap.speed && lap.next===3 ? `Trap ${lap.speed} km/h` : lap.best ? `Best ${formatTime(lap.best)}` : '';
+  const record=lap.landed && lap.speed && lap.next===3 ? `Trap ${lap.speed} km/h` : lap.best ? `Best ${formatTime(lap.best)}` : '';
   if (sector.textContent!==destination) sector.textContent=destination;
   if (best.textContent!==record) best.textContent=record;
 }
@@ -550,7 +550,7 @@ function loop(now) {
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
     Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
     sim.goalAge<1.55 || !goal.hidden || sim.lap.running || sim.world.changing ||
-    sim.sign.moving || city.changing || tap?.drag || input.drift || car.drift>.005 ||
+    sim.sign.moving || city.changing || tap?.drag || input.drift || car.drift>.005 || car.crossing ||
     sim.world.blend!==city.blend ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
   if (dirty || active || wasActive || (!reduced && now-lastDraw >= 1000/24)) {
@@ -800,6 +800,10 @@ function bind() {
     }
     if (shortcut) return;
     if (event.isTrusted && !event.repeat) audio.unlock();
+    if (event.repeat && key==='Enter' && heldVisit) {
+      event.preventDefault();
+      return;
+    }
     setDevice('keyboard');
     if (inspect && (key==='Escape' || key==='KeyE')) {
       event.preventDefault();
@@ -849,10 +853,15 @@ function bind() {
       keys.add(key);
       canvas.focus({preventScroll:true,focusVisible:false});
     }
+    if (key==='Enter') heldVisit=true;
     actions[key]?.();
     wake();
   });
-  listen(window,'keyup',event => { keys.delete(event.code); });
+  let heldVisit=false;
+  listen(window,'keyup',event => {
+    if (event.code==='Enter') heldVisit=false;
+    keys.delete(event.code);
+  });
   for (const b of document.querySelectorAll('[data-key]')) {
     listen(b,'pointerdown',e => {
       e.preventDefault();
@@ -882,6 +891,7 @@ function bind() {
     });
   }
   function pause() {
+    heldVisit=false;
     if (video.hasAttribute('src')) video.pause();
     clearInput();
     if (!dialog.open) actions.KeyP();

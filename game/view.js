@@ -59,7 +59,7 @@ export function sightlines(objects) {
 }
 
 export function overview(canvas,camera,stops,buildings) {
-  const center=new T.Vector3(),ray=new T.Vector3(),point=new T.Vector3();
+  const center=new T.Vector3(),ray=new T.Vector3(),point=new T.Vector3(),orientation=new T.Quaternion();
   const pick=new T.Raycaster(), uv=new T.Vector2();
   let free=false, scale=1, desired=1;
   function zoom(delta) { desired=clamp(desired*Math.exp(delta*.0012),.74,3.8); }
@@ -79,10 +79,12 @@ export function overview(canvas,camera,stops,buildings) {
       camera.position.set(center.x+12*scale,center.y+20*scale,center.z+12*scale);
       camera.lookAt(center);
     } else if (scale!==1) {
+      orientation.copy(camera.quaternion);
       camera.position.sub(focus).multiplyScalar(scale).add(focus);
       if (scale>1) {
         camera.position.y+=(scale-1)*8;
         camera.lookAt(focus.x,focus.y+1.25,focus.z);
+        camera.quaternion.slerp(orientation,1-ease(scale,1,1.45));
       }
     }
     camera.updateMatrixWorld();
@@ -99,7 +101,7 @@ export function overview(canvas,camera,stops,buildings) {
     if (!stop) return;
     pick.far=distance-.1;
     const obscured=pick.intersectObjects(buildings,true).some(hit=>
-      !hit.object.material.transparent || hit.object.material.opacity>.5);
+      hit.object.material.depthWrite && hit.object.material.opacity>.5);
     if (!obscured) return stop;
   }
   function marker(stop) {

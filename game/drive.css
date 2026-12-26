@@ -188,6 +188,7 @@ kbd { font: inherit; color: var(--gold); }
 #charge { position:absolute; bottom:3px; left:15%; width:70%; height:3px; background:#ff61ad; transform-origin:left; }
 #nitro.empty { color:var(--mist); border-style:dashed; }
 #nitro.empty #charge { background:var(--gold); }
+#nitro.boosting { background:var(--cyan); color:var(--night); }
 #nitro.boosting #charge { background:var(--night); }
 body:not(.tactile) #touch button.held { background:var(--cyan); color:var(--night); }
 @media(max-width:65rem) {

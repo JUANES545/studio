@@ -117,10 +117,10 @@ export function lapTimer() {
       lap.running=true;
       lap.next=1;
     } else if (lap.running) {
-      if (from<trap && d>=trap && lap.landed) {
+      if (from<trap && d>=trap) {
         lap.speed=Math.round(car.speed*3.6);
-        lap.record=Math.max(lap.speed,lap.record);
       }
+      if (lap.landed && lap.speed>lap.record) lap.record=lap.speed;
       if (lap.next<gates.length && from<gates[lap.next] && d>=gates[lap.next]) lap.next++;
     }
   }
