@@ -1,12 +1,18 @@
 // Two straights joined by semicircular mountain passes. Distance increases clockwise.
 export const track = { id:'circuit', x:88, z:4 };
 export const cityExit = { id:'city', x:48, z:0 };
-export const radius = 33, straight = 72, halfWidth = 8;
+export const radius = 33, straight = 120, halfWidth = 8;
+export const gap={x:track.x+radius*2,approach:-51,ramp:-26,edge:-12,end:5,height:3};
+export const hoops=[-9,-3,3];
+export const pit=(x,z)=>Math.abs(x-gap.x)<=11 && z>=gap.edge && z<gap.end;
+export const incline=(x,z)=>Math.abs(x-gap.x)<=11 && z>=gap.ramp && z<gap.edge;
+export const slope=gap.height/(gap.edge-gap.ramp);
+export const launchGrid={id:'jump-grid',x:gap.x,z:gap.approach};
 const cx = track.x+radius, end = straight/2, arc = Math.PI*radius;
 const start = 10;
 export const length = 2*(arc+straight);
 export const gates = [0, end-start+arc/2, end-start+arc, length/2+end-start, length-arc/2-end-start];
-export const trap = length/2;
+export const trap = length/2+18;
 
 export function elevation(x) {
   const u = Math.min(1,Math.max(0,(x-track.x)/(2*radius)));
@@ -68,13 +74,14 @@ export function limitCircuit(car,previousX) {
 }
 
 export function lapTimer() {
-  const lap = { running:false, next:0, best:0, last:0, laps:0, speed:0, record:0, start:0, wrong:false };
+  const lap = { running:false, next:0, best:0, last:0, laps:0, speed:0, record:0, start:0, wrong:false, landed:false };
   let previous, reverse = 0;
   function reset() {
     previous = undefined;
     reverse = 0;
     lap.last = 0;
     lap.running = lap.wrong = false;
+    lap.landed=false;
     lap.next = lap.speed = 0;
   }
   function update(car,time) {
@@ -99,17 +106,18 @@ export function lapTimer() {
     } else if (!reverse) lap.wrong=false;
     if (delta<=0 || lap.wrong) return;
     if (from>d) {
-      if (lap.running && lap.next===gates.length) {
+      if (lap.running && lap.landed && lap.next===gates.length) {
         lap.last=time-lap.start;
         lap.best=lap.best ? Math.min(lap.best,lap.last) : lap.last;
         lap.laps++;
       } else lap.last=0;
       lap.start=time;
+      lap.landed=false;
       lap.speed=0;
       lap.running=true;
       lap.next=1;
     } else if (lap.running) {
-      if (from<trap && d>=trap) {
+      if (from<trap && d>=trap && lap.landed) {
         lap.speed=Math.round(car.speed*3.6);
         lap.record=Math.max(lap.speed,lap.record);
       }

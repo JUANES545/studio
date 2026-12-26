@@ -1,6 +1,6 @@
 import { simulation, trials, courtyard, padOffset } from './physics.js';
 import { sound } from './sound.js';
-import { track, cityExit, gates, pointAt } from './circuit.js';
+import { track, cityExit, gates, pointAt, launchGrid } from './circuit.js';
 import { controller, glyphs } from './controller.js';
 import { plaza, monument } from './plaza.js';
 
@@ -394,7 +394,7 @@ function lapHud() {
   const {car,lap}=sim;
   const racing=car.x>52;
   if (wasRacing!==racing) {
-    $('#map').setAttribute('viewBox',racing ? '35 -81 135 162' : '-70 -74 126 148');
+    $('#map').setAttribute('viewBox',racing ? '31 -103 140 206' : '-70 -74 126 148');
     $('#route').classList.toggle('racing',racing);
     $('#timing').hidden=!racing;
     next.style.display = racing ? '' : 'none';
@@ -518,7 +518,14 @@ function loop(now) {
   const reduced = motion.matches;
   const dt = Math.min(.1, (now-(last ?? now))/1000);
   last = now;
+  const falls=sim.flight.falls, rings=sim.flight.rings, landed=sim.flight.completed;
   sim.advance(dt,input);
+  if (sim.flight.falls!==falls) {
+    clearInput();
+    snap=dirty=true;
+    audio.cue(215,55,.45);
+  } else if (sim.flight.completed!==landed) audio.cue(530,1040,.22,1410);
+  else if (sim.flight.rings>rings) audio.cue(330+80*rings,680+110*rings,.14);
   const percent=Math.round(car.nitro*100);
   if (percent!==lastCharge || bolt.classList.contains('empty')!==Boolean(car.empty)) {
     lastCharge=percent;
@@ -721,6 +728,7 @@ function bind() {
   listen($('#bindings'),'click',event=>panel('shortcuts','Controls',null,event.currentTarget));
   listen($('#trials'),'click',event=>panel('courses','Map',null,event.currentTarget));
   listen($('#circuit'),'click',()=>park(track));
+  listen($('#sky-run'),'click',()=>park(launchGrid));
   listen($('#plaza'),'click',()=>park(plaza));
   listen($('#rebuild'),'click',()=>{sim.sign.reset();park(plaza);});
   listen($('#monument'),'click',()=>{park(monument);viewArt(true);});
@@ -957,7 +965,7 @@ export function telemetry() {
     letters:sim.sign.pieces.filter(b=>b.hit).length,
     lap:{running:sim.lap.running,next:sim.lap.next,laps:sim.lap.laps,best:sim.lap.best,wrong:sim.lap.wrong},
     hits: sim.bodies.filter(body => body.hit).length,
-    camera:city?.view.info,opacity:city?.visibility,
+    camera:city?.view.info,opacity:city?.visibility,flight:{rings:sim.flight.rings,falls:sim.flight.falls,completed:sim.flight.completed},
     calls: city?.info.render.calls, triangles: city?.info.render.triangles
   };
 }

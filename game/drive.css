@@ -100,7 +100,8 @@ dialog.map #folded-map { display:block; color:var(--cyan); }
 #context { font-size:.93rem; color:var(--mist); text-align:right; margin-left:auto; overflow-wrap:anywhere; }
 #context:empty, [data-input="touch"] #context { display:none; }
 #context:not(:empty) + #close { margin-left:0; }
-#courses { grid-template-columns:repeat(4,1fr); }
+#courses { grid-template-columns:repeat(5,1fr); }
+#courses #sky-run { grid-column:4; grid-row:1; }
 #courses > button { min-height:56px; padding:.5rem 0; }
 #courses > button svg { width:28px; height:28px; }
 #courses button:focus-visible { outline-offset:1px; }

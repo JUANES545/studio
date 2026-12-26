@@ -4,7 +4,7 @@ import { streets, plots } from './streets.js';
 import { trials, clamp, courtyard, blocks } from './physics.js';
 import { makeCourtyard } from './courtyard.js';
 import { coupe } from './coupe.js';
-import { mountainPass } from './pass.js';
+import { mountainPass, skyRun } from './pass.js';
 import { exhaust, weather, tireMarks } from './effects.js';
 import { square } from './square.js';
 import { inferno } from './inferno.js';
@@ -588,6 +588,7 @@ export function createCity(canvas, context, sim, stops) {
   const toys = sports(scene,sim.bodies);
   const vehicle = coupe(scene);
   const pass = mountainPass(scene);
+  const rings=skyRun(scene);
   const plazaView=square(scene,sim);
   const fade=sightlines([...buildings.map(group=>[group,6.6,10]),...palms.map(group=>[group,2,7]),
     [plazaView.art,6.2,6],...plazaView.group.children.map(letter=>[letter,1.2,1.6]),
@@ -657,6 +658,7 @@ export function createCity(canvas, context, sim, stops) {
     flames=trails(sim.car,sim.time,reduced || inspect,vehicle.classic);
     marks=rubber(sim.car,sim.time,reduced || inspect,vehicle.classic);
     celebrate(sim.goalAge,reduced);
+    rings(sim,reduced,intensity);
     fire(sim.world,t);
     gondolas.forEach((g,i) => {
       const phase = (t*3.2+i*42+11)%126;

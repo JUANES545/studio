@@ -1,4 +1,4 @@
-import { track, cityExit, elevation, grade, limitCircuit, lapTimer } from './circuit.js';
+import { track, cityExit, elevation, grade, limitCircuit, lapTimer, gap, hoops, pit, incline, slope, launchGrid } from './circuit.js';
 import { plaza, monument, cityBounds, signPhysics, ritual } from './plaza.js';
 
 export const trials = [
@@ -31,6 +31,8 @@ const tick = 1/90;
 const poseFields=['x','y','z','angle','pitch','roll','wheels','fold','steer'];
 
 export function ground(x, z) {
+  if (pit(x,z)) return -8;
+  if (incline(x,z)) return elevation(x)+(z-gap.ramp)*slope;
   if (x>track.x) return elevation(x);
   const run = ramp.z + 4 - z;
   return Math.abs(x - ramp.x) <= 4 && run >= 0 && run <= 7 ? run * .36 : 0;
@@ -48,13 +50,14 @@ function suspend(car,fx,fz,dt,ax,az) {
   let contact = 0;
   // The probe origin is 20 cm ahead of the midpoint between the two axles.
   for (const [side,forward] of supports) {
+    if (car.crossing && car.z<gap.end) break;
     const arm = forward+.2;
     const x = car.x+forward*fx-side*fz, z = car.z+forward*fz+side*fx;
     const height = ground(x,z);
     const distance = car.y + arm*Math.sin(car.pitch) + side*Math.sin(car.roll) - height;
     if (distance >= extension || !lift) continue;
     const speed = car.vy + arm*car.pitchRate + side*car.rollRate +
-      (x>track.x ? -car.vx*grade(x) : height ? car.vz*.36 : 0);
+      (x>track.x ? -car.vx*grade(x)-(incline(x,z)?car.vz*slope:0) : height ? car.vz*.36 : 0);
     const force = clamp(spring*(extension-distance)/reach - 1.3*speed,0,2*spring);
     if (!force) continue;
     up += force;
@@ -62,14 +65,14 @@ function suspend(car,fx,fz,dt,ax,az) {
     roll += side*force;
     contact++;
   }
-  const slope = floor && car.x<track.x ? Math.atan(.36) : 0;
+  const rampAngle = floor && car.x<track.x ? Math.atan(.36) : incline(car.x,car.z) ? -Math.atan(slope) : 0;
   const hill = Math.atan(grade(car.x));
   if (contact) {
     pitch+=4*surge*lift;
     roll+=3*sway*lift;
   } else if (!car.hover && car.y <= floor+.08) {
-    pitch += 52*(-fz*slope+fx*hill-car.pitch);
-    roll += 52*(-fx*slope-fz*hill-car.roll);
+    pitch += 52*(-fz*rampAngle+fx*hill-car.pitch);
+    roll += 52*(-fx*rampAngle-fz*hill-car.roll);
   } else {
     pitch -= 6*car.pitch;
     roll -= 6*car.roll;
@@ -82,7 +85,7 @@ function suspend(car,fx,fz,dt,ax,az) {
   car.y += car.vy*dt;
   if (car.y <= floor) {
     car.y = floor;
-    car.vy = car.x>track.x ? car.vx*grade(car.x) : Math.max(0,floor ? -car.vz*.36 : 0);
+    car.vy = car.x>track.x ? car.vx*grade(car.x)+(incline(car.x,car.z)?car.vz*slope:0) : Math.max(0,floor ? -car.vz*.36 : 0);
   }
   if (car.jumping && car.vy<=0 && (contact || car.y<=floor)) car.jumping=false;
   car.contact = contact;
@@ -114,6 +117,13 @@ export function simulation(stops) {
   let checkpoint;
   let time = 0;
   let accumulator = 0, reload = 0, refill=0, retries=0;
+  const flight={rings:0,falls:0,completed:0,landedAt:-Infinity,passed:new Float64Array(hoops.length)};
+  function clearFlight() {
+    car.crossing=false;
+    flight.rings=0;
+    flight.passed.fill(-Infinity);
+    flight.landedAt=-Infinity;
+  }
   car.nitro=1;
   function add(zone, x, z, radius) {
     const home = { x: zone.x + x, z: zone.z + z };
@@ -130,15 +140,17 @@ export function simulation(stops) {
     previous.spawn=-1;
     accumulator=0;
     checkpoint = zone;
+    clearFlight();
     world.leave();
     lap.reset();
     launch = false;
     lastGoal = -Infinity;
     Object.assign(car, {
       x: zone===monument ? monument.x+7.8 : zone?.x ?? 0,
-      z: zone===track || zone===cityExit || zone===plaza ? zone.z
+      z: zone===track || zone===cityExit || zone===plaza || zone===launchGrid ? zone.z
         : zone ? zone.z + (zone.goal ? padOffset : zone===courtyard ? 12 : zone===monument ? 4.8 : 1) : 10,
-      y: rideHeight, vy: 0, vx: 0, vz: 0, angle: zone===cityExit ? -Math.PI/2 : 0, steer: 0, roll: 0, pitch: 0,
+      y: rideHeight+(zone===launchGrid ? elevation(zone.x) : 0), vy: 0, vx: 0, vz: 0,
+      angle: zone===cityExit ? -Math.PI/2 : zone===launchGrid ? Math.PI : 0, steer: 0, roll: 0, pitch: 0,
       yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1, lift: 1,
       hover: true, brake: false, turbo: false, speed: 0, wheels: 0, wheelContact:false,
       spawn:(car.spawn??0)+1,drift:0,skid:0,jumping:false
@@ -167,10 +179,54 @@ export function simulation(stops) {
     for (const t of trials) if (Math.abs(car.x-t.x)<8 && Math.abs(car.z-t.z)<13.5) return t;
   }
   function jump() {
-    if (time<reload || car.jumping || !car.grounded) return;
+    if (time<reload || car.jumping || car.crossing || !car.grounded) return;
     car.vy+=12.2;
     car.jumping=true;
     reload=time+1.45;
+  }
+  function fall() {
+    const hover=car.hover;
+    clearFlight();
+    lap.reset();
+    flight.falls++;
+    Object.assign(car,{x:gap.x,z:gap.approach,y:elevation(gap.x)+(hover?rideHeight:0),
+      vx:0,vy:0,vz:0,angle:Math.PI,steer:0,pitch:0,roll:0,yawRate:0,pitchRate:0,rollRate:0,
+      turbo:false,brake:false,drift:0,skid:0,jumping:false,speed:0,spawn:car.spawn+1,
+      grounded:true,wheelContact:!hover,contact:hover?4:0,fold:+hover,lift:+hover});
+    reload=time;
+  }
+  function crossing(oldZ) {
+    if (Math.abs(car.x-gap.x)>10) return;
+    const deck=elevation(car.x);
+    if (oldZ<gap.edge && car.z>=gap.edge) {
+      clearFlight();
+      car.crossing=true;
+      if (!car.jumping && car.vz>0) {
+        car.vy=clamp(car.vz*.52,2,7.8);
+        car.y=Math.max(car.y,deck+gap.height);
+      }
+    }
+    if (pit(car.x,car.z) && !car.crossing) car.crossing=true;
+    if (!car.crossing) return;
+    if (car.y<deck-.1 || car.z<gap.edge || (oldZ<gap.end && car.z>=gap.end && car.y<deck)) {
+      fall();
+      return;
+    }
+    const z=hoops[flight.rings];
+    if (oldZ<z && car.z>=z && Math.hypot(car.x-gap.x,car.y+1-14)<4.55) {
+      flight.passed[flight.rings++]=time;
+    }
+    if (oldZ<gap.end && car.z>=gap.end) {
+      lap.landed=flight.rings===hoops.length;
+      if (!lap.landed) lap.reset();
+    }
+    if (car.z>=gap.end && car.vy<=0 && car.y-deck<=(car.hover?2.1:.15)) {
+      car.crossing=false;
+      if (flight.rings===hoops.length) {
+        flight.completed++;
+        flight.landedAt=time;
+      }
+    }
   }
   function interaction() {
     const zone=nearby();
@@ -343,6 +399,7 @@ export function simulation(stops) {
     car.x += car.vx * dt;
     car.z += car.vz * dt;
     collide(previousX,previousZ);
+    crossing(previousZ);
     suspend(car,fx,fz,dt,(car.vx-vx)/dt,(car.vz-vz)/dt);
     const slip=Math.abs(car.vz*fx-car.vx*fz-1.75*car.yawRate);
     car.skid=car.wheelContact ? clamp((slip-1.3)/4,0,1) : 0;
@@ -378,7 +435,7 @@ export function simulation(stops) {
     for (const key of poseFields) presented[key]=previous[key]+(car[key]-previous[key])*u;
     return presented;
   }
-  return { car, bodies, walls, won, lap, park, nearby, interaction, retry, jump, advance, pose, sign, world,
+  return { car, bodies, walls, won, lap, flight, park, nearby, interaction, retry, jump, advance, pose, sign, world,
     get retries(){return retries;},
     recover: () => park(car.x>52 ? track : checkpoint===track ? cityExit : checkpoint),
     get goals() { return goals; }, get goalAge() { return time-lastGoal; },

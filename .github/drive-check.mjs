@@ -385,7 +385,7 @@ async function circuitChecks() {
       sim.advance(.1,{gas:0,turn:0});
       let high=0, drift=0;
       // Aim ten metres ahead. Only steer and accelerate; never set the pose.
-      for (let i=0;i<60*65 && lap.laps<2;i++) {
+      for (let i=0;i<60*90 && lap.laps<2;i++) {
         const target=pointAt(distanceAt(car.x,car.z)+10);
         const error=Math.atan2(target.x-car.x,car.z-target.z)-car.angle;
         const correction=Math.atan2(Math.sin(error),Math.cos(error))-.22*car.yawRate;
@@ -393,7 +393,7 @@ async function circuitChecks() {
         high=Math.max(high,car.y);
         drift=Math.max(drift,Math.abs(offsetAt(car.x,car.z)));
       }
-      const run={hover,laps:lap.laps,best:lap.best,last:lap.last,trap:lap.record,high,drift};
+      const run={hover,laps:lap.laps,best:lap.best,last:lap.last,trap:lap.record,high,drift,falls:sim.flight.falls,completed:sim.flight.completed};
       sim.recover();
       run.reset=!lap.running && lap.best===run.best && car.x===track.x && car.z===track.z;
       runs.push(run);
@@ -423,6 +423,7 @@ async function circuitChecks() {
   metrics.circuit=result;
   for (const lap of result.runs) {
     assert.equal(lap.laps,2);
+    assert(lap.completed>=2 && !lap.falls);
     assert(lap.best>10 && lap.best<=lap.last && lap.trap>30 && lap.high>=8 && lap.drift<=8.01 && lap.reset);
   }
   assert(result.reverse && result.begun && result.skipped && result.shortcut);
@@ -533,7 +534,7 @@ async function displayChecks() {
   assert.equal((await page.locator('#close').innerText()).trim(),'Esc');
   assert(await page.locator('#courses button').evaluateAll(nodes=>nodes.every(node=>
     node.title && node.getAttribute('aria-label').startsWith(node.title) && node.querySelector('svg'))));
-  assert.equal(await page.locator('#courses button:visible').count(),10);
+  assert.equal(await page.locator('#courses button:visible').count(),11);
   await access('map');
   await press('Tab');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'city-return');
@@ -1304,6 +1305,7 @@ async function menus() {
   await move('Tab','city-return');
   await move('ArrowRight','circuit');
   await move('ArrowRight','plaza');
+  await move('ArrowRight','sky-run');
   await move('ArrowRight','monument');
   await move('ArrowDown','rebuild');
   await move('ArrowLeft','courtyard');
@@ -1368,7 +1370,7 @@ async function menus() {
     await tap(0,'close');
     await tap(13,'monument');
     await setPad(-1,-.95,0);
-    await focused('plaza');
+    await focused('sky-run');
     await wait(()=>document.activeElement.id==='city-return');
     await setPad();
     await tap(15,'circuit');
@@ -1912,6 +1914,7 @@ async function cameraChecks() {
   assert((await state()).camera.free);
   await drag(-355,217);
   await drag(-355,217);
+  await drag(-290,183);
   await wait(()=>window.readDrive().camera.x>90);
   await shot('remote-circuit');
   assert(!(await state()).lap.running);
@@ -1933,6 +1936,66 @@ async function cameraChecks() {
   await page.keyboard.down('c');
   await wait(()=>!window.readDrive().camera.free);
   await page.keyboard.up('c');
+  await page.close();
+}
+
+async function jumpSector() {
+  await open(1080,675);
+  await circuitChecks();
+  const cases=await page.evaluate(async()=>{
+    const {simulation,courtyard}=await import('./physics.js');
+    const {launchGrid,gap}=await import('./circuit.js');
+    const reports=[];
+    for (const hell of [false,true]) for (const hover of [false,true]) for (const speed of [.3,.8,1]) {
+      const sim=simulation([]), c=sim.car;
+      const drive=(n,gas=0)=>{for(let i=0;i<n;i++) sim.advance(1/90,{gas,turn:0,turbo:gas===1});};
+      if (hell) {
+        sim.park(courtyard);c.z=courtyard.z;
+        drive(800);
+      }
+      sim.park(launchGrid);c.hover=hover;
+      drive(130);
+      for (let i=0;i<1100 && !sim.flight.falls && !sim.flight.completed;i++) drive(1,speed);
+      const {falls,completed,rings}=sim.flight;
+      const report={hover,hell,speed,falls,completed,rings,x:c.x,z:c.z,vy:c.vy,mode:c.hover,active:sim.world.active};
+      if (falls) drive(400);
+      report.safe=sim.flight.falls===falls && !sim.lap.laps && !sim.lap.best && !sim.lap.record &&
+        (!falls || (c.x===gap.x && c.z===gap.approach && c.angle===Math.PI));
+      reports.push(report);
+    }
+    return reports;
+  });
+  console.log('Jump sector',JSON.stringify(cases));
+  metrics.sector=cases;
+  for (const c of cases) {
+    assert(c.safe && c.active===c.hell && c.mode===c.hover);
+    assert(c.speed===.3 ? c.falls===1 && !c.completed : c.completed===1 && c.rings===3 && !c.falls,JSON.stringify(c));
+  }
+  for (const model of ['gt','classic']) {
+    if (model==='classic') {
+      await press('p');
+      await click('#classic');
+      await page.locator('#classic[aria-pressed="true"]').waitFor();
+      await press('Escape');
+    }
+    for (const mode of ['hover','road']) {
+      await press('m');
+      await click('#sky-run');
+      if (mode==='road') {
+        await press('h');
+        await wait(()=>window.readDrive().wheelContact);
+      }
+      const {flight}=await state();
+      await shot(`${model}-${mode}-grid`);
+      await page.keyboard.down('w');
+      await wait(()=>window.readDrive().crossing && window.readDrive().flight.rings>=1);
+      await shot(`${model}-${mode}-rings`);
+      await page.waitForFunction(n=>window.readDrive().flight.completed>n,flight.completed);
+      await page.keyboard.up('w');
+      await shot(`${model}-${mode}-landed`);
+      assert.equal((await state()).flight.falls,flight.falls);
+    }
+  }
   await page.close();
 }
 
@@ -2039,6 +2102,7 @@ async function stormChecks() {
 }
 
 try {
+  if (!suite || suite==='sector') await jumpSector();
   if (!suite || suite==='camera') await cameraChecks();
   if (!suite || suite==='storm') await stormChecks();
   if (!suite || suite==='zones') await zoneChecks();
