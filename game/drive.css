@@ -353,10 +353,10 @@ body.tactile {
   border: 2px solid var(--accent);
   box-shadow: 0 0 10px #00b4ff36, inset 0 0 14px #0a95ff4d;
 }
-.tactile #hud :is(#hover,[data-key="KeyF"]) { right: calc(var(--right) + var(--key) + 8px); }
-.tactile #hud :is(#hover,[data-key="Space"]) { bottom: calc(var(--bottom) + var(--high) + 8px); }
+.tactile #hud :is(#hover,[data-key="Space"]) { right: calc(var(--right) + var(--key) + 8px); }
+.tactile #hud :is(#hover,[data-key="KeyC"]) { bottom: calc(var(--bottom) + var(--high) + 8px); }
 .tactile #hud #touch #nitro { --accent: #ff429e; }
-.tactile #hud #touch [data-key="Space"] { --accent:var(--gold); }
+.tactile #hud #touch [data-key="KeyC"] { --accent:var(--gold); }
 .tactile #hud #touch #nitro.empty { border-style:dashed; --accent:var(--mist); }
 .tactile #hud :is(#hover[aria-pressed="true"],[data-key].held) {
   color: var(--night);
@@ -379,10 +379,11 @@ body:not(.tactile.road) :is([data-key="Brake"],[data-key="Gas"]) { display:none;
 .tactile.road #hud #touch [data-key="Gas"] { --accent:#55ffbe; color:var(--accent); }
 .tactile.road #hud #touch [data-key="Brake"] { --accent:#ff766e; color:var(--accent); right:calc(var(--right) + var(--key) + 8px); }
 .tactile.road #hud #touch [data-key].held { color:var(--night); }
-.tactile.road #hud #touch :is([data-key="KeyF"],[data-key="ShiftLeft"]) {
+.tactile.road #hud #touch :is([data-key="Space"],[data-key="ShiftLeft"]) {
   bottom:calc(var(--bottom) + var(--high) + 8px);
 }
-.tactile.road #hud :is(#hover,[data-key="Space"]) { bottom:calc(var(--bottom) + var(--high)*2 + 16px); }
+.tactile.road #hud :is(#hover,[data-key="KeyC"]) { bottom:calc(var(--bottom) + var(--high)*2 + 16px); }
+#city.dragging { cursor:grabbing; }
 @media (max-height: 400px) {
   body.tactile { --edge: 9px; --stick: 104px; --key: 66px; --high: 46px; }
   .tactile.road #stick { width:min(28vw,186px); bottom:var(--bottom); }

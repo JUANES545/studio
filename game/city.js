@@ -7,9 +7,9 @@ import { coupe } from './coupe.js';
 import { mountainPass } from './pass.js';
 import { exhaust, weather, tireMarks } from './effects.js';
 import { square } from './square.js';
-import { signZ } from './plaza.js';
 import { inferno } from './inferno.js';
 import { hologram } from './zone.js';
+import { overview, sightlines } from './view.js';
 
 const navy = 0x142444, ink = 0x0b1028, aqua = 0x25faff, sun = 0xffc345, cream = 0xffedc5;
 const pi = Math.PI;
@@ -584,11 +584,15 @@ export function createCity(canvas, context, sim, stops) {
   const gondolas = valley(scene,random);
   const buildings = [...stops,...blocks].map((s,i) => landmark(s,sim.walls[i],scene));
   const palms = gardens(scene,random,sim.walls);
-  const scenery = [...buildings,...palms];
-  let previousX, previousZ, previousDistance;
+  const view=overview(canvas,camera,stops,buildings);
   const toys = sports(scene,sim.bodies);
   const vehicle = coupe(scene);
   const pass = mountainPass(scene);
+  const plazaView=square(scene,sim);
+  const fade=sightlines([...buildings.map(group=>[group,6.6,10]),...palms.map(group=>[group,2,7]),
+    [plazaView.art,6.2,6],...plazaView.group.children.map(letter=>[letter,1.2,1.6]),
+    ...pass.children.filter(item=>item.material?.map && item.position.y>0).map(item=>[item,4,1])]);
+  const anchor=new T.Vector3();
   const rain = weather(scene), trails = exhaust(scene);
   const rubber=tireMarks(scene);
   let flames=0,marks=0;
@@ -596,7 +600,6 @@ export function createCity(canvas, context, sim, stops) {
   const bird = hummingbird(scene);
   const fire = makeCourtyard(scene,random);
   const cue=hologram(scene);
-  const plazaView=square(scene,sim);
   let hell, blend=0;
   const nightKey=key.color.clone(), nightRim=rim.color.clone();
   const hotKey=new T.Color(0xff8449),hotRim=new T.Color(0xff1f29);
@@ -638,29 +641,21 @@ export function createCity(canvas, context, sim, stops) {
   }
   resize();
   function render(dt, reduced, snap, raining, inspect=false) {
-    const car = sim.car;
+    const car = snap || reduced ? sim.car : sim.pose();
+    const subject=view.free ? view.center : car;
     const t = reduced ? 0 : sim.time;
     blend=sim.world.blend;
     const intensity=inspect ? 0 : blend;
     if (intensity>0 && !hell) hell=inferno(scene,stops);
-    hell?.update(car,intensity,t,inspect,camera.aspect);
+    hell?.update(subject,intensity,t,inspect,camera.aspect);
     ambient.intensity=inspect ? .89 : .36;
     key.color.copy(nightKey).lerp(hotKey,intensity);
     key.intensity=inspect ? .96 : .56+intensity*.44;
     rim.color.copy(nightRim).lerp(hotRim,intensity);
     vehicle.move(car,t,reduced,inspect);
-    rain(car,t,raining && !reduced && !inspect,camera.aspect<1);
-    flames=trails(car,sim.time,reduced || inspect,vehicle.classic);
-    marks=rubber(car,sim.time,reduced || inspect,vehicle.classic);
-    pass.visible=car.x>24;
-    if (pass.visible) {
-      for (const part of pass.children) {
-        if (part.material.map) {
-          const x=part.position.x-car.x,z=part.position.z-car.z;
-          part.visible=x+z<0 || Math.abs(x-z)>8 || x+z>48;
-        }
-      }
-    }
+    rain(subject,t,raining && !reduced && !inspect,camera.aspect<1);
+    flames=trails(sim.car,sim.time,reduced || inspect,vehicle.classic);
+    marks=rubber(sim.car,sim.time,reduced || inspect,vehicle.classic);
     celebrate(sim.goalAge,reduced);
     fire(sim.world,t);
     gondolas.forEach((g,i) => {
@@ -698,23 +693,16 @@ export function createCity(canvas, context, sim, stops) {
     const aim = portrait ? 1.5 : 1.74;
     const arrival=portrait ? 0 : Math.max(0,1-Math.hypot(car.x,car.z-10)/9)*parked;
     camera.lookAt(focus.x-1.77*arrival,focus.y+aim*parked*dist,focus.z-1.5+1.38*arrival);
-    if (car.x!==previousX || car.z!==previousZ || dist!==previousDistance) {
-      // Cut away only foreground roofs and palms crossing the sightline to the coupe.
-      const facingSquare=Math.abs(car.x)<16.5 && car.z>=signZ-6 && car.z<39;
-      for (let i=0;i<scenery.length;i++) {
-        const group=scenery[i];
-        const x=group.position.x-car.x, z=group.position.z-car.z;
-        group.visible=car.x<105 && !(facingSquare && group.position.z>signZ+8) &&
-          (x+z<0 || Math.abs(x-.92*z)>(i<buildings.length ? 11 : 4) || x+z>23*dist);
-      }
-      previousX=car.x; previousZ=car.z; previousDistance=dist;
-    }
-    plazaView(camera,car,inspect);
-    cue.show(inspect ? null : sim.interaction(),car,camera,t,reduced);
-    toys(camera,car.x<65);
+    plazaView.update(camera,subject,inspect,view.free);
+    if (!inspect) view.apply(focus,dt,reduced);
+    anchor.set(subject.x,inspect ? 20 : subject.y+.9,subject.z);
+    fade.update(camera,anchor,dt,reduced || snap);
+    cue.show(inspect || view.free ? null : sim.interaction(),subject,camera,t,reduced);
+    toys(camera,true);
     renderer.render(scene,camera);
   }
   function dispose() {
+    fade.dispose();
     hell?.dispose();
     const resources = new Set([scene.background]);
     scene.traverse(o => {
@@ -729,6 +717,7 @@ export function createCity(canvas, context, sim, stops) {
     renderer.dispose();
   }
   return { render, resize, dispose, heading, project, onCircle, circlePoint, selectClassic:vehicle.selectClassic, info:renderer.info,
-    get blend(){return blend;},
+    view,pan:(dx,dy)=>view.pan(dx,dy,focus),get changing(){return view.changing || fade.changing;},
+    get visibility(){return fade.alpha;},get blend(){return blend;},
     get marks(){return marks;},get flames(){return flames;} };
 }

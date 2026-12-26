@@ -28,6 +28,7 @@ const reach = 2;
 export const rideHeight = reach*(1-gravity/(4*spring));
 const supports = [[-.847,1.21],[.847,1.21],[-.847,-1.61],[.847,-1.61]];
 const tick = 1/90;
+const poseFields=['x','y','z','angle','pitch','roll','wheels','fold','steer'];
 
 export function ground(x, z) {
   if (x>track.x) return elevation(x);
@@ -102,6 +103,7 @@ function suspend(car,fx,fz,dt,ax,az) {
 
 export function simulation(stops) {
   const car = {};
+  const previous={}, presented={};
   const lap = lapTimer();
   const sign=signPhysics(), world=ritual(courtyard);
   let goals = 0, lastGoal = -Infinity;
@@ -125,6 +127,8 @@ export function simulation(stops) {
     for (let col = -1; col <= 1; col++) add(trials[3], col * 2.5, 3 - row * 3, .94);
   }
   function park(zone) {
+    previous.spawn=-1;
+    accumulator=0;
     checkpoint = zone;
     world.leave();
     lap.reset();
@@ -361,11 +365,20 @@ export function simulation(stops) {
   function advance(elapsed,input) {
     accumulator += Math.min(.1,elapsed);
     while (accumulator+1e-10 >= tick) {
+      previous.spawn=car.spawn;
+      for (const key of poseFields) previous[key]=car[key];
       step(tick,input);
       accumulator -= tick;
     }
   }
-  return { car, bodies, walls, won, lap, park, nearby, interaction, retry, jump, advance, sign, world,
+  function pose() {
+    if (previous.spawn!==car.spawn) return car;
+    Object.assign(presented,car);
+    const u=clamp(accumulator/tick,0,1);
+    for (const key of poseFields) presented[key]=previous[key]+(car[key]-previous[key])*u;
+    return presented;
+  }
+  return { car, bodies, walls, won, lap, park, nearby, interaction, retry, jump, advance, pose, sign, world,
     get retries(){return retries;},
     recover: () => park(car.x>52 ? track : checkpoint===track ? cityExit : checkpoint),
     get goals() { return goals; }, get goalAge() { return time-lastGoal; },

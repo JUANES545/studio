@@ -35,7 +35,7 @@ const keys = new Set(), pointers = new Map();
 const controls = new AbortController();
 const listen = (target, type, fn, capture=false) => target.addEventListener(type, fn, { signal: controls.signal, capture });
 let shiftReady=0;
-const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','ShiftLeft','ShiftRight','Space'];
+const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyC','ShiftLeft','ShiftRight','Space'];
 function down(a,b) {
   if (keys.has(a) || (b && keys.has(b))) return true;
   for (const value of pointers.values()) if (value===a || value===b) return true;
@@ -135,8 +135,22 @@ function clearManual() {
   for (const button of document.querySelectorAll('.held')) button.classList.remove('held');
 }
 
-function clearInput() {
+function endDrag() {
+  if (tap && canvas.hasPointerCapture(tap.id)) canvas.releasePointerCapture(tap.id);
+  canvas.classList.remove('dragging');
   tap=null;
+}
+
+function follow() {
+  if (!city.view.free && !tap) return;
+  endDrag();
+  city.view.follow();
+  dirty=snap=true;
+  wake();
+}
+
+function clearInput() {
+  endDrag();
   clearManual();
   padReader.clear();
   input.absolute=false;
@@ -221,6 +235,7 @@ function resume() {
 }
 
 function park(zone) {
+  follow();
   viewArt(false);
   sim.park(zone);
   syncMode();
@@ -255,6 +270,7 @@ function restoreNight() {
 }
 
 function interact() {
+  if (city.view.free) return;
   const zone = sim.interaction();
   if (!zone) return;
   if (zone===monument) viewArt(!inspect);
@@ -272,6 +288,7 @@ function syncMode() {
 }
 
 function toggle() {
+  follow();
   clearInput();
   sim.car.hover = !sim.car.hover;
   audio.cue(sim.car.hover ? 120 : 440,sim.car.hover ? 440 : 120,.32);
@@ -291,8 +308,8 @@ function changeRain() {
 const actions = {
   KeyP: () => panel('help','Paused'), Escape: () => panel('help','Paused'),
   KeyM: () => panel('courses','Map'),
-  Enter: interact, KeyE: interact, KeyH: toggle, KeyV:changeRain, KeyF: () => sim.jump(),
-  KeyR: () => { clearInput(); sim.recover(); syncMode(); snap = dirty = true; wake(); }
+  Enter: interact, KeyE: interact, KeyH: toggle, KeyV:changeRain, Space: () => sim.jump(),
+  KeyR: () => { follow(); clearInput(); sim.recover(); syncMode(); snap = dirty = true; wake(); }
 };
 
 const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
@@ -353,7 +370,7 @@ function padAction(mask) {
     }
   } else {
     if (pressed(0)) interact();
-    else if (pressed(2)) sim.jump();
+    else if (pressed(2)) { follow(); sim.jump(); }
     else if (pressed(3)) toggle();
     else if (pressed(8)) actions.KeyR();
     else if (pressed(10)) changeRain();
@@ -429,7 +446,7 @@ function hud() {
     carMarker.setAttribute('transform',`translate(${x/10} ${z/10}) rotate(${angle})`);
     markerX=x; markerZ=z; markerAngle=angle;
   }
-  const zone=inspect ? null : sim.interaction();
+  const zone=inspect || city.view.free ? null : sim.interaction();
   if (lastZone===zone && lastScore===won.size && !dirty) return;
   if (!scored && lastScore >= 0 && won.size > lastScore) audio.cue(440,880,.36);
   else if (zone && zone!==lastZone) audio.cue(260,390);
@@ -475,7 +492,11 @@ function loop(now) {
   input.analog=device!=='keyboard';
   input.absolute=car.hover && input.analog && (magnitude>0 || (!trigger && input.absolute));
   input.turbo=down('ShiftLeft','ShiftRight') || (padActive && pad?.turbo) || false;
-  input.drift=down('Space') || (padActive && pad?.drift) || false;
+  input.drift=down('KeyC') || (padActive && pad?.drift) || false;
+  if ((city.view.free || tap?.drag) && (magnitude || trigger || input.turbo || input.drift)) {
+    follow();
+    city.render(0,motion.matches,true,raining && !sim.world.active);
+  }
   if (input.absolute) {
     if (magnitude) input.heading=city.heading(x,up);
     input.gas=magnitude*(1+Math.min(0,trigger));
@@ -520,7 +541,7 @@ function loop(now) {
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
     Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
     sim.goalAge<1.55 || !goal.hidden || sim.lap.running || sim.world.changing ||
-    sim.sign.moving ||
+    sim.sign.moving || city.changing || tap?.drag || input.drift || car.drift>.005 ||
     sim.world.blend!==city.blend ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
   if (dirty || active || wasActive || (!reduced && now-lastDraw >= 1000/24)) {
@@ -613,7 +634,7 @@ function bind() {
   for (const name of ['selectstart','dragstart','contextmenu']) listen(document,name,blockControlGesture);
   listen(document,'pointerdown',event=>{
     if (event.isTrusted && event.pointerType==='mouse') audio.unlock();
-    tap=null;
+    endDrag();
     setDevice(event.pointerType==='touch' ? 'touch' : 'keyboard');
   },true);
   listen(document,'pointerup',event=>{ if (event.isTrusted) audio.unlock(); },true);
@@ -654,22 +675,48 @@ function bind() {
   listen(video,'error',()=>{
     if (video.error && video.hasAttribute('src')) unavailable();
   });
-  listen(canvas,'pointerdown',event=>{
+  function pick(event) {
+    const {clientX:x,clientY:y}=event;
     const stop=sim.interaction();
-    tap=!inspect && event.button===0 && event.isPrimary && stop &&
-      city.onCircle(stop,event.clientX,event.clientY) ? {stop,id:event.pointerId,x:event.clientX,y:event.clientY} : null;
+    if (!city.view.free && stop && city.onCircle(stop,x,y)) return stop;
+    if (event.pointerType==='mouse') return city.view.projectAt(x,y);
+  }
+  listen(canvas,'wheel',event=>{
+    if (inspect || dialog.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    city.view.zoom(event.deltaY*(event.deltaMode===1 ? 16 : event.deltaMode===2 ? canvas.clientHeight : 1));
+    dirty=true;
+    wake();
+  });
+  listen(canvas,'pointerdown',event=>{
+    if (inspect || dialog.open || event.button!==0 || !event.isPrimary || event.ctrlKey || event.metaKey) return;
+    tap={stop:pick(event),id:event.pointerId,x:event.clientX,y:event.clientY,drag:false};
+    canvas.setPointerCapture(tap.id);
   });
   listen(canvas,'pointermove',event=>{
-    if (tap?.id===event.pointerId && Math.hypot(event.clientX-tap.x,event.clientY-tap.y)>=12) tap=null;
+    if (tap?.id!==event.pointerId) return;
+    const dx=event.clientX-tap.x, dy=event.clientY-tap.y;
+    if (!tap.drag && Math.hypot(dx,dy)<8) return;
+    if (event.pointerType!=='mouse') return endDrag();
+    tap.drag=true;
+    tap.x=event.clientX;
+    tap.y=event.clientY;
+    canvas.classList.add('dragging');
+    city.pan(dx,dy);
+    dirty=true;
+    wake();
   });
-  listen(canvas,'pointerleave',()=>{ tap=null; });
-  listen(canvas,'pointercancel',()=>{ tap=null; });
+  for (const name of ['lostpointercapture','pointercancel']) listen(canvas,name,event=>{
+    if (tap?.id===event.pointerId) endDrag();
+  });
   listen(canvas,'pointerup',event=>{
     const start=tap;
-    tap=null;
-    if (start?.id===event.pointerId && start.stop===sim.interaction() &&
-        Math.hypot(event.clientX-start.x,event.clientY-start.y)<12 &&
-        city.onCircle(start.stop,event.clientX,event.clientY)) interact();
+    if (start?.id!==event.pointerId) return;
+    endDrag();
+    if (!start.stop || start.drag || Math.hypot(event.clientX-start.x,event.clientY-start.y)>=8 ||
+        start.stop!==pick(event)) return;
+    if (stops.includes(start.stop)) panel('presentation','',start.stop);
+    else interact();
   });
   listen($('#bindings'),'click',event=>panel('shortcuts','Controls',null,event.currentTarget));
   listen($('#trials'),'click',event=>panel('courses','Map',null,event.currentTarget));
@@ -788,6 +835,7 @@ function bind() {
     event.preventDefault();
     if (event.repeat) return;
     if (driveKeys.includes(key)) {
+      follow();
       keys.add(key);
       canvas.focus({preventScroll:true,focusVisible:false});
     }
@@ -801,7 +849,8 @@ function bind() {
       b.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId,b.dataset.key);
       b.classList.add('held');
-      if (b.dataset.key === 'KeyF') sim.jump();
+      follow();
+      if (b.dataset.key === 'Space') sim.jump();
       wake();
     });
     const release = e => {
@@ -812,7 +861,8 @@ function bind() {
     listen(b,'contextmenu',e => e.preventDefault());
     listen(b,'click',e => {
       if (e.detail !== 0) return;
-      if (b.dataset.key === 'KeyF') sim.jump();
+      follow();
+      if (b.dataset.key === 'Space') sim.jump();
       else {
         const key=b.dataset.key;
         keys.add(key);
@@ -838,7 +888,7 @@ function bind() {
   });
   let landscape = innerWidth>innerHeight;
   function resize() {
-    tap=null;
+    endDrag();
     const next = innerWidth>innerHeight;
     if (touch && next!==landscape) clearInput();
     landscape = next;
@@ -907,6 +957,7 @@ export function telemetry() {
     letters:sim.sign.pieces.filter(b=>b.hit).length,
     lap:{running:sim.lap.running,next:sim.lap.next,laps:sim.lap.laps,best:sim.lap.best,wrong:sim.lap.wrong},
     hits: sim.bodies.filter(body => body.hit).length,
+    camera:city?.view.info,opacity:city?.visibility,
     calls: city?.info.render.calls, triangles: city?.info.render.triangles
   };
 }

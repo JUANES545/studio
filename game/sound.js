@@ -45,7 +45,10 @@ export function sound(button) {
   function sync() {
     if (!context) return;
     const play = enabled && !paused && !document.hidden;
-    (play ? context.resume() : context.suspend()).catch(fail);
+    const source=context;
+    (play ? source.resume() : source.suspend()).catch(error=>{
+      if (source===context) fail(error);
+    });
   }
   function cue(from,to,length=.18,finish=0) {
     if (!enabled || paused || !context || document.hidden) return;
