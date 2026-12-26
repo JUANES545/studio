@@ -7,18 +7,20 @@ import { pointAt, length, gap } from './circuit.js';
 function underworld(parent,rock) {
   const basalt=model(),magma=model(),bones=model(),boat=model();
   const ivory=0xffdaa3,coal=0x251126;
-  const x=-62,z=-91;
-  basalt.tube(0x411327,x,17,z,7,36,42,12);
-  magma.tube(0xff7805,x,38,z,7.1,7.5,1,12);
+  const x=-69,z=-103;
+  basalt.tube(0x411327,x,11,z,5,29,30,12);
+  magma.tube(0xff7805,x,26,z,5.1,5.5,1,12);
   for (let i=0;i<11;i++) {
     const a=i*.57;
     for (let j=0;j<9;j++) {
-      const r=7.2+2.95*j,theta=a+.048*Math.sin(i+j);
-      magma.shape(rock,j%3 ? 0xff3b08 : 0xffb509,x+r*Math.sin(theta),37-j*4.25,z+r*Math.cos(theta),1.1,3.7,1.6,-.6,theta);
+      const r=5.45+2.42*j,theta=a+.048*Math.sin(i+j);
+      magma.shape(rock,j%3 ? 0xff3b08 : 0xffb509,x+r*Math.sin(theta),25.8-j*3.1,z+r*Math.cos(theta),.84,2.85,1.2,-.6,theta);
     }
   }
-  for (let i=0;i<20;i++) magma.shape(rock,i%2?0xff6210:0xffb516,x+Math.sin(i*7)*7,39+i%8,z+Math.cos(i*9)*5,.53,.92,.53);
-  basalt.mesh(parent);
+  for (let i=0;i<20;i++) magma.shape(rock,i%2?0xff6210:0xffb516,x+Math.sin(i*7)*5,27+i%7,z+Math.cos(i*9)*4,.39,.69,.39);
+  const cone=basalt.mesh(parent,true);
+  cone.material=cone.material.clone();
+  cone.material.fog=false;
   const lava=magma.mesh(parent,true);
   lava.material=lava.material.clone();
   lava.material.fog=false;

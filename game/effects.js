@@ -90,29 +90,38 @@ export function storm() {
 }
 
 export function lightning(scene) {
-  const fork=[];
-  function branch(x,y,z,length,depth) {
-    for(let j=0;j<length;j++) {
-      fork.push(x,y,z);
-      x+=Math.sin(j*37+depth)*3.2;
-      z+=Math.cos(j*7+depth)*2.3;
-      y-=2.2;
-      fork.push(x,y,z);
-      if (depth && j%6===3) branch(x,y,z,5,0);
+  const forks=texture(512,512,ctx=>{
+    ctx.lineJoin='round';
+    for (const [width,blur] of [[16,45],[8,18],[4,4]]) {
+      ctx.lineWidth=width;
+      ctx.shadowBlur=blur;
+      ctx.shadowColor=ctx.strokeStyle='#fff';
+      ctx.beginPath();
+      ctx.moveTo(328,0);
+      for (const [x,y] of [[290,61],[298,69],[196,153],[231,149],[137,256],[187,240],[98,367],[123,361],[51,505]]) ctx.lineTo(x,y);
+      ctx.stroke();
+      ctx.lineWidth=width*.43;
+      ctx.beginPath();
+      ctx.moveTo(252,108);ctx.lineTo(336,129);ctx.lineTo(324,153);ctx.lineTo(409,216);ctx.lineTo(431,283);
+      ctx.moveTo(207,144);ctx.lineTo(159,113);ctx.lineTo(84,142);ctx.lineTo(63,188);
+      ctx.moveTo(167,272);ctx.lineTo(251,299);ctx.lineTo(266,345);ctx.lineTo(332,384);
+      ctx.stroke();
     }
-  }
-  branch(0,0,0,18,1);
-  const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(fork,3));
-  const bolt=new T.LineSegments(geo,new T.LineBasicMaterial({transparent:true,depthWrite:false,fog:false}));
+  });
+  const bolt=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    map:forks,transparent:true,depthWrite:false,fog:false,side:T.DoubleSide
+  }));
   scene.add(bolt);
-  return (weather,hell,subject,inspect)=>{
-    bolt.visible=!inspect && weather.bolt>0;
+  return (weather,hell,camera,inspect)=>{
+    bolt.visible=!inspect && weather.bolt>0 && camera.matrixWorld.elements[9]<.55;
     if (!bolt.visible) return;
-    const side=weather.strikes%2 ? 18 : -16;
-    bolt.position.set(subject.x-62+side,subject.y+45,subject.z-65-side);
-    bolt.material.opacity=weather.bolt*.9;
-    bolt.material.color.setHex(hell ? 0xff321c : 0xc2e8ff);
+    const height=2*76*Math.tan(camera.fov*Math.PI/360);
+    const x=camera.aspect<1 ? -.25 : -.33;
+    bolt.position.set(x*height*camera.aspect/2,.41*height,-76).applyQuaternion(camera.quaternion).add(camera.position);
+    bolt.scale.setScalar(height*.245);
+    bolt.quaternion.copy(camera.quaternion);
+    bolt.material.opacity=weather.bolt;
+    bolt.material.color.setHex(hell ? 0xff1805 : 0xe0fbff);
   };
 }
 

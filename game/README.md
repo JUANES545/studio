@@ -2,16 +2,20 @@
 
 Start above a Bogotá intersection in the Cóndor GT. Follow the cable cars toward Monserrate or stop at the Stolas theater. Open **Pause** to change cars, toggle sound or rain, or contact Juan Mejía. The gamepad icon opens a guide for the device you’re using.
 
-Drive to a cyan circle for Stolas Captions, Superior Controller, Amon View, DeckBridge or DeckBridge Agent. Tap the circle or the car inside it, or press E to watch the app in action. Use the player to pause or enable audio. The close icon returns you to the same spot. For direct access to all ten entries, visit [Studio](../#work). Without JavaScript or WebGL 2, the five app links remain available on the game page.
+Drive to a cyan circle for Stolas Captions, Superior Controller, Amon View, DeckBridge or DeckBridge Agent. Tap the circle or the car inside it, or press Enter or E to watch the app in action. Use the player to pause or enable audio. The close icon returns you to the same spot. [Studio](../#work) lists the projects. Without JavaScript or WebGL 2, the five app links remain available on the game page.
+
+Scroll over the city to zoom. Drag with the primary mouse button to explore the city and the circuit without moving the car. Click a visible project circle to open its video. Closing the player keeps the camera where you left it. Drive, drift, jump or switch modes to follow the car again at the same zoom. Physical activities still require the car to be there.
 
 The game requests a local MP4 only when you open a stop. DeckBridge and its desktop Agent share the same presentation. Closing the dialog releases the player. If your browser blocks playback, use the play button. Project links remain available if a video fails. [Play Cordillera Drive](https://juanes545.github.io/studio/game/) or browse the [Three.js source](https://github.com/JUANES545/studio/tree/master/game).
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
 | Steer, accelerate, brake and reverse | WASD or arrows | Left stick, RT / LT or R2 / L2 |
-| Visit a stop, retry or inspect | E | A or cross |
+| Visit a stop, retry or inspect | Enter or E | A or cross |
 | Hover / land | H | Y or triangle |
-| Jump / turbo | Space / Shift | X / RB or square / R1 |
+| Jump | Space | X or square |
+| Drift | Hold C | LB or L1 |
+| Nitro | Hold either Shift | RB or R1 |
 | Recover or reset the current lap | R | View or Share |
 | Toggle rain | V | Left stick click |
 | Map | M | Right stick click |
@@ -24,9 +28,9 @@ Arrows and the D-pad follow the layout on screen. Hold a direction to repeat. Ba
 
 In hover mode, point the touch or controller stick toward a spot on the screen. The car turns the shorter way toward it. Stick travel controls speed, and releasing the stick slows the car.
 
-On wheels, slide the left control sideways to steer. Hold the green chevrons to accelerate or the red arrow to brake and then reverse. Hold the lightning bolt, Shift or RB/R1 to launch with turbo from a standstill. Brake and reverse take priority over turbo. In hover mode, turbo only boosts forward thrust or stick movement.
+On wheels, slide the left control sideways to steer. Hold the green chevrons to accelerate or the red arrow to brake and then reverse. Hold the lightning bolt, Shift or RB/R1 to launch with nitro from a standstill. Brake and reverse take priority. In hover mode, nitro boosts forward thrust or stick movement. The bar on the bolt shows the reserve. A full tank lasts 4.5 seconds. After a 1.1 second delay the tank refills in six seconds. Release the button when empty and let it recharge past 22% before boosting again.
 
-The car icon switches modes. Release held controls before driving in the new mode. Tap the up arrow to jump. Jumps recharge in two seconds.
+Hold the skid icon to slide through a turn. Release it to regain grip. The car icon switches modes. Release held controls before driving in the new mode. Tap the up arrow to jump. Jumps recharge in 1.45 seconds.
 
 The game uses the browser’s standard Gamepad API layout. Sony and Microsoft identifiers select PlayStation and Xbox prompts. Other standard pads use neutral button numbers. Unknown raw layouts are not guessed. The last active input takes over; return held controls to neutral after switching or closing a menu. The canvas follows the available viewport when you rotate your phone or resize the window.
 
@@ -40,17 +44,17 @@ Open the minimap and choose the columns for **Central Plaza**. Hit the letters o
 
 Take the east road past the Arcade or select the checkered flag on the map for **Andes Circuit**. Cross the start line heading north. Follow the arrows clockwise through four gates and return to the line. The cyan ring on the minimap marks the next crossing. The far straight has a speed trap. The race timer shows the trap speed and your best lap.
 
-The 351 m loop climbs 8 m. The timer checks signed travel along the course at every physics tick. Leaving the course, reversing more than two metres, skipping a section or recovering cancels the current attempt. Cross the line again to restart. **Recover** puts the car back on the grid. The west turn before the finish leads back to Bogotá.
+The 447 m loop climbs 8 m. On the far straight, accelerate up the ramp and fly through the three rings in order. The rings icon on the map takes you to **Sky Run** for practice. Falling into the pit returns you to the approach in the same drive mode. The timer checks signed travel at every physics tick. Leaving the course, reversing more than two metres, missing a ring, skipping a section or recovering cancels the current attempt. Cross the line again to restart. **Recover** puts the car back on the grid. The west turn before the finish leads back to Bogotá.
 
-Open the map to start bowling, score a goal, jump the stripe or scatter coffee crates. When the ball crosses the goal line between the posts, a tricolor burst marks the goal. Tap the activity area or your car inside it to retry without losing completed trials. Complete all four gold trials in one visit to meet the hummingbird.
+Open the map to start bowling, score a goal, jump the stripe or scatter coffee crates. When the ball crosses the goal line between the posts, a tricolor burst marks the goal. Drive onto the amber rectangle outside a trial and tap the pad or press Enter to reset that trial. The car keeps its speed, heading and mode. Complete all four gold trials in one visit to meet the hummingbird.
 
-The red dot east of the Market marks the Courtyard of Spirits. Stay inside for six seconds of play to change the city and circuit. The gold arc tracks your progress. Pausing stops the countdown. Leaving early cancels it. Choose the moon in **Pause** to restore the night and your previous rain setting. Leave the circle before triggering it again. The transition keeps the same roads, projects, scores and lap records.
+The red dot south of Central Plaza marks the Courtyard of Spirits. Cross the fountain and stay inside the chalk circle for six seconds of play to change the city and circuit. The gold arc tracks your progress. Pausing stops the countdown. Leaving early cancels it. Choose the moon in **Pause** to restore the night and your previous rain setting. Leave the circle before triggering it again. The transition keeps the same roads, projects, scores and lap records.
 
-`inferno.js` builds the fire, horned skulls and embers on first activation. The sculpture has its own lighting for close viewing. Reduced motion stops ambient animation, rain streaks, turbo trails, bobbing, camera zoom and flame movement, and replaces the goal burst with a static message.
+`inferno.js` builds the volcano, fire, horned skulls and ferryman on first activation. The sculpture has its own lighting for close viewing. Reduced motion stops ambient animation, lightning, rain streaks, trails, bobbing and flame movement. Zoom responds directly and goals use a static message.
 
 ## Implementation
 
-`drive.js` maps input to the 90 Hz simulation in `physics.js`. In hover mode, `city.js` projects stick direction onto the horizontal plane through the vehicle along the camera ray. Keyboard driving retains relative steering. Four corner probes sample the ramp height field. Their compression and velocity relative to the slope drive lift, pitch and roll. With a 1,000 kg chassis and 12,500 N per support at full compression, the 2 m springs balance gravity at about 1.61 m. The center probe cuts thrust and lateral grip above 5 m while allowing rotation. The circuit caps forward speed at 36 m/s. The jump impulse adds 9 m/s. Disc impulses transfer momentum to pins, crates and the ball.
+`drive.js` maps input to the 90 Hz simulation in `physics.js`. During play the renderer follows the browser’s animation frames, interpolating the previous and current poses for the car and camera. A new spawn discards the previous pose. In hover mode, `city.js` projects stick direction onto the horizontal plane through the vehicle along the camera ray. Keyboard driving retains relative steering. Four corner probes sample the ramp height field. Their compression and velocity relative to the slope drive lift, pitch and roll. With a 1,000 kg chassis and 12,500 N per support at full compression, the 2 m springs balance gravity at about 1.61 m. The center probe cuts thrust and lateral grip above 5 m while allowing rotation. The circuit caps forward speed at 36 m/s. Manual jumps use a 12.2 m/s impulse and a steeper flight arc without changing normal suspension. Disc impulses transfer momentum to pins, crates and the ball.
 
 `city.js`, `courtyard.js` and `streets.js` build the city locally. `model.js` merges painted triangles by block or moving part. Visible pins, crates, the ball and their shadows use four instanced batches. `zone.js` shares one hologram between stops and projects pointer coordinates through the camera to the active area. The drawing buffer caps at 2.2 million pixels and 1.65 DPR. No application build or CDN is required. Serve the parent Studio directory with its [Three.js r128](../vendor/three-LICENSE.txt), [Space Grotesk](../art/OFL.txt) and project icons intact.
 
@@ -60,7 +64,7 @@ The night scene uses a fixed viewing direction. The street texture includes brok
 
 `circuit.js` defines the gates, grade and course boundaries shared by the simulation and `pass.js`. `effects.js` reuses one rain buffer and instanced ripples. A fixed history of rear axle positions drives twin ribbons of embers. Only forward turbo with the tires down adds new flames. The trails fade in world space and clear on recovery. Hover turbo extends the blue propulsion light instead.
 
-Sound starts off. Select the speaker to enable two reusable oscillator voices and one noise loop. The engine responds to throttle, speed and drive mode. Filtered noise mixes rain and turbo air with the motor, landing and event cues. Muting, losing focus and pausing suspend the audio context.
+Sound starts on the first gesture the browser permits. The speaker in **Pause** toggles mute. Four reusable oscillator voices, a noise source and separate filters mix the motor, tires, nitro, changing rain, delayed thunder and event cues through a compressor. Muting, losing focus, watching a video and pausing suspend the game audio context.
 
 ## Vehicle asset
 
@@ -72,7 +76,9 @@ The conversion keeps the 1,099 vertices, source normals, UV seams and all 1,090 
 
 ## Review
 
-`zones-screens` covers wheel and hover approaches, touch and mouse hits, drag cancellation and the timed ritual. On the compact controls branch, the runner also captures the original Football and High Jump layouts from `a81143f` for comparison.
+`zones-screens` covers wheel and hover approaches, touch and mouse hits, drag cancellation and the timed ritual. On the storm branch the runner compares the pads, pavement and manual jumps against `1232a26`.
+
+`camera-screens` covers free exploration, occlusion and frame pacing at simulated 60, 90, 120, 144, 165 and 240 Hz. `storm-screens` records drift, recharge and jump measurements. `sector-screens` covers both cars and drive modes. `climate-screens` records the storm and the transformed city and pit.
 
 `menus-screens` covers spatial navigation, device-specific controls, controller changes and 320 px layouts. Its `metrics.json` counts HUD mutations and Gamepad API reads over 20 browser frames at the starting point and circuit grid. The live timer refreshes at most 20 times per second without changing the 90 Hz simulation or recorded lap times. With no controller, the game checks twice a second and responds immediately to connection events.
 

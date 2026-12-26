@@ -455,6 +455,14 @@ async function drivePass() {
   await wait(()=>window.readDrive().angle>.33);
   await page.keyboard.up('d');
   await shot('curve-fire');
+  await page.keyboard.up('w');
+  await page.keyboard.up('Shift');
+  await press('r');
+  await press('h');
+  await wait(()=>window.readDrive().wheelContact && window.readDrive().nitro>.35);
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().wheelContact && window.readDrive().flames>30);
   const beforeJump=await state();
   assert(beforeJump.wheelContact && beforeJump.flames>10);
   await press('Space');
@@ -2027,30 +2035,42 @@ async function climateChecks() {
   assert.equal(await page.evaluate(()=>window.voices.length),0);
   await page.mouse.click(500,348);
   await wait(()=>window.voices.length===4 && window.voices[0].context.state==='running');
-  await wait(()=>window.readDrive().storm.bolt>.5);
-  await shot('lightning');
+  async function strike(name,red) {
+    const before=PNG.sync.read(await shot(`${name}-sky`));
+    await page.waitForFunction(()=>window.readDrive().storm.bolt>.91,null,{timeout:90000});
+    const peak=PNG.sync.read(await shot(name));
+    let changed=0;
+    for(let y=0;y<115;y++) for(let x=220;x<495;x++){
+      const i=(y*peak.width+x)*4;
+      const r=peak.data[i],g=peak.data[i+1],b=peak.data[i+2];
+      if (r-before.data[i]>55 && (red ? r>g*2 && r>b*2 : b>140 && g>135)) changed++;
+    }
+    console.log('Bolt pixels',name,changed);
+    metrics[name]=changed;
+    assert(changed>65,'No visible lightning in the sky');
+  }
+  await strike('lightning',false);
   await wait(()=>window.readDrive().storm.thunder>=1);
   metrics.rain=await page.evaluate(()=>({weather:window.readDrive().storm,frequency:window.voices[3].frequency.value}));
-  await press('m');
-  await click('#courtyard');
+  await page.keyboard.down('s');
+  await wait(()=>window.readDrive().z>44);
+  await page.keyboard.up('s');
   await shot('fountain');
-  await page.keyboard.down('w');
-  await wait(()=>window.readDrive().z<60);
-  await page.keyboard.up('w');
   await wait(()=>window.readDrive().dwell>1);
   await shot('water');
   await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
   assert.equal((await state()).storm.rain,0);
   await shot('lava');
   const strikes=(await state()).storm.thunder;
-  await wait(()=>window.readDrive().storm.bolt>.48);
-  await shot('red-lightning');
+  await press('r');
+  await wait(()=>window.readDrive().z===10 && window.readDrive().infernal);
+  await strike('red-lightning',true);
   await page.waitForFunction(n=>window.readDrive().storm.thunder>n,strikes);
   metrics.infernal=await page.evaluate(()=>({weather:window.readDrive().storm,frequency:window.voices[3].frequency.value}));
   await press('m');
   await click('#sky-run');
   await page.keyboard.down('w');
-  await wait(()=>window.readDrive().crossing);
+  await wait(()=>window.readDrive().crossing && window.readDrive().flight.rings>=2);
   await shot('underworld');
   await wait(()=>window.readDrive().flight.completed===1);
   await page.keyboard.up('w');

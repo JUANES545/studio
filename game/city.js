@@ -7,7 +7,6 @@ import { coupe } from './coupe.js';
 import { mountainPass, skyRun } from './pass.js';
 import { exhaust, weather, tireMarks, lightning } from './effects.js';
 import { square } from './square.js';
-import { inferno } from './inferno.js';
 import { hologram } from './zone.js';
 import { overview, sightlines } from './view.js';
 
@@ -602,7 +601,17 @@ export function createCity(canvas, context, sim, stops) {
   const bird = hummingbird(scene);
   const fire = makeCourtyard(scene,random);
   const cue=hologram(scene);
-  let hell, blend=0;
+  let hell, blend=0, loading=false, disposed=false;
+  function loadInferno() {
+    loading=true;
+    import('./inferno.js').then(({inferno})=>{
+      if (!disposed) hell=inferno(scene,stops);
+    }).catch(error=>{
+      console.error('Courtyard effects:',error);
+      sim.world.restore();
+      loading=false;
+    });
+  }
   const nightKey=key.color.clone(), nightRim=rim.color.clone();
   const hotKey=new T.Color(0xff8449),hotRim=new T.Color(0xff1f29);
   let zoom = 0;
@@ -648,7 +657,7 @@ export function createCity(canvas, context, sim, stops) {
     const t = reduced ? 0 : sim.time;
     blend=sim.world.blend;
     const intensity=inspect ? 0 : blend;
-    if (intensity>0 && !hell) hell=inferno(scene,stops);
+    if (!loading && (sim.world.dwell>0 || intensity>0)) loadInferno();
     hell?.update(subject,intensity,t,inspect,camera.aspect);
     ambient.intensity=inspect ? .89 : .36;
     key.color.copy(nightKey).lerp(hotKey,intensity);
@@ -656,7 +665,6 @@ export function createCity(canvas, context, sim, stops) {
     rim.color.copy(nightRim).lerp(hotRim,intensity);
     vehicle.move(car,t,reduced,inspect);
     rain(subject,t,reduced || inspect ? 0 : weather.rain,camera.aspect<1,Math.max(1,view.scale)*(view.free ? 1.5 : 1));
-    flash(weather,sim.world.active,subject,inspect);
     flames=trails(sim.car,sim.time,reduced || inspect,vehicle.classic);
     marks=rubber(sim.car,sim.time,reduced || inspect,vehicle.classic);
     celebrate(sim.goalAge,reduced);
@@ -699,6 +707,7 @@ export function createCity(canvas, context, sim, stops) {
     camera.lookAt(focus.x-1.77*arrival,focus.y+aim*parked*dist,focus.z-1.5+1.38*arrival);
     plazaView.update(camera,subject,inspect,view.free);
     if (!inspect) view.apply(focus,dt,reduced);
+    flash(weather,sim.world.active,camera,inspect);
     anchor.set(subject.x,inspect ? 20 : subject.y+.9,subject.z);
     fade.update(camera,anchor,dt,reduced || snap);
     cue.show(inspect || view.free ? null : sim.interaction(),subject,camera,t,reduced);
@@ -706,6 +715,7 @@ export function createCity(canvas, context, sim, stops) {
     renderer.render(scene,camera);
   }
   function dispose() {
+    disposed=true;
     fade.dispose();
     hell?.dispose();
     const resources = new Set([scene.background]);
