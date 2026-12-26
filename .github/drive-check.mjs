@@ -2083,11 +2083,40 @@ async function climateChecks() {
   await shot('underworld');
   await wait(()=>window.readDrive().flight.completed===1);
   await page.keyboard.up('w');
+  await press('r');
+  await press('m');
+  await click('#sky-run');
+  await wait(()=>window.readDrive().x===154 && window.readDrive().z===-51);
+  const jumpView=await state();
+  await page.mouse.move(550,350);
+  await page.mouse.down();
+  await page.mouse.move(572,366,{steps:2});
+  await page.mouse.up();
+  await wait(()=>window.readDrive().camera.free);
+  for(let i=0;i<6;i++) {
+    const {camera}=await state();
+    const dz=-3-camera.z, dx=154-camera.x;
+    if (Math.hypot(dx,dz)<1.4) break;
+    const factor=700/(2*Math.hypot(12,20,12)*Math.tan(43*Math.PI/360)*.707);
+    const horizontal=(dz-dx)*factor/2, vertical=(dz+dx)*factor/2.8;
+    const scale=Math.min(1,420/Math.abs(horizontal),255/Math.abs(vertical));
+    await page.mouse.move(550,350);
+    await page.mouse.down();
+    await page.mouse.move(550+horizontal*scale,350+vertical*scale);
+    await page.mouse.up();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  }
+  const pitView=await state();
+  assert(pitView.camera.free && Math.hypot(pitView.camera.x-154,pitView.camera.z+3)<3);
+  assert.equal(pitView.z,jumpView.z);
+  await shot('ferryman');
   await press('p');
   await click('#restore');
   await press('Escape');
   await wait(()=>window.readDrive().blend===0 && window.readDrive().storm.rain>0);
   await shot('restored-pass');
+  await press('w');
+  await wait(()=>!window.readDrive().camera.free);
   await page.close();
 }
 
@@ -2114,6 +2143,17 @@ async function jumpSector() {
       report.safe=sim.flight.falls===falls && !sim.lap.laps && !sim.lap.best && !sim.lap.record &&
         (!falls || (c.x===gap.x && c.z===gap.approach && c.angle===Math.PI));
       reports.push(report);
+    }
+    for (const reverse of [true,false]) {
+      const sim=simulation([]);
+      sim.park(launchGrid);
+      const c=sim.car;
+      if (reverse) Object.assign(c,{z:gap.end+.1,angle:0,vz:-14});
+      else c.x+=6.5;
+      for(let i=0;i<350 && !sim.flight.falls;i++) sim.advance(1/90,{gas:1,turn:0,turbo:false});
+      if (sim.flight.completed || sim.flight.rings || sim.lap.laps || sim.lap.best || sim.lap.record) {
+        throw new Error(`Invalid ${reverse?'reverse':'side'} crossing`);
+      }
     }
     return reports;
   });

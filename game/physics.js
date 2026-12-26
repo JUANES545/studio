@@ -195,7 +195,7 @@ export function simulation(stops) {
       grounded:true,wheelContact:!hover,contact:hover?4:0,fold:+hover,lift:+hover});
     reload=time;
   }
-  function crossing(oldZ) {
+  function crossing(oldX,oldZ) {
     if (!car.crossing && Math.abs(car.x-gap.x)>10) return;
     const deck=elevation(car.x);
     if (oldZ<gap.edge && car.z>=gap.edge) {
@@ -221,8 +221,10 @@ export function simulation(stops) {
       lap.reset();
     }
     const z=hoops[flight.rings];
-    if (oldZ<z && car.z>=z && Math.hypot(car.x-gap.x,car.y+1-14)<4.55) {
-      flight.passed[flight.rings++]=time;
+    if (oldZ<z && car.z>=z) {
+      const u=(z-oldZ)/(car.z-oldZ);
+      const x=oldX+(car.x-oldX)*u;
+      if (Math.hypot(x-gap.x,car.y+car.vy*tick*u+1-14)<4.55) flight.passed[flight.rings++]=time;
     }
     if (oldZ<gap.end && car.z>=gap.end && flight.rings!==hoops.length) lap.reset();
     if (car.z>=gap.end && car.vy<=0 && car.y-deck<=(car.hover?2.1:.15)) {
@@ -405,7 +407,7 @@ export function simulation(stops) {
     car.x += car.vx * dt;
     car.z += car.vz * dt;
     collide(previousX,previousZ);
-    crossing(previousZ);
+    crossing(previousX,previousZ);
     suspend(car,fx,fz,dt,(car.vx-vx)/dt,(car.vz-vz)/dt);
     const slip=Math.abs(car.vz*fx-car.vx*fz-1.75*car.yawRate);
     car.skid=car.wheelContact ? clamp((slip-1.3)/4,0,1) : 0;

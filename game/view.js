@@ -81,11 +81,9 @@ export function overview(canvas,camera,stops,buildings) {
     } else if (scale!==1) {
       orientation.copy(camera.quaternion);
       camera.position.sub(focus).multiplyScalar(scale).add(focus);
-      if (scale>1) {
-        camera.position.y+=(scale-1)*8;
-        camera.lookAt(focus.x,focus.y+1.25,focus.z);
-        camera.quaternion.slerp(orientation,1-ease(scale,1,1.45));
-      }
+      camera.position.y+=Math.max(0,scale-1)*8;
+      camera.lookAt(focus.x,focus.y+1.25,focus.z);
+      camera.quaternion.slerp(orientation,1-ease(Math.abs(scale-1),0,.32));
     }
     camera.updateMatrixWorld();
   }

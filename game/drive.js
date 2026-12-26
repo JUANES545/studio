@@ -794,7 +794,7 @@ function bind() {
   listen(window,'keydown',event => {
     const key = event.code;
     const shortcut=event.ctrlKey || event.altKey || event.metaKey;
-    if (shortcut || !driveKeys.includes(key)) {
+    if (shortcut || (!driveKeys.includes(key) && key!=='Enter' && key!=='KeyE')) {
       keys.delete('ShiftLeft');
       keys.delete('ShiftRight');
     }
@@ -923,6 +923,7 @@ function bind() {
     if (e.persisted) pause();
     else {
       releaseVideo();
+      clearTimeout(guideTimer);
       cancelAnimationFrame(frame);
       controls.abort();
       audio.dispose();

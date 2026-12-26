@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { model, texture } from './model.js';
+import { model, texture, halos } from './model.js';
 import { ground } from './physics.js';
 import { monument } from './plaza.js';
 import { pointAt, length, gap } from './circuit.js';
@@ -40,18 +40,25 @@ function underworld(parent,rock) {
   }
   bones.mesh(pit,true);
   boat.tube(0x321323,0,.42,0,1.28,.85,.86,8);
+  boat.box(0x351427,0,.26,0,1.75,.34,4.7);
   for(const s of [-1,1]) {
     boat.box(0x621f1d,s*.88,.45,0,.36,.78,4.9);
     boat.box(0xffb22a,s*.88,.91,0,.17,.12,5.1);
     boat.box(coal,0,.79,s*2.35,1.94,1.13,.36,s*.5);
   }
   boat.tube(coal,0,1.93,0,.46,1,2.48,8);
+  boat.tube(0x7f2130,0,2.44,0,.59,.78,.6,8);
+  boat.box(0x3d152a,.67,2.5,.54,1.5,.47,.48,0,-.37,.21);
+  boat.box(ivory,1.15,2.65,.45,.28,.26,.39);
   boat.shape(rock,0x46112a,0,3.41,0,.72,.84,.68);
   boat.shape(rock,coal,0,3.37,.44,.52,.61,.33);
   for(const s of [-1,1]) boat.box(0xffcb34,s*.16,3.44,.76,.15,.09,.05);
   boat.box(0xe4a967,1.03,2.17,0,.105,5.85,.105,0,0,-.26);
   boat.box(0xffa526,1.8,4.98,0,.48,.69,.48);
   const ferryman=boat.mesh(pit,true);
+  const lamp=halos();
+  lamp.add(0xff730b,1.8,4.98,.27,3,3,.1,.86);
+  lamp.mesh(ferryman);
   return t=>{
     ferryman.position.set(Math.sin(t*.36)*2.4,.12*Math.sin(t*2),Math.sin(t*.56)*4.7);
     ferryman.rotation.set(0,.52+.22*Math.sin(t*.44),.06*Math.cos(t*2));
