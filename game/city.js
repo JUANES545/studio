@@ -5,7 +5,7 @@ import { trials, clamp, courtyard, blocks } from './physics.js';
 import { makeCourtyard } from './courtyard.js';
 import { coupe } from './coupe.js';
 import { mountainPass, skyRun } from './pass.js';
-import { exhaust, weather, tireMarks } from './effects.js';
+import { exhaust, weather, tireMarks, lightning } from './effects.js';
 import { square } from './square.js';
 import { inferno } from './inferno.js';
 import { hologram } from './zone.js';
@@ -83,7 +83,8 @@ function landmark(stop, wall, parent) {
   glow.add(trim,0,4.1,3.69,17,2.3,0,.44);
   glow.add(trim,0,5.44,3.42,14,4.4,0,.18);
   m.box(ink,0,5.44,3.19,9.24,1.93,.32);
-  const sign = texture(512, 112, ctx => {
+  const sign = texture(768,168,ctx => {
+    ctx.scale(1.5,1.5);
     ctx.fillStyle = '#050820';
     ctx.fillRect(0,0,512,112);
     ctx.font = `${stop.id==='superior' ? 'italic ' : ''}bold 76px "Space Grotesk", sans-serif`;
@@ -594,7 +595,7 @@ export function createCity(canvas, context, sim, stops) {
     [plazaView.art,6.2,6],...plazaView.group.children.map(letter=>[letter,1.2,1.6]),
     ...pass.children.filter(item=>item.material?.map && item.position.y>0).map(item=>[item,4,1])]);
   const anchor=new T.Vector3();
-  const rain = weather(scene), trails = exhaust(scene);
+  const rain=weather(scene), trails=exhaust(scene), flash=lightning(scene);
   const rubber=tireMarks(scene);
   let flames=0,marks=0;
   const celebrate = goalBurst(scene);
@@ -641,7 +642,7 @@ export function createCity(canvas, context, sim, stops) {
     renderer.setSize(w,h,false);
   }
   resize();
-  function render(dt, reduced, snap, raining, inspect=false) {
+  function render(dt, reduced, snap, weather, inspect=false) {
     const car = snap || reduced ? sim.car : sim.pose();
     const subject=view.free ? view.center : car;
     const t = reduced ? 0 : sim.time;
@@ -654,7 +655,8 @@ export function createCity(canvas, context, sim, stops) {
     key.intensity=inspect ? .96 : .56+intensity*.44;
     rim.color.copy(nightRim).lerp(hotRim,intensity);
     vehicle.move(car,t,reduced,inspect);
-    rain(subject,t,raining && !reduced && !inspect,camera.aspect<1);
+    rain(subject,t,reduced || inspect ? 0 : weather.rain,camera.aspect<1,Math.max(1,view.scale)*(view.free ? 1.5 : 1));
+    flash(weather,sim.world.active,subject,inspect);
     flames=trails(sim.car,sim.time,reduced || inspect,vehicle.classic);
     marks=rubber(sim.car,sim.time,reduced || inspect,vehicle.classic);
     celebrate(sim.goalAge,reduced);

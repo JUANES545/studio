@@ -52,16 +52,26 @@ export function hologram(scene) {
     ctx.strokeRect(6,6,500,244);
     ctx.lineWidth=2;
     ctx.strokeRect(17,17,478,222);
-    for (const x of [28,148,258,378]) {
-      ctx.drawImage(icons.image,0,0,128,128,x,71,112,112);
+    for (const x of [32,336]) {
+      ctx.drawImage(icons.image,0,0,128,128,x,56,144,144);
     }
+    ctx.beginPath();
+    ctx.moveTo(222,70);ctx.lineTo(256,42);ctx.lineTo(290,70);
+    ctx.moveTo(222,214);ctx.lineTo(256,186);ctx.lineTo(290,214);
+    ctx.lineWidth=9;
+    ctx.stroke();
   });
   const pads=new T.InstancedMesh(new T.PlaneGeometry(8.6,4.6),new T.MeshBasicMaterial({map:slab}),trials.length);
   const stamp=new T.Matrix4().makeRotationX(-Math.PI/2);
   trials.forEach((trial,i)=>pads.setMatrixAt(i,stamp.setPosition(trial.x,.067,trial.z+padOffset)));
   pads.frustumCulled=false;
   scene.add(pads);
-  const border=new T.Mesh(new T.BoxGeometry(8.6,1,4.6),wall.material);
+  const frame=new T.BoxGeometry(8.6,1,4.6);
+  frame.setDrawRange(0,12);
+  const border=new T.Mesh(frame,wall.material);
+  const edges=new T.Mesh(new T.BoxGeometry(8.6,1,4.6),wall.material);
+  edges.geometry.setDrawRange(24,12);
+  border.add(edges);
   scene.add(border);
   const cursor=new T.Ray(), axis=new T.Vector3(), position=new T.Vector3();
   const carBox=new T.Box3(new T.Vector3(-1.65,-.1,-3),new T.Vector3(1.65,1.8,3));
@@ -70,7 +80,7 @@ export function hologram(scene) {
   function show(zone,car,camera,t,reduced) {
     if (current!==zone) start=t;
     current=zone;
-    pads.visible=car.x<68;
+    pads.visible=true;
     border.visible=Boolean(zone?.goal);
     wall.visible=Boolean(zone && !zone.goal);
     left.visible=right.visible=Boolean(zone?.goal || zone===plaza || zone===monument);

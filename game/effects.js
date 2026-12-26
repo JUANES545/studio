@@ -59,6 +59,63 @@ export function tireMarks(scene) {
   };
 }
 
+export function storm() {
+  let next=4.5, start=-Infinity, soundAt=Infinity, strikes=0, thunder=0, previous;
+  return {
+    update(time,wet,hell,reduced,audio) {
+      const kind=hell ? 2 : wet ? 1 : 0;
+      if (previous!==undefined && kind!==previous) {
+        next=time+4.5;
+        start=-Infinity;
+        soundAt=Infinity;
+      }
+      previous=kind;
+      if (kind && time>=next) {
+        strikes++;
+        start=time;
+        soundAt=time+.82+Math.random()*.95;
+        next=time+12+Math.random()*11;
+      }
+      if (time>=soundAt) {
+        soundAt=Infinity;
+        thunder++;
+        audio.strike(hell);
+      }
+      const age=time-start;
+      this.bolt=reduced || age>1.2 ? 0 : Math.sin(Math.PI*age/1.2)**2;
+      this.rain=wet ? .72+.18*Math.sin(time*.63)+.1*Math.sin(time*.221+1.4) : 0;
+    },
+    rain:0,bolt:0,get strikes(){return strikes;},get thunder(){return thunder;}
+  };
+}
+
+export function lightning(scene) {
+  const fork=[];
+  function branch(x,y,z,length,depth) {
+    for(let j=0;j<length;j++) {
+      fork.push(x,y,z);
+      x+=Math.sin(j*37+depth)*3.2;
+      z+=Math.cos(j*7+depth)*2.3;
+      y-=2.2;
+      fork.push(x,y,z);
+      if (depth && j%6===3) branch(x,y,z,5,0);
+    }
+  }
+  branch(0,0,0,18,1);
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(fork,3));
+  const bolt=new T.LineSegments(geo,new T.LineBasicMaterial({transparent:true,depthWrite:false,fog:false}));
+  scene.add(bolt);
+  return (weather,hell,subject,inspect)=>{
+    bolt.visible=!inspect && weather.bolt>0;
+    if (!bolt.visible) return;
+    const side=weather.strikes%2 ? 18 : -16;
+    bolt.position.set(subject.x-62+side,subject.y+45,subject.z-65-side);
+    bolt.material.opacity=weather.bolt*.9;
+    bolt.material.color.setHex(hell ? 0xff321c : 0xc2e8ff);
+  };
+}
+
 export function weather(scene) {
   const count=920;
   const streaks=new T.BufferGeometry();
@@ -76,17 +133,19 @@ export function weather(scene) {
   const scratch=new T.Object3D();
   scratch.rotation.x=-Math.PI/2;
   const wrap=(v,center,width)=>v+Math.round((center-v)/width)*width;
-  return (car,t,enabled,small) => {
-    rain.visible=splash.visible=enabled;
-    if (!enabled) return;
+  return (car,t,strength,small,scale) => {
+    rain.visible=splash.visible=strength>0;
+    if (!strength) return;
+    rain.material.opacity=.12+.25*strength;
+    const wind=Math.sin(t*.43)*.087;
     const n=small ? 560 : count;
     streaks.setDrawRange(0,2*n);
     for (let i=0,k=0;i<n;i++,k+=6) {
-      const x=wrap(i*17.617+t*2.8,car.x-3,39);
-      const z=wrap(i*8.831,car.z-4,41);
+      const x=wrap(i*17.617+t*2.8+wind*14,car.x-3,39*scale);
+      const z=wrap(i*8.831,car.z-4,41*scale);
       const y=ground(x,z)+15-((i*7.155+t*(17+i%6))%15);
       drops[k]=x; drops[k+1]=y; drops[k+2]=z;
-      drops[k+3]=x+.055; drops[k+4]=y-.28-(i%4)*.066; drops[k+5]=z+.04;
+      drops[k+3]=x+.055+wind; drops[k+4]=y-.28-(i%4)*.066; drops[k+5]=z+.04;
     }
     position.needsUpdate=true;
     splash.count=small ? 30 : 54;

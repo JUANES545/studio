@@ -13,6 +13,7 @@ const stops = [...catalog.querySelectorAll('details')].map(item => Object.assign
 }));
 const sim = simulation(stops);
 const audio = sound($('#sound'));
+let weather;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let raining=true, lastLaps=0, lastGate=-1, wasRacing, inspect=false, infernal=false;
 const gatePoints=gates.map(pointAt);
@@ -417,7 +418,7 @@ function lapHud() {
   // The lap timer still samples every physics step. Only refresh its live digits at 20 Hz.
   const live=lap.running && !finished && !lap.wrong;
   if (!live || elapsed<lastClock || elapsed-lastClock>=.05) {
-    const value=lap.wrong ? 'Wrong way' : !lap.running ? car.x<80 ? 'East pass' : 'Start line'
+      const value=lap.wrong ? 'Wrong way' : !lap.running ? car.x<80 ? 'East pass' : car.x>130 ? 'Sky Run' : 'Start line'
       : finished ? `Lap ${formatTime(lap.last)}` : formatTime(elapsed);
     if (clock.textContent!==value) clock.textContent=value;
     lastClock=live ? elapsed : -1;
@@ -477,7 +478,7 @@ function loop(now) {
   }
   if (inspect) {
     if (dirty) {
-      city.render(0,true,true,false,true);
+      city.render(0,true,true,weather,true);
       hud();
       dirty=snap=false;
     }
@@ -495,7 +496,7 @@ function loop(now) {
   input.drift=down('KeyC') || (padActive && pad?.drift) || false;
   if ((city.view.free || tap?.drag) && (magnitude || trigger || input.turbo || input.drift)) {
     follow();
-    city.render(0,motion.matches,true,raining && !sim.world.active);
+    city.render(0,motion.matches,true,weather);
   }
   if (input.absolute) {
     if (magnitude) input.heading=city.heading(x,up);
@@ -543,7 +544,8 @@ function loop(now) {
     dirty=true;
   }
   const wet=raining && !sim.world.active;
-  audio.update(car,wet,input.gas);
+  weather.update(sim.time,wet,infernal,reduced,audio);
+  audio.update(car,weather.rain,input.gas);
   const active = input.gas || input.turn || car.speed > .02 || Math.abs(car.vy) > .02 ||
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
     Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
@@ -552,7 +554,7 @@ function loop(now) {
     sim.world.blend!==city.blend ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
   if (dirty || active || wasActive || (!reduced && now-lastDraw >= 1000/24)) {
-    city.render(Math.min(.1,(now-lastDraw)/1000),reduced,snap,wet);
+    city.render(Math.min(.1,(now-lastDraw)/1000),reduced,snap,weather);
     lastDraw = now;
     if (active || dirty || wasActive) hud();
     snap = dirty = false;
@@ -924,8 +926,9 @@ async function start() {
   catalog.hidden=true;
   const context = canvas.getContext('webgl2',{ alpha:false, antialias:true });
   if (!context) return fallback('WebGL 2 is unavailable. Explore the five apps below.');
-  const [{ createCity }] = await Promise.all([
+  const [{createCity},{storm}] = await Promise.all([
     import('./city.js'),
+    import('./effects.js'),
     document.fonts.load('700 16px "Space Grotesk"')
   ]);
   if (context.isContextLost()) return fallback('Graphics interrupted. Reload to drive again.');
@@ -939,7 +942,9 @@ async function start() {
   $('#fallback').hidden = true;
   $('nav').hidden = $('#hud').hidden = false;
   document.body.classList.add('playing');
-  city.render(0,motion.matches,true,raining);
+  weather=storm();
+  weather.update(0,raining,false,motion.matches,audio);
+  city.render(0,motion.matches,true,weather);
   hud();
   performance.mark('drive-ready');
   wake();
@@ -966,6 +971,7 @@ export function telemetry() {
     lap:{running:sim.lap.running,next:sim.lap.next,laps:sim.lap.laps,best:sim.lap.best,wrong:sim.lap.wrong},
     hits: sim.bodies.filter(body => body.hit).length,
     camera:city?.view.info,opacity:city?.visibility,flight:{rings:sim.flight.rings,falls:sim.flight.falls,completed:sim.flight.completed},
+    storm:weather && {rain:weather.rain,bolt:weather.bolt,strikes:weather.strikes,thunder:weather.thunder},
     calls: city?.info.render.calls, triangles: city?.info.render.triangles
   };
 }

@@ -108,6 +108,6 @@ export function overview(canvas,camera,stops,buildings) {
     return {id:stop.id,x:(1+point.x)*canvas.clientWidth/2,y:(1-point.y)*canvas.clientHeight/2};
   }
   return {pan,zoom,apply,projectAt,center,follow(){free=false;},
-    get free(){return free;},get changing(){return desired!==scale;},
+    get free(){return free;},get scale(){return scale;},get changing(){return desired!==scale;},
     get info(){return {free,scale,x:center.x,z:center.z,markers:stops.map(marker).filter(Boolean)};}};
 }

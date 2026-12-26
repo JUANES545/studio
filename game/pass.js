@@ -208,7 +208,23 @@ export function skyRun(scene) {
     new T.MeshBasicMaterial({color:gold,transparent:true,depthWrite:false}));
   landing.rotation.x=-Math.PI/2;
   scene.add(landing);
-  const water=new T.Mesh(new T.PlaneGeometry(19,17),new T.MeshBasicMaterial({color:0x117999}));
+  const ripples=texture(256,256,ctx=>{
+    ctx.fillStyle='#807b8a';
+    ctx.fillRect(0,0,256,256);
+    ctx.lineWidth=1.8;
+    for (let i=0;i<92;i++) {
+      const x=i*73%256,y=i*43%256;
+      ctx.strokeStyle=i%4 ? '#463e52' : '#ffe5be';
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.lineTo(x+8,y-3);
+      ctx.lineTo(x+18,y+2);
+      ctx.stroke();
+    }
+  });
+  ripples.wrapS=ripples.wrapT=T.RepeatWrapping;
+  ripples.repeat.set(2,2);
+  const water=new T.Mesh(new T.PlaneGeometry(19,17),new T.MeshBasicMaterial({map:ripples}));
   water.rotation.x=-Math.PI/2;
   water.position.set(gap.x,1,(gap.edge+gap.end)/2);
   scene.add(water);
@@ -228,5 +244,6 @@ export function skyRun(scene) {
       landing.material.opacity=1-age/.65;
     }
     water.material.color.copy(blueWater).lerp(lava,blend);
+    ripples.offset.y=reduced ? 0 : time*.047;
   };
 }

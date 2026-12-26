@@ -1858,6 +1858,22 @@ async function mobileSuite() {
 }
 
 async function cameraChecks() {
+  if (existsSync('baseline/game/index.html')) {
+    page=await browser.newPage({viewport:{width:960,height:600},colorScheme:'dark'});
+    await page.goto(url.replace('/studio/','/baseline/'));
+    await page.locator('#route').waitFor();
+    await shot('before-arrival');
+    await press('m');
+    await click('#bowling');
+    await shot('before-bowling');
+    await page.close();
+  }
+  await open(960,600);
+  await shot('after-arrival');
+  await press('m');
+  await click('#bowling');
+  await shot('after-bowling');
+  await page.close();
   await open(960,600);
   const rates=await page.evaluate(async()=>{
     const {simulation,trials}=await import('./physics.js');
@@ -1930,12 +1946,119 @@ async function cameraChecks() {
   await page.mouse.wheel(0,-850);
   await wait(()=>Math.abs(window.readDrive().camera.scale-1)<.01);
   await shot('follow');
+  await page.evaluate(()=>{
+    const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+    window.explorer={buttons,axes:[0,0],mapping:'standard',id:'DualSense',index:0};
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[window.explorer]});
+    dispatchEvent(new Event('gamepadconnected'));
+  });
+  await wait(()=>window.readDrive().device==='playstation');
+  await drag(180,-52);
+  await page.evaluate(()=>{window.explorer.axes[0]=.09;});
+  await page.waitForFunction(t=>window.readDrive().time>t+.2,(await state()).time);
+  assert((await state()).camera.free);
+  await page.evaluate(()=>{window.explorer.axes[0]=.78;});
+  await wait(()=>!window.readDrive().camera.free && window.readDrive().speed>1);
+  await page.evaluate(()=>{window.explorer.axes[0]=0;});
+  await press('r');
   await page.emulateMedia({reducedMotion:'reduce'});
   await drag(165,-54);
   await wait(()=>window.readDrive().camera.free);
   await page.keyboard.down('c');
   await wait(()=>!window.readDrive().camera.free);
   await page.keyboard.up('c');
+  await page.close();
+  await open(900,620,{hasTouch:true});
+  await drag(110,-40);
+  await wait(()=>window.readDrive().camera.free);
+  await page.locator('[data-key="Space"]').tap();
+  await wait(()=>!window.readDrive().camera.free && window.readDrive().jumping);
+  await page.close();
+}
+
+async function visibilityChecks() {
+  await open(960,600);
+  const result=await page.evaluate(async()=>{
+    const T=await import('../vendor/three.module.min.js');
+    const {sightlines}=await import('./view.js');
+    const solid=new T.MeshBasicMaterial();
+    const shape=new T.BoxGeometry();
+    const first=new T.Mesh(shape,solid),second=new T.Mesh(shape,solid);
+    first.position.z=6;
+    second.position.set(30,0,6);
+    const fade=sightlines([[first,4,8],[second,4,8]]);
+    const camera=new T.PerspectiveCamera(),target=new T.Vector3();
+    const samples=[];
+    for (const speed of [.25,1.5]) {
+      const path=[];
+      for (const end of [0,10]) {
+        for(let i=0;i<=Math.ceil(10/speed)+20;i++) {
+          const x=Math.max(0,10-i*speed);
+          target.set(end ? 10-x : x,1,0);
+          camera.position.set(target.x,5,12);
+          fade.update(camera,target,1/60,false);
+          path.push(first.material.opacity);
+          if (second.material!==solid || solid.opacity!==1) throw new Error('Shared material faded');
+        }
+      }
+      samples.push({speed,min:Math.min(...path),last:path.at(-1),maxChange:Math.max(...path.slice(1).map((a,i)=>Math.abs(a-path[i])))});
+    }
+    target.x=camera.position.x=4;
+    for(let i=0;i<60;i++) fade.update(camera,target,1/60,false);
+    const halfway=first.material.opacity,settled=!fade.changing;
+    fade.dispose();
+    return {samples,halfway,settled};
+  });
+  metrics.occlusion=result;
+  assert(result.halfway>0 && result.halfway<1 && result.settled);
+  for (const s of result.samples) assert(s.min<.11 && s.last===1 && s.maxChange<.08);
+  await page.mouse.move(480,300);
+  await page.mouse.down();
+  for (const [i,y] of [216,160,109,74,109,160,216,300].entries()) {
+    await page.mouse.move(480,y,{steps:3});
+    await shot(`sightline-${i}`);
+  }
+  await page.mouse.up();
+  await page.close();
+}
+
+async function climateChecks() {
+  await open(1120,700);
+  assert.equal(await page.evaluate(()=>window.voices.length),0);
+  await page.mouse.click(500,348);
+  await wait(()=>window.voices.length===4 && window.voices[0].context.state==='running');
+  await wait(()=>window.readDrive().storm.bolt>.5);
+  await shot('lightning');
+  await wait(()=>window.readDrive().storm.thunder>=1);
+  metrics.rain=await page.evaluate(()=>({weather:window.readDrive().storm,frequency:window.voices[3].frequency.value}));
+  await press('m');
+  await click('#courtyard');
+  await shot('fountain');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().z<60);
+  await page.keyboard.up('w');
+  await wait(()=>window.readDrive().dwell>1);
+  await shot('water');
+  await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
+  assert.equal((await state()).storm.rain,0);
+  await shot('lava');
+  const strikes=(await state()).storm.thunder;
+  await wait(()=>window.readDrive().storm.bolt>.48);
+  await shot('red-lightning');
+  await page.waitForFunction(n=>window.readDrive().storm.thunder>n,strikes);
+  metrics.infernal=await page.evaluate(()=>({weather:window.readDrive().storm,frequency:window.voices[3].frequency.value}));
+  await press('m');
+  await click('#sky-run');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().crossing);
+  await shot('underworld');
+  await wait(()=>window.readDrive().flight.completed===1);
+  await page.keyboard.up('w');
+  await press('p');
+  await click('#restore');
+  await press('Escape');
+  await wait(()=>window.readDrive().blend===0 && window.readDrive().storm.rain>0);
+  await shot('restored-pass');
   await page.close();
 }
 
@@ -2103,7 +2226,8 @@ async function stormChecks() {
 
 try {
   if (!suite || suite==='sector') await jumpSector();
-  if (!suite || suite==='camera') await cameraChecks();
+  if (!suite || suite==='climate') await climateChecks();
+  if (!suite || suite==='camera') { await cameraChecks(); await visibilityChecks(); }
   if (!suite || suite==='storm') await stormChecks();
   if (!suite || suite==='zones') await zoneChecks();
   if (!suite || suite==='menus') await menus();

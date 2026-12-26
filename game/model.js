@@ -55,7 +55,7 @@ export function texture(w, h, draw) {
   draw(canvas.getContext('2d'));
   const map = new T.CanvasTexture(canvas);
   map.encoding = T.sRGBEncoding;
-  map.anisotropy = 4;
+  map.anisotropy = 8;
   return map;
 }
 

@@ -71,6 +71,37 @@ function rain(ctx,stops) {
   ctx.restore();
 }
 
+function roadLabels(scene,stops) {
+  const labels=[...stops,...trials], row=96;
+  const atlas=texture(512,1024,ctx=>{
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.font='700 67px "Space Grotesk", sans-serif';
+    labels.forEach((place,i)=>{
+      ctx.fillStyle=place.goal ? '#ffdf82' : '#b3fbff';
+      ctx.shadowColor=place.goal ? '#ff922b' : '#1fdaff';
+      ctx.shadowBlur=6;
+      ctx.fillText((place.name || place.dataset.sign).toUpperCase(),256,(i+.5)*row,484);
+    });
+  });
+  const vertices=[],uv=[],indices=[];
+  labels.forEach(({x,z,goal},i)=>{
+    const w=goal ? 5.8 : 3.8, h=goal ? 1.1 : .72;
+    if (goal) z+=8.3;
+    for(const s of [1,-1]) for(const side of [-1,1]) {
+      vertices.push(x+w*side,.029,z+s*h);
+      uv.push((side+1)/2,1-(i+(s+1)/2)*row/1024);
+    }
+    const k=i*4;
+    indices.push(k,k+1,k+2,k+2,k+1,k+3);
+  });
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);
+  scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({map:atlas,transparent:true,depthWrite:false})));
+}
+
 export function streets(scene, stops, random) {
   const map = texture(2048, 2048, ctx => {
     ctx.scale(12.8,12.8);
@@ -94,12 +125,6 @@ export function streets(scene, stops, random) {
       ctx.lineWidth = w;
       ctx.setLineDash(dash);
       ctx.stroke();
-    }
-    function lettering(text, x, z, size, color) {
-      ctx.textAlign = 'center';
-      ctx.font = `bold ${size}px "Space Grotesk", sans-serif`;
-      ctx.fillStyle = color;
-      ctx.fillText(text, x, z);
     }
     rect('#0b2836',0,0,160,160);
     for (let i = 0; i < 18000; i++) rect(random() > .5 ? '#081f35' : '#103143', random()*136-73,random()*150-75,.25 + random(),.3);
@@ -151,7 +176,7 @@ export function streets(scene, stops, random) {
         const a = i * Math.PI / 16;
         rect('#b5fafa',x+Math.cos(a)*3.82,z+Math.sin(a)*3.82,.14,.14);
       }
-      lettering(dataset.sign.toUpperCase(),x,z+.38,1.06,'#b3fbff');
+      ctx.fillStyle='#b3fbff';
       for (const side of [-1,1]) {
         ctx.save();
         ctx.translate(x+side*2.18,z-side*2.18);
@@ -172,7 +197,6 @@ export function streets(scene, stops, random) {
       ctx.shadowBlur = 12;
       ctx.shadowColor = '#ff8f15';
       line('#ffd96c',.22,[x-7.4,z+11.5,x-7.4,z-11.5,x+7.4,z-11.5,x+7.4,z+11.5,x-7.4,z+11.5]);
-      lettering(t.name.toUpperCase(),x,z+8.3,1.65,'#ffdc76');
       ctx.shadowBlur = 0;
       for (const s of [-1,1]) {
         for (let j = -8; j < 8; j += 3) line('#ffe8a5',.24,[x+s*6-.6,z+j,x+s*6,z+j-.55,x+s*6+.6,z+j]);
@@ -188,7 +212,25 @@ export function streets(scene, stops, random) {
     rain(ctx,stops);
     for (let i = 0; i < 85000; i++) rect(random() < .5 ? '#789cf51a' : '#06092746', random()*132-73,random()*146-73,.23,.075);
   });
-  decal(scene,0,0,0,160,160,new T.MeshBasicMaterial({ map }));
+  const grain=texture(128,128,ctx=>{
+    const pixels=ctx.createImageData(128,128);
+    for(let i=0;i<pixels.data.length;i+=4) {
+      const v=128+Math.sin(i*1.273)*Math.cos(i*i*.37)*110;
+      pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v;
+      pixels.data[i+3]=255;
+    }
+    ctx.putImageData(pixels,0,0);
+  });
+  grain.wrapS=grain.wrapT=T.RepeatWrapping;
+  const surface=new T.MeshBasicMaterial({map});
+  surface.onBeforeCompile=shader=>{
+    shader.uniforms.grain={value:grain};
+    shader.fragmentShader='uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n diffuseColor.rgb *= .84 + .32 * texture2D(grain, vUv * 54.).r;');
+  };
+  surface.addEventListener('dispose',()=>grain.dispose());
+  decal(scene,0,0,0,160,160,surface);
+  roadLabels(scene,stops);
   const fixtures = model();
   const {x,z} = trials[2];
   const goalX=trials[1].x, goalZ=trials[1].z-9;

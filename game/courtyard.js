@@ -27,11 +27,31 @@ export function makeCourtyard(scene,random) {
       }
     }
   });
-  decal(corner,0,.034,0,10,10,new T.MeshBasicMaterial({map:chalk,alphaTest:.45}));
+  decal(corner,0,.034,0,15,15,new T.MeshBasicMaterial({map:chalk,alphaTest:.45}));
+  const pool=new T.Mesh(new T.RingGeometry(7.6,10.3,80),new T.MeshBasicMaterial({color:0x087acc}));
+  pool.rotation.x=-Math.PI/2;
+  pool.position.y=.045;
+  corner.add(pool);
+  const cold=new T.Color(0x087acc),hot=new T.Color(0xff3505);
+  const rim=model(),stream=model(),drop=new T.IcosahedronGeometry();
+  for (let i=0;i<64;i++) {
+    const a=i*Math.PI/32;
+    for (const r of [7.57,10.37]) rim.box(0x576080,Math.sin(a)*r,.035,Math.cos(a)*r,r*.1,.07,.17,0,a);
+    if (i%2 || Math.min(Math.abs(Math.sin(a)),Math.abs(Math.cos(a)))<.33) continue;
+    for (let j=0;j<9;j++) {
+      const u=j/8, r=10-2*u;
+      stream.shape(drop,0xffffff,Math.sin(a)*r,.1+Math.sin(u*Math.PI)*1.22,Math.cos(a)*r,
+        .085,.23,.14,Math.cos(u*Math.PI)*.9,a);
+    }
+  }
+  rim.mesh(corner);
+  const jets=stream.mesh(corner,true);
+  jets.material=jets.material.clone();
+  const mist=new T.Color(0x72faff),sparks=new T.Color(0xffaa16);
   const bone = model(), fire = model();
   const skull = new T.DodecahedronGeometry();
   for (let i=0;i<5;i++) {
-    const a = Math.PI/4+i*Math.PI*.4, x = Math.sin(a)*4.8, z = Math.cos(a)*4.8;
+    const a = Math.PI/4+i*Math.PI*.4, x = Math.sin(a)*7.15, z = Math.cos(a)*7.15;
     bone.shape(skull,0xf8e3be,x,.71,z,.59,.61,.54);
     bone.box(0xe2c39e,x,.29,z,.72,.42,.6,0,.74);
     for (const s of [-1,1]) {
@@ -47,12 +67,16 @@ export function makeCourtyard(scene,random) {
   }
   bone.mesh(corner);
   const flames = fire.mesh(corner,true);
-  const progress=new T.Mesh(new T.RingGeometry(4.94,5.18,120,1,Math.PI/2,-Math.PI*2),
+  const progress=new T.Mesh(new T.RingGeometry(7.19,7.54,120,1,Math.PI/2,-Math.PI*2),
     new T.MeshBasicMaterial({color:0xffb437,side:T.DoubleSide}));
   progress.rotation.x=-Math.PI/2;
   progress.position.y=.075;
   corner.add(progress);
   return (world,t) => {
+    jets.material.color.copy(mist).lerp(sparks,world.blend);
+    pool.material.color.copy(cold).lerp(hot,world.blend);
+    jets.scale.y=1+.17*Math.sin(t*3.7);
+    jets.rotation.y=.024*Math.sin(t*1.5);
     progress.visible=world.dwell>0 && !world.active;
     if (progress.visible) progress.geometry.setDrawRange(0,6*Math.floor(20*world.dwell));
     flames.visible=world.active;

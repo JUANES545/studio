@@ -2,13 +2,66 @@ import * as T from '../vendor/three.module.min.js';
 import { model, texture } from './model.js';
 import { ground } from './physics.js';
 import { monument } from './plaza.js';
-import { pointAt, length } from './circuit.js';
+import { pointAt, length, gap } from './circuit.js';
+
+function underworld(parent,rock) {
+  const basalt=model(),magma=model(),bones=model(),boat=model();
+  const ivory=0xffdaa3,coal=0x251126;
+  const x=-62,z=-91;
+  basalt.tube(0x411327,x,17,z,7,36,42,12);
+  magma.tube(0xff7805,x,38,z,7.1,7.5,1,12);
+  for (let i=0;i<11;i++) {
+    const a=i*.57;
+    for (let j=0;j<9;j++) {
+      const r=7.2+2.95*j,theta=a+.048*Math.sin(i+j);
+      magma.shape(rock,j%3 ? 0xff3b08 : 0xffb509,x+r*Math.sin(theta),37-j*4.25,z+r*Math.cos(theta),1.1,3.7,1.6,-.6,theta);
+    }
+  }
+  for (let i=0;i<20;i++) magma.shape(rock,i%2?0xff6210:0xffb516,x+Math.sin(i*7)*7,39+i%8,z+Math.cos(i*9)*5,.53,.92,.53);
+  basalt.mesh(parent);
+  const lava=magma.mesh(parent,true);
+  lava.material=lava.material.clone();
+  lava.material.fog=false;
+  const pit=new T.Group();
+  pit.position.set(gap.x,1.15,(gap.edge+gap.end)/2);
+  parent.add(pit);
+  for (let i=0;i<8;i++) {
+    const sx=(i%2 ? 1 : -1)*(5+i%3),sz=Math.floor(i/2)*4-6;
+    bones.shape(rock,ivory,sx,1.93,sz,.47,.5,.44);
+    for (const side of [-1,1]) {
+      bones.shape(rock,coal,sx+side*.15,1.95,sz+.36,.1,.1,.09);
+      bones.box(ivory,sx+side*.64,1.2,sz,.12,1.28,.14,0,0,-side*.37);
+    }
+    bones.box(ivory,sx,.74,sz,.17,1.66,.16);
+    for(let j=0;j<4;j++) bones.box(ivory,sx,.55+.22*j,sz,.7+j*.09,.105,.4);
+    for(let j=0;j<7;j++) bones.box(0xffb115,sx*.71,.01,sz+j*.43,.37+j*.24,.025,.09,0,.1*j);
+  }
+  bones.mesh(pit,true);
+  boat.tube(0x321323,0,.42,0,1.28,.85,.86,8);
+  for(const s of [-1,1]) {
+    boat.box(0x621f1d,s*.88,.45,0,.36,.78,4.9);
+    boat.box(0xffb22a,s*.88,.91,0,.17,.12,5.1);
+    boat.box(coal,0,.79,s*2.35,1.94,1.13,.36,s*.5);
+  }
+  boat.tube(coal,0,1.93,0,.46,1,2.48,8);
+  boat.shape(rock,0x46112a,0,3.41,0,.72,.84,.68);
+  boat.shape(rock,coal,0,3.37,.44,.52,.61,.33);
+  for(const s of [-1,1]) boat.box(0xffcb34,s*.16,3.44,.76,.15,.09,.05);
+  boat.box(0xe4a967,1.03,2.17,0,.105,5.85,.105,0,0,-.26);
+  boat.box(0xffa526,1.8,4.98,0,.48,.69,.48);
+  const ferryman=boat.mesh(pit,true);
+  return t=>{
+    ferryman.position.set(Math.sin(t*.36)*2.4,.12*Math.sin(t*2),Math.sin(t*.56)*4.7);
+    ferryman.rotation.set(0,.52+.22*Math.sin(t*.44),.06*Math.cos(t*2));
+  };
+}
 
 // Entirely decorative. The street plan and physics continue to use the same world.
 export function inferno(scene,stops) {
   const root=new T.Group();
   scene.add(root);
   const rock=new T.DodecahedronGeometry();
+  const ferry=underworld(root,rock);
   const skull=model(),flame=model();
   const ivory=0xffbe82, ash=0x200d21;
   skull.shape(rock,ivory,0,1.29,0,.96,.92,.77);
@@ -86,7 +139,7 @@ export function inferno(scene,stops) {
   const sky=scene.background;
   const hellSky=texture(512,256,ctx=>{
     const g=ctx.createLinearGradient(0,0,0,256);
-    g.addColorStop(0,'#2c021c');g.addColorStop(.16,'#af1622');g.addColorStop(.29,'#ff6c12');g.addColorStop(1,'#2c0914');
+    g.addColorStop(0,'#600314');g.addColorStop(.16,'#e31d14');g.addColorStop(.29,'#ff5312');g.addColorStop(1,'#740717');
     ctx.fillStyle=g;ctx.fillRect(0,0,512,256);
     for (let i=0;i<100;i++) {
       ctx.fillStyle=i%2 ? '#ffcc8fbb' : '#fa5613';
@@ -117,6 +170,8 @@ export function inferno(scene,stops) {
     scene.fog.density=.0072+level*(aspect<.85 && Math.abs(car.x)<16.5 && car.z>=16 && car.z<39 ? .0005 : .008);
     root.visible=level>0;
     if (!root.visible) return;
+    root.scale.y=level;
+    ferry(t);
     let count=0;
     for (let i=0;i<sites.length;i++) {
       const {x,y,z,scale}=sites[i];

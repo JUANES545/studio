@@ -189,6 +189,7 @@ kbd { font: inherit; color: var(--gold); }
 #nitro.empty { color:var(--mist); border-style:dashed; }
 #nitro.empty #charge { background:var(--gold); }
 #nitro.boosting #charge { background:var(--night); }
+body:not(.tactile) #touch button.held { background:var(--cyan); color:var(--night); }
 @media(max-width:65rem) {
   [data-input="keyboard"] h1 { display:none; }
   #nearby { bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 56px); }
