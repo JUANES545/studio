@@ -9,7 +9,8 @@ for (const x of [-61,-37,-12,12,30,50]) {
   for (const z of [-43,-13,12,42,65]) {
     if ((z===-13 || z===42) && [-61,-12,30].includes(x)) continue;
     if (z===12 && (Math.abs(x)<=37 || x===50)) continue;
-    if (x===-12 && z===-43) continue;
+    if ((z===-43 || z===-13) && x>=-37 && x<=30) continue;
+    if (z===65 && x===30) continue;
     plots.push({x,z});
   }
 }

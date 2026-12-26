@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { texture } from './model.js';
-import { clamp, ground } from './physics.js';
+import { clamp, ground, padOffset, onPad, trials } from './physics.js';
 import { plaza, monument, signZ } from './plaza.js';
 
 // Share one band and two camera-facing glyphs across the whole city.
@@ -42,13 +42,37 @@ export function hologram(scene) {
     new T.MeshBasicMaterial({map:icons,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
   const right=left.clone();
   scene.add(wall,left,right);
+  const slab=texture(512,256,ctx=>{
+    ctx.fillStyle='#091226';
+    ctx.fillRect(0,0,512,256);
+    ctx.strokeStyle='#ffc23b';
+    ctx.shadowColor='#ff8c00';
+    ctx.shadowBlur=14;
+    ctx.lineWidth=7;
+    ctx.strokeRect(6,6,500,244);
+    ctx.lineWidth=2;
+    ctx.strokeRect(17,17,478,222);
+    for (const x of [28,148,258,378]) {
+      ctx.drawImage(icons.image,0,0,128,128,x,71,112,112);
+    }
+  });
+  const pads=new T.InstancedMesh(new T.PlaneGeometry(8.6,4.6),new T.MeshBasicMaterial({map:slab}),trials.length);
+  const stamp=new T.Matrix4().makeRotationX(-Math.PI/2);
+  trials.forEach((trial,i)=>pads.setMatrixAt(i,stamp.setPosition(trial.x,.067,trial.z+padOffset)));
+  pads.frustumCulled=false;
+  scene.add(pads);
+  const border=new T.Mesh(new T.BoxGeometry(8.6,1,4.6),wall.material);
+  scene.add(border);
   const cursor=new T.Ray(), axis=new T.Vector3(), position=new T.Vector3();
   const carBox=new T.Box3(new T.Vector3(-1.65,-.1,-3),new T.Vector3(1.65,1.8,3));
   const statueBox=new T.Box3(new T.Vector3(monument.x-5,0,monument.z-5),new T.Vector3(monument.x+5,6,monument.z+5));
-  let current;
-  function show(zone,car,camera,t) {
+  let current, start=0;
+  function show(zone,car,camera,t,reduced) {
+    if (current!==zone) start=t;
     current=zone;
-    wall.visible=Boolean(zone);
+    pads.visible=car.x<68;
+    border.visible=Boolean(zone?.goal);
+    wall.visible=Boolean(zone && !zone.goal);
     left.visible=right.visible=Boolean(zone?.goal || zone===plaza || zone===monument);
     if (!zone) return;
     const retry=zone.goal || zone===plaza;
@@ -57,12 +81,22 @@ export function hologram(scene) {
     left.material.color.setHex(retry ? 0xffdb68 : 0x87ffff);
     icons.offset.x=zone===monument ? .5 : 0;
     const radius=zone===monument ? 7.2 : retry ? 4.1 : 4.75;
-    const x=zone.goal ? clamp(car.x,zone.x-3.5,zone.x+3.5) : zone.x;
-    const z=zone.goal ? clamp(car.z,zone.z-8,zone.z+8) : zone===plaza ? signZ+5 : zone.z;
+    const x=zone.x;
+    const z=zone.goal ? zone.z+padOffset : zone===plaza ? signZ+5 : zone.z;
     const y=ground(x,z)+.055;
     const h=1.25+.15*Math.sin(t*2.7);
     wall.position.set(x,y+h/2,z);
     wall.scale.set(radius,h,radius);
+    if (zone.goal) {
+      const rise=reduced ? 1 : clamp((t-start)*3.8,0,1);
+      border.scale.y=.18+rise*1.52;
+      border.position.set(x,y+border.scale.y/2,z);
+      for (const badge of [left,right]) {
+        badge.position.set(x+(badge===left ? -3.55 : 3.55),y+.15+rise*1.8,z);
+        badge.quaternion.copy(camera.quaternion);
+      }
+      return;
+    }
     band.offset.x=t*.42;
     if (!right.visible) {
       // The project rings already have two play glyphs in the street atlas.
@@ -82,6 +116,11 @@ export function hologram(scene) {
     cursor.direction.set(2*(x-box.left)/box.width-1,1-2*(y-box.top)/box.height,.5)
       .unproject(camera).sub(cursor.origin).normalize();
     if (left.visible && (cursor.distanceSqToPoint(left.position)<1.3 || cursor.distanceSqToPoint(right.position)<1.3)) return true;
+    if (zone.goal) {
+      if (cursor.direction.y>=0) return false;
+      cursor.at((.067-cursor.origin.y)/cursor.direction.y,position);
+      return onPad(zone,position.x,position.z);
+    }
     if (zone===monument && cursor.intersectsBox(statueBox)) return true;
     if (cursor.direction.y<0) {
       // Clip the pick ray to the band's height before testing its horizontal radius.
@@ -91,7 +130,6 @@ export function hologram(scene) {
       cursor.at(clamp(closest,(height-wall.scale.y/2)/-d.y,(height+wall.scale.y/2)/-d.y),position);
       if (Math.hypot(position.x-center.x,position.z-center.z)<=wall.scale.x+.12) return true;
       cursor.at(-cursor.origin.y/cursor.direction.y,position);
-      if (zone.goal && Math.abs(position.x-zone.x)<=8 && Math.abs(position.z-zone.z)<=13.5) return true;
       if (zone===plaza && Math.abs(position.x)<16.5 && position.z>=16 && position.z<35) return true;
     }
     // At this camera angle the road behind a hovering car can be outside its zone.

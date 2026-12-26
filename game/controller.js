@@ -22,11 +22,11 @@ export function glyphs(type) {
 
 export function controller(onInput,action) {
   const states=new Map();
-  const output={x:0,up:0,pedal:0,turbo:false};
+  const output={x:0,up:0,pedal:0,turbo:false,drift:false};
   let active, connected=false, scanAt=0;
   function neutral() {
     output.x=output.up=output.pedal=0;
-    output.turbo=false;
+    output.turbo=output.drift=false;
   }
   function clear() {
     neutral();
@@ -98,6 +98,7 @@ export function controller(onInput,action) {
       output.up=y*scale;
       output.pedal=pedal;
       output.turbo=buttons[5].pressed;
+      output.drift=buttons[4].pressed;
       if (menu && direction && !(pressed&0xfff)) {
         if (direction!==state.direction || now>=state.repeatAt) {
           state.repeatAt=now+(direction===state.direction ? 155 : 380);

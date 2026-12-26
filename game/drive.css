@@ -93,7 +93,7 @@ nav { margin-left: auto; }
 #best { color: var(--gold); }
 #folded-map, #close .return, .nested #close .dismiss { display:none; }
 .nested #close .return { display:block; }
-dialog.map #title, #nearby { position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; height:1px; }
+dialog.map #title, [data-input="touch"] #nearby { position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; height:1px; }
 dialog.map #pad-menu { display:none; }
 dialog.map #folded-map { display:block; color:var(--cyan); }
 #close { padding:.5rem; margin-left:auto; }
@@ -171,7 +171,30 @@ body:has(#route.racing) .speed { display:none; }
 #speed { font-size: 2.25rem; line-height: 1; color: var(--cyan); }
 kbd { font: inherit; color: var(--gold); }
 [aria-pressed="true"] kbd { color: inherit; }
-#touch { display: none; }
+#touch, .key, #directions { display: none; }
+[data-input="keyboard"] .key { display:inline; font-size:.8rem; color:inherit; }
+.tactile #hud .key { display:none; }
+#nearby,#directions {
+  position:fixed; z-index:1; left:50%; transform:translateX(-50%); pointer-events:none;
+  background:#050d1be6; padding:.42rem .72rem; border-radius:2rem; font-weight:650;
+  font-size:.88rem; width:max-content; max-width:85vw; color:var(--ice);
+}
+#nearby { bottom:max(var(--edge),env(safe-area-inset-bottom)); }
+#nearby kbd { color:var(--gold); margin-right:.55rem; }
+[data-input="keyboard"] #directions { display:block; top:max(var(--edge),env(safe-area-inset-top)); }
+.playing:has(#route.racing) #directions { display:none; }
+#nitro { position:relative; overflow:hidden; }
+#charge { position:absolute; bottom:3px; left:15%; width:70%; height:3px; background:#ff61ad; transform-origin:left; }
+#nitro.empty { color:var(--mist); border-style:dashed; }
+#nitro.empty #charge { background:var(--gold); }
+#nitro.boosting #charge { background:var(--night); }
+@media(max-width:65rem) {
+  [data-input="keyboard"] h1 { display:none; }
+  #nearby { bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 56px); }
+}
+@media(max-width:25rem) {
+  [data-input="keyboard"] #directions { font-size:.72rem; padding:.4rem; left:45%; }
+}
 #catalog, #fallback { max-width: 42rem; margin: 1rem auto; }
 dialog {
   color: var(--ice);
@@ -330,10 +353,11 @@ body.tactile {
   border: 2px solid var(--accent);
   box-shadow: 0 0 10px #00b4ff36, inset 0 0 14px #0a95ff4d;
 }
-.tactile #hud :is(#hover,[data-key="Space"]) { right: calc(var(--right) + var(--key) + 8px); }
-.tactile #hud #hover { bottom: calc(var(--bottom) + var(--high) + 8px); }
-.tactile #hud #touch [data-key="ShiftLeft"] { --accent: #ff429e; }
-.tactile #hud #touch [data-key="ShiftLeft"].held { --accent: #ff70b5; }
+.tactile #hud :is(#hover,[data-key="KeyF"]) { right: calc(var(--right) + var(--key) + 8px); }
+.tactile #hud :is(#hover,[data-key="Space"]) { bottom: calc(var(--bottom) + var(--high) + 8px); }
+.tactile #hud #touch #nitro { --accent: #ff429e; }
+.tactile #hud #touch [data-key="Space"] { --accent:var(--gold); }
+.tactile #hud #touch #nitro.empty { border-style:dashed; --accent:var(--mist); }
 .tactile #hud :is(#hover[aria-pressed="true"],[data-key].held) {
   color: var(--night);
   background: var(--accent);
@@ -355,10 +379,10 @@ body:not(.tactile.road) :is([data-key="Brake"],[data-key="Gas"]) { display:none;
 .tactile.road #hud #touch [data-key="Gas"] { --accent:#55ffbe; color:var(--accent); }
 .tactile.road #hud #touch [data-key="Brake"] { --accent:#ff766e; color:var(--accent); right:calc(var(--right) + var(--key) + 8px); }
 .tactile.road #hud #touch [data-key].held { color:var(--night); }
-.tactile.road #hud #touch :is([data-key="Space"],[data-key="ShiftLeft"]) {
+.tactile.road #hud #touch :is([data-key="KeyF"],[data-key="ShiftLeft"]) {
   bottom:calc(var(--bottom) + var(--high) + 8px);
 }
-.tactile.road #hud #hover { bottom:calc(var(--bottom) + var(--high)*2 + 16px); }
+.tactile.road #hud :is(#hover,[data-key="Space"]) { bottom:calc(var(--bottom) + var(--high)*2 + 16px); }
 @media (max-height: 400px) {
   body.tactile { --edge: 9px; --stick: 104px; --key: 66px; --high: 46px; }
   .tactile.road #stick { width:min(28vw,186px); bottom:var(--bottom); }
@@ -392,14 +416,17 @@ body:not(.tactile.road) :is([data-key="Brake"],[data-key="Gas"]) { display:none;
 #pad-menu { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin-top:.9rem; color:var(--mist); font-size:.875rem; }
 dialog:has(#shortcuts:not([hidden])) #pad-menu { display:none; }
 #pad-menu kbd[data-pad="1"], #mute-hint { margin-left:auto; }
-body[data-pad]:not([data-pad=""]) #touch {
+body:not(.tactile) #touch {
   position: fixed; display: flex; align-items: center; gap: .5rem; z-index: 1;
   right: max(var(--edge),env(safe-area-inset-right));
   bottom: calc(max(var(--edge),env(safe-area-inset-bottom)) + 54px);
 }
-body[data-pad]:not([data-pad=""]) #stick { display:none; }
-body[data-pad]:not([data-pad=""]) .speed { display:none; }
-body[data-pad]:not([data-pad=""]) #dash { width: max-content; }
+body:not(.tactile) #touch button { padding:.5rem .65rem; }
+body:not(.tactile) #stick { display:none; }
+body:not(.tactile) #dash { width: max-content; }
+@media(min-width:58.01rem) {
+  body:not(.tactile) .speed { position:fixed; right:max(var(--edge),env(safe-area-inset-right)); bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 109px); width:auto; }
+}
 kbd[data-pad] {
   display: inline-grid; place-items: center; font-weight: 700;
   font-size: .78rem; line-height: 1; background: #101931; color: var(--ice);
@@ -415,8 +442,10 @@ body[data-pad="xbox"] kbd[data-pad="3"] { color:var(--gold); }
 kbd[data-pad="1"] { color:#ff8986; }
 body[data-pad]:not([data-pad=""]) button:focus { outline:3px solid var(--gold); outline-offset:2px; }
 body[data-pad]:not([data-pad=""]) :is(video,a,summary):focus { outline:3px solid var(--gold); outline-offset:2px; }
-@media (max-width:58rem) {
-  body[data-pad]:not([data-pad=""]) #touch { bottom:max(var(--edge),env(safe-area-inset-bottom)); }
+@media (max-width:65rem) {
+  body:not(.tactile) #touch { bottom:max(var(--edge),env(safe-area-inset-bottom)); }
+  body:not(.tactile) #dash { bottom:auto; top:calc(max(var(--edge),env(safe-area-inset-top)) + 56px); }
+  body:not(.tactile) .speed { position:static; }
 }
 @media (max-width:27rem) {
   body[data-pad]:not([data-pad=""]) nav { gap:.25rem; }

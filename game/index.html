@@ -3,16 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Cordillera Drive · Juan Mejía · Senior Software Engineer</title>
+  <title>┄┄ 🚗 Juan Mejía</title>
   <meta name="description" content="Drive through Bogotá and discover five apps by Juan Mejía, Senior Software Engineer.">
-  <link rel="icon" href="../art/jm.svg">
+  <link rel="icon" type="image/svg+xml" href="road.svg">
   <link rel="stylesheet" href="drive.css">
   <script type="module" src="drive.js"></script>
 </head>
 <body>
   <main>
-    <canvas hidden id="city" aria-label="Cordillera Drive. Drive with arrows or WASD. Press E in a glowing zone." aria-describedby="nearby" tabindex="0"></canvas>
-    <span id="nearby" role="status"></span>
+    <canvas hidden id="city" aria-label="Cordillera Drive. Drive with arrows or WASD. Use Enter or E in a glowing zone." aria-describedby="nearby" tabindex="0"></canvas>
     <header>
       <a href="../" class="home" aria-label="Studio" title="Studio"><img src="../art/jm.svg" width="30" height="30" alt=""></a>
       <h1>Cordillera Drive</h1>
@@ -20,11 +19,13 @@
         <button id="art-back" hidden title="Back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
         <button id="guide" aria-label="Pause and controls" title="Pause and controls (P)">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path stroke="currentColor" stroke-width="5" d="M6 2v16M14 2v16"/></svg>
-          <kbd data-pad="9" hidden></kbd>
+          <kbd class="key">Esc</kbd><kbd data-pad="9" hidden></kbd>
         </button>
       </nav>
     </header>
     <div id="hud" hidden>
+      <div id="directions" aria-hidden="true"><kbd>WASD</kbd> · ↑ ← ↓ →</div>
+      <div id="nearby" role="status" hidden><kbd class="key">Enter</kbd><kbd data-pad="0" hidden></kbd><span></span></div>
       <output id="goal" hidden>GOAL!</output>
       <div id="timing" hidden><strong id="clock"></strong><span id="sector"></span><span id="best"></span></div>
       <button id="route" aria-label="Map and challenges" title="Map and challenges (M)">
@@ -42,7 +43,7 @@
       <div id="dash">
         <div class="speed"><strong id="speed">0</strong> km/h</div>
         <button id="hover" aria-label="Hover" title="Hover or land (H)" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13v-2l3-1 3-4h7l3 4 2 1v3H3zM9 10h7"/><path class="on" d="M5 17h14M9 20h6"/><path class="off" d="M5 14v3h3v-3m8 0v3h3v-3"/></svg><kbd data-pad="3" hidden></kbd>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13v-2l3-1 3-4h7l3 4 2 1v3H3zM9 10h7"/><path class="on" d="M5 17h14M9 20h6"/><path class="off" d="M5 14v3h3v-3m8 0v3h3v-3"/></svg><kbd class="key">H</kbd><kbd data-pad="3" hidden></kbd>
         </button>
         <button id="reset" aria-label="Recover" title="Recover or reset lap (R)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/><circle cx="12" cy="12" r="2"/></svg><kbd data-pad="8" hidden></kbd>
@@ -64,8 +65,9 @@
         <button data-key="Gas" aria-label="Accelerate" title="Accelerate">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7M5 20l7-7 7 7"/></svg>
         </button>
-        <button data-key="Space" aria-label="Jump" title="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M12 16V3M5 10l7-7 7 7"/></svg><kbd data-pad="2" hidden></kbd></button>
-        <button data-key="ShiftLeft" aria-label="Turbo" title="Hold for turbo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-10 12h7l-1 8 10-12h-7z"/></svg><kbd data-pad="5" hidden></kbd></button>
+        <button data-key="KeyF" aria-label="Jump" title="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M12 16V3M5 10l7-7 7 7"/></svg><kbd class="key">F</kbd><kbd data-pad="2" hidden></kbd></button>
+        <button data-key="Space" aria-label="Drift" title="Hold to drift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12-1-4 2-5 10 2 1 6-2 4zm0 3c-9 2 6 4-3 6m12-4c-9 2 6 4-2 5M6 8l11 2"/></svg><kbd class="key">Space</kbd><kbd data-pad="4" hidden></kbd></button>
+        <button id="nitro" data-key="ShiftLeft" aria-label="Nitro" title="Hold for nitro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-10 12h7l-1 8 10-12h-7z"/></svg><kbd class="key">Shift</kbd><kbd data-pad="5" hidden></kbd><span id="charge" aria-hidden="true"></span></button>
       </div>
     </div>
     <p id="fallback" role="status">Explore the apps below or visit <a href="../#work">Studio</a> for the full portfolio.</p>
@@ -117,7 +119,7 @@
         <h2 id="title">Paused</h2>
         <svg id="folded-map" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3V6Zm7-3v15m6-12v15"/></svg>
         <span id="context" aria-hidden="true"></span>
-        <button id="close" title="Resume" aria-label="Resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dismiss" d="M5 5l14 14M5 19 19 5"/><path class="return" d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+        <button id="close" title="Resume" aria-label="Resume"><kbd class="key">Esc</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dismiss" d="M5 5l14 14M5 19 19 5"/><path class="return" d="M20 12H4m7-7-7 7 7 7"/></svg></button>
       </div>
       <div id="help" hidden>
         <div id="options">
@@ -130,7 +132,7 @@
           <a id="contact" href="../#contact" title="Contact" aria-label="Contact">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg>
           </a>
-          <button id="sound" aria-label="Sound" aria-pressed="false" title="Enable sound">
+          <button id="sound" aria-label="Sound" aria-pressed="true" title="Mute sound">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
           </button>
           <button id="restore" hidden title="Return to night" aria-label="Return to night">
@@ -149,14 +151,15 @@
       <dl id="shortcuts" hidden>
         <dt>Drive</dt><dd><kbd>WASD / ↑↓←→</kbd><span>Stick / slide</span><b>Left stick</b></dd>
         <dt>Gas / brake</dt><dd><kbd>W / S</kbd><span data-icons="Gas Brake">Pedals</span><kbd data-pad="7" hidden></kbd> <kbd data-pad="6" hidden></kbd></dd>
-        <dt>Turbo</dt><dd><kbd>Shift</kbd><span data-icons="ShiftLeft">Bolt</span><kbd data-pad="5" hidden></kbd></dd>
-        <dt>Jump</dt><dd><kbd>Space</kbd><span data-icons="Space">Up arrow</span><kbd data-pad="2" hidden></kbd></dd>
+        <dt>Drift</dt><dd><kbd>Space</kbd><span data-icons="Space">Skid</span><kbd data-pad="4" hidden></kbd></dd>
+        <dt>Nitro</dt><dd><kbd>Shift</kbd><span data-icons="ShiftLeft">Bolt</span><kbd data-pad="5" hidden></kbd></dd>
+        <dt>Jump</dt><dd><kbd>F</kbd><span data-icons="KeyF">Up arrow</span><kbd data-pad="2" hidden></kbd></dd>
         <dt>Hover / land</dt><dd><kbd>H</kbd><span data-icons="hover">Car</span><kbd data-pad="3" hidden></kbd></dd>
         <dt>Recover</dt><dd><kbd>R</kbd><span data-icons="reset">Reset</span><kbd data-pad="8" hidden></kbd></dd>
         <dt>Map</dt><dd><kbd>M</kbd><span data-icons="trials">Minimap</span><kbd data-pad="11" hidden></kbd></dd>
         <dt>Rain</dt><dd><kbd>V</kbd><span data-icons="rain">Cloud</span><kbd data-pad="10" hidden></kbd></dd>
         <dt>Pause</dt><dd><kbd>P / Esc</kbd><span data-icons="guide">Pause</span><kbd data-pad="9" hidden></kbd></dd>
-        <dt>Interact</dt><dd><kbd>E</kbd><span>Tap zone</span><kbd data-pad="0" hidden></kbd></dd>
+        <dt>Interact</dt><dd><kbd>Enter / E</kbd><span>Tap zone</span><kbd data-pad="0" hidden></kbd></dd>
         <dt>Back</dt><dd><kbd>Esc</kbd><span data-icons="close">Close</span><kbd data-pad="1" hidden></kbd></dd>
         <dt>Video sound</dt><dd><kbd>M</kbd><span data-icons="sound">Speaker</span><kbd data-pad="2" hidden></kbd></dd>
       </dl>

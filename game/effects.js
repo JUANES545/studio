@@ -2,6 +2,63 @@ import * as T from '../vendor/three.module.min.js';
 import { texture } from './model.js';
 import { ground } from './physics.js';
 
+export function tireMarks(scene) {
+  const capacity=384, life=3;
+  const marks=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    transparent:true,blending:T.MultiplyBlending,depthWrite:false,side:T.DoubleSide
+  }),capacity);
+  marks.frustumCulled=false;
+  marks.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  scene.add(marks);
+  const stamp=new T.Object3D(), color=new T.Color();
+  const born=new Float64Array(capacity);
+  const tip=[new T.Vector3(),new T.Vector3()], start=new T.Vector3();
+  let head=0,count=0,connected=false,spawn,model;
+  return (car,time,reduced,classic)=>{
+    if (car.spawn!==spawn || classic!==model || reduced) {
+      head=count=0;
+      connected=false;
+      spawn=car.spawn;
+      model=classic;
+    }
+    const painting=car.wheelContact && car.skid>.05 && !reduced;
+    if (painting) {
+      const s=Math.sin(car.angle), c=Math.cos(car.angle), arm=classic?1.65:1.78;
+      for (let i=0;i<2;i++) {
+        const side=(2*i-1)*(classic?1.15:1.39);
+        const x=car.x-arm*s+side*c, z=car.z+arm*c+side*s, y=ground(x,z)+.091;
+        const p=tip[i], dx=x-p.x,dz=z-p.z,dy=y-p.y,span=Math.hypot(dx,dz);
+        if (connected && span<.055) continue;
+        if (connected && span<4 && Math.abs(dy)<.5) {
+          stamp.position.copy(p).lerp(start.set(x,y,z),.5);
+          stamp.rotation.set(-Math.PI/2+Math.atan2(dy,span),Math.atan2(-dx,-dz),0,'YXZ');
+          stamp.scale.set(.23+.18*car.skid,Math.hypot(span,dy)+.04,1);
+          stamp.updateMatrix();
+          marks.setMatrixAt(head,stamp.matrix);
+          born[head]=time;
+          head=(head+1)%capacity;
+          count=Math.min(count+1,capacity);
+          marks.instanceMatrix.needsUpdate=true;
+        }
+        p.set(x,y,z);
+      }
+    }
+    connected=painting;
+    if (count && time-born[(head+capacity-1)%capacity]>life) head=count=0;
+    marks.visible=count>0;
+    marks.count=count;
+    let visible=0;
+    for (let i=0;i<count;i++) {
+      const fade=Math.max(0,1-(time-born[i])/life);
+      if (fade) visible++;
+      color.setScalar(1-fade*.995);
+      marks.setColorAt(i,color);
+    }
+    if (count) marks.instanceColor.needsUpdate=true;
+    return visible;
+  };
+}
+
 export function weather(scene) {
   const count=920;
   const streaks=new T.BufferGeometry();

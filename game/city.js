@@ -5,7 +5,7 @@ import { trials, clamp, courtyard, blocks } from './physics.js';
 import { makeCourtyard } from './courtyard.js';
 import { coupe } from './coupe.js';
 import { mountainPass } from './pass.js';
-import { exhaust, weather } from './effects.js';
+import { exhaust, weather, tireMarks } from './effects.js';
 import { square } from './square.js';
 import { signZ } from './plaza.js';
 import { inferno } from './inferno.js';
@@ -590,7 +590,8 @@ export function createCity(canvas, context, sim, stops) {
   const vehicle = coupe(scene);
   const pass = mountainPass(scene);
   const rain = weather(scene), trails = exhaust(scene);
-  let flames=0;
+  const rubber=tireMarks(scene);
+  let flames=0,marks=0;
   const celebrate = goalBurst(scene);
   const bird = hummingbird(scene);
   const fire = makeCourtyard(scene,random);
@@ -650,6 +651,7 @@ export function createCity(canvas, context, sim, stops) {
     vehicle.move(car,t,reduced,inspect);
     rain(car,t,raining && !reduced && !inspect,camera.aspect<1);
     flames=trails(car,sim.time,reduced || inspect,vehicle.classic);
+    marks=rubber(car,sim.time,reduced || inspect,vehicle.classic);
     pass.visible=car.x>24;
     if (pass.visible) {
       for (const part of pass.children) {
@@ -708,7 +710,7 @@ export function createCity(canvas, context, sim, stops) {
       previousX=car.x; previousZ=car.z; previousDistance=dist;
     }
     plazaView(camera,car,inspect);
-    cue.show(inspect ? null : sim.interaction(),car,camera,t);
+    cue.show(inspect ? null : sim.interaction(),car,camera,t,reduced);
     toys(camera,car.x<65);
     renderer.render(scene,camera);
   }
@@ -728,5 +730,5 @@ export function createCity(canvas, context, sim, stops) {
   }
   return { render, resize, dispose, heading, project, onCircle, circlePoint, selectClassic:vehicle.selectClassic, info:renderer.info,
     get blend(){return blend;},
-    get flames(){return flames;} };
+    get marks(){return marks;},get flames(){return flames;} };
 }

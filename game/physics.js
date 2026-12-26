@@ -7,13 +7,17 @@ export const trials = [
   { id: 'ramp', name: 'High Jump', goal: 'Launch off the ramp and clear the stripe', x: -26, z: 29 },
   { id: 'crates', name: 'Market', goal: 'Scatter three coffee crates', x: 26, z: 22 }
 ];
-export const courtyard = { id: 'courtyard', x: 48, z: 16 };
+export const courtyard = { id:'courtyard', x:0, z:52, radius:6.4 };
+export const padOffset=15.5;
+export function onPad(t,x,z) {
+  return Math.abs(x-t.x)<=4.3 && Math.abs(z-t.z-padOffset)<=2.3;
+}
 export const blocks = [
-  ['arcade',40,0,'Arcade','#ff3cd1'],
+  ['arcade',55,0,'Arcade','#ff3cd1'],
   ['clock',-26,-54,'Clock tower','#ab9bff'],
   ['clinic',-49,54,'Clinic','#53ddd8'],
-  ['exchange',0,54,'Exchange','#a7eb69'],
-  ['records',40,54,'Records','#ff757e']
+  ['exchange',-11,77,'Exchange','#a7eb69'],
+  ['records',36,77,'Records','#ff757e']
 ].map(([id,x,z,sign,color])=>({id,x,z,dataset:{sign,color}}));
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const decay = (value, target, rate, dt) => target + (value - target) * Math.exp(-rate * dt);
@@ -39,7 +43,7 @@ function suspend(car,fx,fz,dt,ax,az) {
   const sway=clamp((az*fx-ax*fz)/45,-1,1);
   const trim=lift*(.16*Math.min(1,car.speed/25)+.09*surge-.1*Math.abs(sway));
   const extension=reach-rideHeight*(1-lift)+trim;
-  let up = -gravity, pitch = 0, roll = 0;
+  let up = car.jumping ? -18.5 : -gravity, pitch = 0, roll = 0;
   let contact = 0;
   // The probe origin is 20 cm ahead of the midpoint between the two axles.
   for (const [side,forward] of supports) {
@@ -79,6 +83,7 @@ function suspend(car,fx,fz,dt,ax,az) {
     car.y = floor;
     car.vy = car.x>track.x ? car.vx*grade(car.x) : Math.max(0,floor ? -car.vz*.36 : 0);
   }
+  if (car.jumping && car.vy<=0 && (contact || car.y<=floor)) car.jumping=false;
   car.contact = contact;
   car.grounded = car.y-floor <= 5;
   car.wheelContact = !car.hover && !lift && car.y-floor<.025 && car.vy-car.vx*grade(car.x)<.25;
@@ -106,7 +111,8 @@ export function simulation(stops) {
   let launch = false;
   let checkpoint;
   let time = 0;
-  let accumulator = 0, reload = 0;
+  let accumulator = 0, reload = 0, refill=0, retries=0;
+  car.nitro=1;
   function add(zone, x, z, radius) {
     const home = { x: zone.x + x, z: zone.z + z };
     bodies.push({ zone, home, radius, ...home, vx: 0, vz: 0, tilt: 0, spin: 0, hit: false });
@@ -127,31 +133,44 @@ export function simulation(stops) {
     Object.assign(car, {
       x: zone===monument ? monument.x+7.8 : zone?.x ?? 0,
       z: zone===track || zone===cityExit || zone===plaza ? zone.z
-        : zone ? zone.z + (zone.goal ? 10 : zone===courtyard ? 8 : zone===monument ? 4.8 : 1) : 10,
+        : zone ? zone.z + (zone.goal ? padOffset : zone===courtyard ? 12 : zone===monument ? 4.8 : 1) : 10,
       y: rideHeight, vy: 0, vx: 0, vz: 0, angle: zone===cityExit ? -Math.PI/2 : 0, steer: 0, roll: 0, pitch: 0,
       yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1, lift: 1,
       hover: true, brake: false, turbo: false, speed: 0, wheels: 0, wheelContact:false,
-      spawn:(car.spawn??0)+1
+      spawn:(car.spawn??0)+1,drift:0,skid:0,jumping:false
     });
-    for (const b of bodies) {
-      if (b.zone === zone) Object.assign(b, b.home, { vx: 0, vz: 0, tilt: 0, spin: 0, hit: false });
+    if (zone?.goal) resetProps(zone);
+  }
+  function resetProps(zone) {
+    if (zone===ramp) launch=false;
+    if (zone===trials[1]) lastGoal=-Infinity;
+    for (const b of bodies) if (b.zone===zone) {
+      Object.assign(b,b.home,{vx:0,vz:0,tilt:0,spin:0,hit:false});
     }
+  }
+  function retry(zone) {
+    if (!zone?.goal || interaction()!==zone) return;
+    resetProps(zone);
+    retries++;
   }
   park();
   function nearby() {
-    if (Math.hypot(car.x-courtyard.x,car.z-courtyard.z)<8.5) return courtyard;
+    if (Math.hypot(car.x-courtyard.x,car.z-courtyard.z)<13) return courtyard;
+    for (const t of trials) if (onPad(t,car.x,car.z)) return t;
     if (Math.hypot(car.x-monument.x,car.z-monument.z)<10.6) return monument;
     if (Math.abs(car.x)<16.5 && car.z>=16 && car.z<35) return plaza;
     for (const s of stops) if (Math.hypot(car.x-s.x,car.z-s.z)<5.2) return s;
     for (const t of trials) if (Math.abs(car.x-t.x)<8 && Math.abs(car.z-t.z)<13.5) return t;
   }
   function jump() {
-    if (time < reload || !car.grounded) return;
-    car.vy += 9000/1000;
-    reload = time+2;
+    if (time<reload || car.jumping || !car.grounded) return;
+    car.vy+=12.2;
+    car.jumping=true;
+    reload=time+1.45;
   }
   function interaction() {
     const zone=nearby();
+    if (zone?.goal && (!onPad(zone,car.x,car.z) || car.y>2.4)) return;
     if (zone!==courtyard && (zone!==plaza || sign.moved)) return zone;
   }
 
@@ -261,7 +280,9 @@ export function simulation(stops) {
   const axes=['x','z'];
   function drive(dt,input) {
     const { gas, turn, turbo } = input;
-    car.turbo = turbo && gas > 0 && car.grounded;
+    if (!turbo && car.nitro>=.22) car.empty=false;
+    car.turbo = Boolean(turbo && gas>0 && car.grounded && !car.empty && car.nitro>0);
+    car.drift=decay(car.drift,input.drift && car.grounded ? 1 : 0,input.drift ? 9 : 5,dt);
     if (car.hover && input.absolute) {
       const difference=input.heading-car.angle;
       const error=Math.atan2(Math.sin(difference),Math.cos(difference));
@@ -272,7 +293,7 @@ export function simulation(stops) {
       const speed=gas*(car.turbo ? 36 : 23);
       car.brake=!gas && car.speed>2;
       if (car.grounded) {
-        const response=gas ? 4.6 : 4.9;
+        const response=(gas ? 4.6 : 4.9)*(1-.78*car.drift);
         car.vx=decay(car.vx,speed*Math.sin(input.heading),response,dt);
         car.vz=decay(car.vz,-speed*Math.cos(input.heading),response,dt);
       } else {
@@ -287,13 +308,13 @@ export function simulation(stops) {
     const longitudinal=car.vx*Math.sin(car.angle)-car.vz*Math.cos(car.angle);
     const reversing=road ? longitudinal<-.4 || (Math.abs(longitudinal)<=.4 && gas<0) : gas<0;
     // Torque still turns the chassis in free flight, but cannot redirect its momentum.
-    const torque = 28000*car.steer*(reversing ? -1 : 1);
+    const torque = 28000*car.steer*(1+.26*car.drift)*(reversing ? -1 : 1);
     car.yawRate += (torque/2400 - 5*car.yawRate)*dt;
     car.angle += car.yawRate*dt;
     const fx = Math.sin(car.angle), fz = -Math.cos(car.angle);
     let forward = car.vx * fx + car.vz * fz;
     const drag = car.grounded ? 1.5 : .2;
-    const grip = car.grounded ? 9-7*car.lift : 0;
+    const grip = car.grounded ? (9-7*car.lift)*(1-.96*car.drift) : 0;
     const slide = (car.vx * -fz + car.vz * fx) * Math.exp(-dt * (drag+grip));
     car.brake = car.grounded && (gas < 0 || (gas === 0 && forward > 2));
     const braking=road && forward*gas<0;
@@ -308,12 +329,19 @@ export function simulation(stops) {
     time += dt;
     const vx=car.vx,vz=car.vz;
     drive(dt,input);
+    if (car.turbo) {
+      car.nitro=Math.max(0,car.nitro-dt/4.5);
+      refill=time+1.1;
+      if (car.nitro<1e-8) { car.nitro=0; car.empty=true; car.turbo=false; }
+    } else if (time>refill) car.nitro=Math.min(1,car.nitro+dt/6);
     const fx=Math.sin(car.angle), fz=-Math.cos(car.angle);
     const previousX=car.x, previousZ=car.z;
     car.x += car.vx * dt;
     car.z += car.vz * dt;
     collide(previousX,previousZ);
     suspend(car,fx,fz,dt,(car.vx-vx)/dt,(car.vz-vz)/dt);
+    const slip=Math.abs(car.vz*fx-car.vx*fz-1.75*car.yawRate);
+    car.skid=car.wheelContact ? clamp((slip-1.3)/4,0,1) : 0;
     const floor = ground(car.x,car.z);
     if (Math.abs(car.x-ramp.x)<=4 && floor > 2 && car.vz < -5 && car.y-floor <= reach) launch = true;
     // Rear probes can still push on the lip after the centre clears it.
@@ -337,9 +365,10 @@ export function simulation(stops) {
       accumulator -= tick;
     }
   }
-  return { car, bodies, walls, won, lap, park, nearby, interaction, jump, advance, sign, world,
+  return { car, bodies, walls, won, lap, park, nearby, interaction, retry, jump, advance, sign, world,
+    get retries(){return retries;},
     recover: () => park(car.x>52 ? track : checkpoint===track ? cityExit : checkpoint),
     get goals() { return goals; }, get goalAge() { return time-lastGoal; },
-    get charging() { return time < reload; },
+    get charging() { return time<reload || car.nitro<1; },
     get time() { return time; } };
 }

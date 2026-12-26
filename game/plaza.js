@@ -55,7 +55,7 @@ export function signPhysics() {
 export function ritual(circle) {
   let dwell=0, latched=false, active=false, blend=0;
   function advance(car,dt) {
-    const inside=Math.hypot(car.x-circle.x,car.z-circle.z)<4.15 && car.y<2.5;
+    const inside=Math.hypot(car.x-circle.x,car.z-circle.z)<circle.radius && car.y<2.5;
     if (!inside) {
       latched=false;
       dwell=0;

@@ -1,4 +1,4 @@
-import { simulation, trials, courtyard } from './physics.js';
+import { simulation, trials, courtyard, padOffset } from './physics.js';
 import { sound } from './sound.js';
 import { track, cityExit, gates, pointAt } from './circuit.js';
 import { controller, glyphs } from './controller.js';
@@ -18,6 +18,13 @@ let raining=true, lastLaps=0, lastGate=-1, wasRacing, inspect=false, infernal=fa
 const gatePoints=gates.map(pointAt);
 const clock=$('#clock'), sector=$('#sector'), best=$('#best'), next=$('#next');
 const carMarker=$('#car'), speedometer=$('#speed'), goal=$('#goal'), nearby=$('#nearby');
+const bolt=$('#nitro'), charge=$('#charge'), directions=$('#directions');
+let lastCharge=-1, guideTimer;
+function showKeys() {
+  clearTimeout(guideTimer);
+  directions.hidden=device!=='keyboard';
+  if (!directions.hidden) guideTimer=setTimeout(()=>{directions.hidden=true;},6500);
+}
 let markerX, markerZ, markerAngle, lastClock=-1;
 function formatTime(seconds) {
   const ticks=Math.round(seconds*100);
@@ -25,10 +32,10 @@ function formatTime(seconds) {
 }
 const input = {gas:0, turn:0, turbo:false, absolute:false, analog:false, heading:0};
 const keys = new Set(), pointers = new Map();
-let shiftReady=0;
 const controls = new AbortController();
 const listen = (target, type, fn, capture=false) => target.addEventListener(type, fn, { signal: controls.signal, capture });
-const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space'];
+let shiftReady=0;
+const driveKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','ShiftLeft','ShiftRight','Space'];
 function down(a,b) {
   if (keys.has(a) || (b && keys.has(b))) return true;
   for (const value of pointers.values()) if (value===a || value===b) return true;
@@ -52,6 +59,7 @@ function setDevice(type) {
   if (device===type) return;
   device=type;
   document.body.dataset.input=type;
+  showKeys();
   clearManual();
   if (type==='keyboard' || type==='touch') padReader.clear();
   input.absolute=false;
@@ -133,7 +141,7 @@ function clearInput() {
   padReader.clear();
   input.absolute=false;
   input.gas=input.turn=0;
-  input.turbo=false;
+  input.turbo=input.drift=false;
   last = undefined;
 }
 
@@ -251,7 +259,7 @@ function interact() {
   if (!zone) return;
   if (zone===monument) viewArt(!inspect);
   else if (zone===plaza) { sim.sign.reset(); park(plaza); }
-  else if (zone.goal) park(zone);
+  else if (zone.goal) { sim.retry(zone); audio.cue(380,690); dirty=true; wake(); }
   else panel('presentation','',zone);
 }
 
@@ -283,7 +291,7 @@ function changeRain() {
 const actions = {
   KeyP: () => panel('help','Paused'), Escape: () => panel('help','Paused'),
   KeyM: () => panel('courses','Map'),
-  KeyE: interact, KeyH: toggle, KeyV:changeRain, Space: () => sim.jump(),
+  Enter: interact, KeyE: interact, KeyH: toggle, KeyV:changeRain, KeyF: () => sim.jump(),
   KeyR: () => { clearInput(); sim.recover(); syncMode(); snap = dirty = true; wake(); }
 };
 
@@ -328,6 +336,7 @@ function navigate(direction,root=dialog) {
 }
 
 function padAction(mask) {
+  if (navigator.userActivation?.hasBeenActive) audio.unlock();
   const pressed = i => mask & (1<<i);
   if (inspect && !pressed(9)) {
     if (pressed(0) || pressed(1)) viewArt(false);
@@ -431,9 +440,10 @@ function hud() {
     t.marker.setAttribute('fill',won.has(t.id)?'#80ffa2':'#ffdb5c');
   }
   lastScore=won.size;
-  const label=!zone ? '' : zone===monument ? 'View sculpture' : zone===plaza ? 'Reset letters'
-    : zone.goal ? `Retry ${zone.name}` : `Watch ${zone.querySelector('summary').textContent}`;
-  if (nearby.textContent!==label) nearby.textContent=label;
+  const label=!zone ? '' : zone===monument ? 'Sculpture' : zone===plaza ? 'Reset letters'
+    : zone.goal ? `Reset ${zone.name}` : zone.querySelector('summary').textContent;
+  nearby.hidden=!label;
+  nearby.querySelector('span').textContent=label;
 }
 
 function wake() {
@@ -465,6 +475,7 @@ function loop(now) {
   input.analog=device!=='keyboard';
   input.absolute=car.hover && input.analog && (magnitude>0 || (!trigger && input.absolute));
   input.turbo=down('ShiftLeft','ShiftRight') || (padActive && pad?.turbo) || false;
+  input.drift=down('Space') || (padActive && pad?.drift) || false;
   if (input.absolute) {
     if (magnitude) input.heading=city.heading(x,up);
     input.gas=magnitude*(1+Math.min(0,trigger));
@@ -480,14 +491,21 @@ function loop(now) {
     input.gas=!car.hover && reverse ? -1 : Number(down('KeyW','ArrowUp'))-Number(reverse);
     input.turn=Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'));
   }
-  // Allow Shift+Tab and browser shortcuts to resolve before launching from Shift alone.
-  const launch=!car.hover && input.turbo && input.gas===0;
+  const launch=!car.hover && input.turbo && !car.empty && input.gas===0;
   const pendingShift=launch && device==='keyboard' && now<shiftReady;
   if (launch && !pendingShift) input.gas=1;
   const reduced = motion.matches;
   const dt = Math.min(.1, (now-(last ?? now))/1000);
   last = now;
   sim.advance(dt,input);
+  const percent=Math.round(car.nitro*100);
+  if (percent!==lastCharge || bolt.classList.contains('empty')!==Boolean(car.empty)) {
+    lastCharge=percent;
+    charge.style.transform=`scaleX(${percent/100})`;
+    bolt.setAttribute('aria-label',`Nitro ${percent}%${car.empty ? ', release to rearm' : ''}`);
+    bolt.classList.toggle('empty',Boolean(car.empty));
+  }
+  if (bolt.classList.contains('boosting')!==car.turbo) bolt.classList.toggle('boosting',car.turbo);
   if (sim.world.active!==infernal) {
     infernal=sim.world.active;
     $('#restore').hidden=!infernal;
@@ -519,13 +537,14 @@ function loop(now) {
 function fallback(message) {
   cancelAnimationFrame(frame);
   controls.abort();
+  clearTimeout(guideTimer);
   audio.dispose();
   releaseVideo();
   if (dialog.open) dialog.close();
   city?.dispose();
   city = undefined;
   canvas.hidden = $('nav').hidden = $('#hud').hidden = true;
-  nearby.textContent='';
+  nearby.hidden=true;
   document.body.classList.remove('playing','tactile','inspecting');
   $('#fallback').hidden = false;
   $('#fallback').textContent = message;
@@ -584,6 +603,7 @@ function fallbackNavigation() {
 
 function bind() {
   document.body.dataset.input=device;
+  showKeys();
   const ui='header, #hud, #city, dialog button, dialog summary, dialog a, #title';
   function blockControlGesture(event) {
     // A selection can start on a text node inside a button or a project description.
@@ -592,9 +612,11 @@ function bind() {
   }
   for (const name of ['selectstart','dragstart','contextmenu']) listen(document,name,blockControlGesture);
   listen(document,'pointerdown',event=>{
+    if (event.isTrusted && event.pointerType==='mouse') audio.unlock();
     tap=null;
     setDevice(event.pointerType==='touch' ? 'touch' : 'keyboard');
   },true);
+  listen(document,'pointerup',event=>{ if (event.isTrusted) audio.unlock(); },true);
   listen(document,'click',event=>{
     if (event.detail && event.target.closest(ui) && document.activeElement?.matches('button,summary,a')) {
       document.activeElement.blur();
@@ -692,6 +714,7 @@ function bind() {
   }
   for (const trial of trials) {
     trial.marker = marker(trial);
+    marker({x:trial.x,z:trial.z+padOffset}).setAttribute('r',1.7);
     trial.button = $(`#${trial.id}`);
     listen(trial.button,'click',() => park(trial));
   }
@@ -719,6 +742,7 @@ function bind() {
       keys.delete('ShiftRight');
     }
     if (shortcut) return;
+    if (event.isTrusted && !event.repeat) audio.unlock();
     setDevice('keyboard');
     if (inspect && (key==='Escape' || key==='KeyE')) {
       event.preventDefault();
@@ -777,7 +801,7 @@ function bind() {
       b.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId,b.dataset.key);
       b.classList.add('held');
-      if (b.dataset.key === 'Space') sim.jump();
+      if (b.dataset.key === 'KeyF') sim.jump();
       wake();
     });
     const release = e => {
@@ -788,7 +812,7 @@ function bind() {
     listen(b,'contextmenu',e => e.preventDefault());
     listen(b,'click',e => {
       if (e.detail !== 0) return;
-      if (b.dataset.key === 'Space') sim.jump();
+      if (b.dataset.key === 'KeyF') sim.jump();
       else {
         const key=b.dataset.key;
         keys.add(key);
@@ -874,11 +898,11 @@ export function telemetry() {
     ...sim.car, time: sim.time, zone: zone?.id, won: [...sim.won],
     device, absolute:input.absolute, heading:input.heading, throttle:input.gas,
     motion:city?.project(sim.car.vx*.02,sim.car.vz*.02),
-    circle:!snap && !inspect && active ? city?.circlePoint(active) : undefined,
+    circle:!snap && !inspect && active ? city?.circlePoint(active) : undefined, retries:sim.retries,
     roof:!snap && !inspect && zone ? city?.circlePoint() : undefined,
     east:city?.project(.01,0), south:city?.project(0,.01),
     nose:city?.project(Math.sin(sim.car.angle),-Math.cos(sim.car.angle)),
-    goals: sim.goals, goalAge:sim.goalAge, raining:raining && !sim.world.active, flames:city?.flames,
+    goals: sim.goals, goalAge:sim.goalAge, raining:raining && !sim.world.active, flames:city?.flames,marks:city?.marks,
     inspect, infernal:sim.world.active, blend:sim.world.blend, dwell:sim.world.dwell,
     letters:sim.sign.pieces.filter(b=>b.hit).length,
     lap:{running:sim.lap.running,next:sim.lap.next,laps:sim.lap.laps,best:sim.lap.best,wrong:sim.lap.wrong},

@@ -179,14 +179,15 @@ export function coupe(scene) {
           -side*road*Math.PI/2,'YXZ');
       }
       thrust.visible = fold>.01;
-      thrust.scale.y = fold*(turbo ? 1.22 : 1);
+      thrust.scale.y = fold*(turbo ? 1.22 : 1)*(1+car.drift*.36);
       for (const part of thrust.children) part.material.opacity=fold;
       material?.emissive.setRGB(brake ? 3 : 1.25, turbo ? 2.2 : 1.2, turbo ? 3 : 1.45);
       shade.material.opacity = 1/(1+.09*(y-floor));
       beam.material.opacity = .49;
       tail.material.opacity = brake ? .97 : .48;
       lift.material.opacity = fold*(turbo ? 1 : .77+.21*(1-fold)-bob)/(1+Math.max(0,y-floor-1.61));
-      lift.scale.y = turbo ? 16 : 9;
+      lift.material.color.setHex(car.drift>.25 ? 0x8f45ff : 0x00cfff);
+      lift.scale.y = (turbo ? 16 : 9)+car.drift*3;
       offsets[3] = turbo ? -2.75 : 0;
       const fx = Math.sin(angle), fz = -Math.cos(angle);
       for (let i=0;i<pools.length;i++) {

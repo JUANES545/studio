@@ -1,7 +1,7 @@
 name: Cordillera Drive
 on:
   push:
-    branches: [feature/portfolio-drive, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, feature/adaptive-drive, feature/juanes-plaza, feature/drive-discovery, feature/compact-controls, feature/studio-headliner, develop, master]
+    branches: [feature/portfolio-drive, feature/studio-explorer, feature/hover-drive, feature/bogota-neon, feature/andes-circuit, feature/adaptive-drive, feature/juanes-plaza, feature/drive-discovery, feature/compact-controls, feature/studio-headliner, feature/storm-drive, develop, master]
   pull_request:
     branches: [develop, master]
     paths: ['game/**', 'vendor/**', 'art/**', '.github/drive-check.mjs', '.github/workflows/drive.yml']
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [drive, discovery, touch, menus, zones]
+        suite: [drive, discovery, touch, menus, zones, storm]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -23,9 +23,9 @@ jobs:
           path: studio
           persist-credentials: false
       - uses: actions/checkout@v4
-        if: (matrix.suite == 'menus' || matrix.suite == 'zones') && (github.ref == 'refs/heads/feature/compact-controls' || github.ref == 'refs/heads/feature/studio-headliner')
+        if: (matrix.suite == 'menus' || matrix.suite == 'zones' || matrix.suite == 'storm') && github.ref == 'refs/heads/feature/storm-drive'
         with:
-          ref: a81143ff3f032f1341ca50f4b386c50540884e89
+          ref: 1232a2614e47a451b1ae8a4ebc83d37d356e8816
           path: baseline
           persist-credentials: false
       - uses: actions/setup-node@v4

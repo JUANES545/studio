@@ -63,6 +63,8 @@ async function open(width, height, options = {}, mode = 'drive') {
     };
   });
   await page.goto(url);
+  assert.equal(await page.title(),'┄┄ 🚗 Juan Mejía');
+  assert.equal(await page.locator('link[rel=icon]').getAttribute('href'),'road.svg');
   await page.evaluate(() => document.fonts.ready);
   assert.deepEqual(await page.locator('details').evaluateAll(nodes => nodes.map(n => n.id)), slugs);
   assert.doesNotMatch(await page.content(), /WebJuan|PortfolioGame|\bUnity\b|Portfolio Game/i);
@@ -170,8 +172,8 @@ async function touchLayout() {
 async function stickDrive(cdp,name) {
   await touchLayout();
   const r=await page.locator('#stick').boundingBox();
-  const turbo=await page.locator('[data-key="ShiftLeft"]').boundingBox();
-  const jump=await page.locator('[data-key="Space"]').boundingBox();
+  const turbo=await page.locator('#nitro').boundingBox();
+  const jump=await page.locator('[data-key="KeyF"]').boundingBox();
   const thumb=(x,y) => ({id:1,x:r.x+r.width*(.5+x*.3),y:r.y+r.height*(.5-y*.3)});
   const button=(box,id) => ({id,x:box.x+box.width/2,y:box.y+box.height/2});
   const send=(type,...touchPoints) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
@@ -207,7 +209,7 @@ async function stickDrive(cdp,name) {
   const right={id:1,x:rail.x+.8*rail.width,y:rail.y+.35*rail.height};
   const gas=button(await page.locator('[data-key="Gas"]').boundingBox(),2);
   const brake=button(await page.locator('[data-key="Brake"]').boundingBox(),3);
-  const boost=button(await page.locator('[data-key="ShiftLeft"]').boundingBox(),4);
+  const boost=button(await page.locator('#nitro').boundingBox(),4);
   await send('touchStart',right);
   await wait(()=>document.querySelector('#steer').valueAsNumber>60);
   assert.equal((await state()).speed,0);
@@ -247,7 +249,7 @@ function checkCoupe(image,name) {
 
 async function suspension() {
   const runs = await page.evaluate(async () => {
-    const {simulation,trials,rideHeight} = await import('./physics.js');
+    const {simulation,trials,rideHeight,padOffset} = await import('./physics.js');
     const idle = {gas:0,turn:0,turbo:false};
     const forward = {gas:1,turn:0,turbo:true};
     return [30,60,90,144].map(hz => {
@@ -276,15 +278,15 @@ async function suspension() {
       const recharged = car.vy>8;
       sim.park(trials[2]);
       car.x += 3.8;
-      car.z -= 9;
+      car.z = trials[2].z+1;
       run(2);
       const bank = car.roll, incline = car.pitch, supports = car.contact;
       sim.park(trials[2]);
-      run(.5,forward);
+      run(.6,forward);
       const ascent = {y:car.y,z:car.z,pitch:car.pitch};
       sim.park(trials[2]);
-      const reset = car.z===trials[2].z+10 && car.speed===0 && !sim.won.has('ramp');
-      run(1,forward);
+      const reset = car.z===trials[2].z+padOffset && car.speed===0 && !sim.won.has('ramp');
+      run(1.5,forward);
       const ramp = {x:car.x,y:car.y,z:car.z,v:car.speed,complete:sim.won.has('ramp')};
       run(5);
       const landed = car.y;
@@ -453,7 +455,7 @@ async function drivePass() {
   await shot('curve-fire');
   const beforeJump=await state();
   assert(beforeJump.wheelContact && beforeJump.flames>10);
-  await press('Space');
+  await press('f');
   await wait(()=>!window.readDrive().wheelContact && window.readDrive().y>1);
   const air=await state();
   await page.waitForFunction(time=>window.readDrive().time>time+.24,air.time);
@@ -465,7 +467,7 @@ async function drivePass() {
   await press('h');
   await wait(()=>window.readDrive().wheelContact);
   await page.waitForFunction(t=>window.readDrive().time>=t+2,air.time);
-  await press('Space');
+  await press('f');
   await page.keyboard.down('Shift');
   await page.keyboard.down('w');
   await wait(()=>window.readDrive().y>1 && window.readDrive().turbo);
@@ -527,7 +529,7 @@ async function displayChecks() {
   await press('m');
   assert.equal((await page.locator('#courses').innerText()).trim(),'');
   assert(await page.getByRole('button',{name:'Close map'}).isVisible());
-  assert.equal((await page.locator('#close').innerText()).trim(),'');
+  assert.equal((await page.locator('#close').innerText()).trim(),'Esc');
   assert(await page.locator('#courses button').evaluateAll(nodes=>nodes.every(node=>
     node.title && node.getAttribute('aria-label').startsWith(node.title) && node.querySelector('svg'))));
   assert.equal(await page.locator('#courses button:visible').count(),10);
@@ -588,8 +590,10 @@ async function inputChecks(cdp) {
     assert.equal((await state()).device,type);
     assert.equal((await state()).speed,0);
     assert(await page.locator('#stick').isHidden());
-    assert.equal(await page.locator('#hover kbd').textContent(),mode);
-    assert.equal(await page.locator('[data-key="Space"] kbd').textContent(),jump);
+    assert.equal(await page.locator('#hover [data-pad]').textContent(),mode);
+    assert.equal(await page.locator('[data-key="KeyF"] [data-pad]').textContent(),jump);
+    assert.equal(await page.locator('#nitro [data-pad]').textContent(),type==='generic'?'6':type==='xbox'?'RB':'R1');
+    assert.equal(await page.locator('[data-key="Space"] [data-pad]').textContent(),type==='generic'?'5':type==='xbox'?'LB':'L1');
     await touchLayout();
     await shot(`pad-${type}`);
     await button(9);
@@ -702,15 +706,15 @@ async function plazaChecks() {
     sim.park(courtyard);
     drive(7);
     const outside=!world.active && !world.dwell;
-    drive(.85,1,true);
+    drive(1.1,1,true);
     const transient=!world.active && world.dwell===0;
     sim.park(courtyard);
     car.z=courtyard.z;
     drive(5.9);
     const waiting=!world.active && world.dwell>5.8;
-    car.z+=5;
+    car.z+=8;
     drive(.2);
-    car.z-=5;
+    car.z-=8;
     drive(5.99);
     const cancelled=!world.active;
     drive(.03);
@@ -720,9 +724,9 @@ async function plazaChecks() {
     world.restore();
     drive(8);
     const latched=!world.active && !world.blend;
-    car.z+=6;
+    car.z+=8;
     drive(.2);
-    car.z-=6;
+    car.z-=8;
     drive(6.1);
     const rearmed=world.active;
     return {modes,closest,outside,transient,waiting,cancelled,active,transformed,latched,rearmed};
@@ -779,7 +783,7 @@ async function plazaScreens(mobile=false) {
   }
   await visit('#courtyard');
   await page.keyboard.down('w');
-  await wait(()=>window.readDrive().z<22);
+  await wait(()=>window.readDrive().z<60);
   await page.keyboard.up('w');
   await wait(()=>window.readDrive().dwell>.6);
   await press('e');
@@ -932,7 +936,7 @@ async function roadTurbo() {
   await click('#close');
   await idle();
   await page.keyboard.up('Shift');
-  await page.keyboard.down('Shift');
+  await page.keyboard.down('ShiftRight');
   await launch();
   await page.keyboard.down('ArrowDown');
   await reverse();
@@ -942,7 +946,7 @@ async function roadTurbo() {
   await page.locator('dialog').waitFor();
   await click('#close');
   await wait(()=>!window.readDrive().turbo && window.readDrive().throttle===0);
-  await page.keyboard.up('Shift');
+  await page.keyboard.up('ShiftRight');
   await press('r');
   for (const id of ['Xbox Wireless Controller','DualSense']) {
     await page.evaluate(id=>{window.remote.id=id;},id);
@@ -954,7 +958,7 @@ async function roadTurbo() {
     await wait(()=>window.readDrive().wheelContact);
     await page.evaluate(()=>{window.remote.buttons[5].pressed=true;});
     await launch();
-    assert.equal(await page.locator('[data-key="ShiftLeft"] kbd').textContent(),id==='DualSense'?'R1':'RB');
+    assert.equal(await page.locator('#nitro [data-pad]').textContent(),id==='DualSense'?'R1':'RB');
     await page.evaluate(()=>{window.remote.buttons[6].value=1;});
     await reverse();
     await page.evaluate(()=>{window.remote.buttons[7].value=1;});
@@ -1075,8 +1079,6 @@ async function visitSuite() {
     HTMLMediaElement.prototype.play=()=>Promise.reject(new DOMException('Blocked','NotAllowedError'));
   });
   await press('Enter');
-  assert(await page.locator('dialog').isHidden());
-  await press('e');
   await page.getByRole('button',{name:'Play video'}).waitFor();
   assert.equal(await page.evaluate(()=>document.activeElement.id),'play');
   await page.evaluate(()=>{ HTMLMediaElement.prototype.play=window.play; });
@@ -1141,11 +1143,11 @@ async function zoneChecks() {
     } else {
       await open(390,844,options);
       assert.equal(await page.locator('#status,#hint,#action').count(),0);
-      assert.doesNotMatch(await page.locator('#shortcuts').textContent(),/Enter|Ignite|Extinguish/);
+      assert.doesNotMatch(await page.locator('#shortcuts').textContent(),/Ignite|Extinguish/);
     }
     for (const [width,height] of [[390,844],[844,390]]) {
       await page.setViewportSize({width,height});
-      for (const id of ['football','ramp']) {
+      for (const id of ['bowling','football','ramp','crates']) {
         const name=`${id}-${width}`;
         console.log('Zone',name,baseline?'before':'after');
         await page.locator('#route').tap();
@@ -1155,27 +1157,28 @@ async function zoneChecks() {
         await page.locator('#hover').tap();
         await wait(()=>window.readDrive().wheelContact);
         if (baseline) {
-          assert(await page.locator('#status').isVisible());
-          assert(await page.locator('#action').isVisible());
+          assert((await state()).circle);
           await shot(`before-${name}`);
           continue;
         }
         await touchLayout();
         await shot(`after-${name}`);
-        const {circle,roof,spawn}=await state();
+        const {circle,roof,spawn,retries}=await state();
         assert(circle && roof);
-        await press('Enter');
-        assert.equal((await state()).spawn,spawn);
+        assert.equal(await page.locator('#nearby').evaluate(el=>getComputedStyle(el).clipPath),'inset(50%)');
         await page.mouse.move(roof.x,roof.y);
         await page.mouse.down();
         await page.mouse.move(roof.x+35,roof.y);
         await page.mouse.move(roof.x,roof.y);
         await page.mouse.up();
         assert.equal((await state()).spawn,spawn);
-        const point=width===390 ? circle : roof;
+        assert.equal((await state()).retries,retries);
+        const point=(await state()).circle;
         assert.equal(await page.evaluate(p=>document.elementFromPoint(p.x,p.y)?.id,point),'city');
         await page.touchscreen.tap(point.x,point.y);
-        await page.waitForFunction(n=>window.readDrive().spawn===n+1,spawn);
+        await page.waitForFunction(n=>window.readDrive().retries===n+1,retries);
+        assert.equal((await state()).spawn,spawn);
+        assert((await state()).wheelContact);
         assert.equal((await state()).zone,id);
         assert.equal((await state()).speed,0);
       }
@@ -1196,12 +1199,15 @@ async function zoneChecks() {
   for (const id of ['bowling','football','ramp','crates']) {
     await visit(id);
     await page.waitForFunction(id=>window.readDrive().zone===id && window.readDrive().circle,id);
-    const {circle,spawn}=await state();
+    await page.waitForFunction(t=>window.readDrive().time>t+.4,(await state()).time);
+    const {circle,spawn,retries}=await state();
     await shot(`desktop-${id}`);
     await page.mouse.click(circle.x,circle.y);
-    await page.waitForFunction(n=>window.readDrive().spawn===n+1,spawn);
+    await page.waitForFunction(n=>window.readDrive().retries===n+1,retries);
+    await press('Enter');
     await press('e');
-    assert.equal((await state()).spawn,spawn+2);
+    assert.equal((await state()).retries,retries+3);
+    assert.equal((await state()).spawn,spawn);
   }
   await visit('courtyard');
   await page.evaluate(()=>{
@@ -1217,7 +1223,7 @@ async function zoneChecks() {
   assert.equal((await state()).dwell,0);
   assert(!(await state()).infernal);
   await page.keyboard.down('w');
-  await wait(()=>window.readDrive().z<22);
+  await wait(()=>window.readDrive().z<60);
   await page.keyboard.up('w');
   await wait(()=>window.readDrive().dwell>.25);
   point=(await state()).roof;
@@ -1279,7 +1285,7 @@ async function menus() {
   await move('ArrowUp','bindings');
   await press('Space');
   await page.locator('#shortcuts').waitFor();
-  assert.equal(await page.locator('#shortcuts kbd:visible').count(),12);
+  assert.equal(await page.locator('#shortcuts kbd:visible').count(),13);
   assert.equal(await page.locator('#shortcuts span:visible,#shortcuts b:visible').count(),0);
   await shot('keyboard-guide');
   await access('keyboard-guide');
@@ -1399,8 +1405,8 @@ async function menus() {
   await reflow();
   await shot('small-pause');
   await page.locator('#bindings').tap();
-  assert.equal(await page.locator('#shortcuts span:visible').count(),12);
-  assert.equal(await page.locator('#shortcuts svg:visible').count(),11);
+  assert.equal(await page.locator('#shortcuts span:visible').count(),13);
+  assert.equal(await page.locator('#shortcuts svg:visible').count(),12);
   assert.equal(await page.locator('#shortcuts kbd:visible,#shortcuts b:visible').count(),0);
   await reflow();
   await shot('small-controls');
@@ -1468,6 +1474,8 @@ async function driveSuite() {
 
   await open(1440,900);
   assert(await page.locator('#stick').isHidden());
+  assert.equal(await page.evaluate(() => window.voices.length),0);
+  assert.equal(await page.evaluate(() => window.noise.length),0);
   await captureScene('arrival');
   await displayChecks();
   await circuitChecks();
@@ -1505,12 +1513,16 @@ async function driveSuite() {
   await press('Escape');
   assert.equal((await state()).hover,false);
   await press('r');
-  assert.equal(await page.evaluate(() => window.voices.length),0);
-  assert.equal(await page.evaluate(() => window.noise.length),0);
+  assert.equal(await page.evaluate(() => window.voices.length),4);
+  assert.equal(await page.evaluate(() => window.noise.length),1);
   await press('p');
   await click('#sound');
   await press('Escape');
-  await wait(() => window.voices.length===2 && window.voices[0].context.state==='running');
+  await wait(()=>window.voices[0].context.state==='suspended');
+  await press('p');
+  await click('#sound');
+  await press('Escape');
+  await wait(() => window.voices.length===4 && window.voices[0].context.state==='running');
   assert(await page.evaluate(()=>window.noise.length===1 && window.noise[0].loop && window.noise[0].buffer.duration===3));
   await page.evaluate(()=>{
     const source=window.noise[0];
@@ -1556,7 +1568,7 @@ async function driveSuite() {
   await wait(() => window.readDrive().y>1.5 && window.readDrive().fold>.95);
   await shot('hover');
   await press('r');
-  await press('Space');
+  await press('f');
   await wait(() => window.readDrive().y > 3);
   await press('p');
   await wait(() => window.voices[0].context.state==='suspended');
@@ -1620,12 +1632,12 @@ async function driveSuite() {
     }
     if (id !== 'ramp') {
       assert((await state()).hits > 0);
-      await press('e');
+      await press('r');
       await wait(() => window.readDrive().hits === 0 && window.readDrive().speed < .1);
     }
   }
   assert.equal((await state()).won.length,4);
-  assert.equal(await page.evaluate(() => window.voices.length),2);
+  assert.equal(await page.evaluate(() => window.voices.length),4);
   await press('p');
   await click('#sound');
   await press('Escape');
@@ -1733,7 +1745,7 @@ async function mobileSuite() {
   await page.locator('#city-return').tap();
   const hold = async () => {
     const r=await page.locator('#stick').boundingBox();
-    const t=await page.locator('[data-key="ShiftLeft"]').boundingBox();
+    const t=await page.locator('#nitro').boundingBox();
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
       {x:r.x+r.width*.5,y:r.y+r.height*.16,id:1},{x:t.x+t.width/2,y:t.y+t.height/2,id:2}
     ]});
@@ -1804,7 +1816,7 @@ async function mobileSuite() {
   await page.keyboard.up('w');
   await page.setViewportSize({width:320,height:800});
   assert(await page.locator('#stick').isHidden());
-  assert(await page.locator('[data-key="ShiftLeft"]').isHidden());
+  assert(await page.locator('[data-key="ShiftLeft"] .key').isVisible());
   await page.setViewportSize({width:768,height:1024});
   await press('p');
   for (const width of [320,383,384,385,927,928,929]) {
@@ -1834,7 +1846,104 @@ async function mobileSuite() {
   }
 }
 
+async function stormChecks() {
+  await open(1120,700);
+  const result=await page.evaluate(async baseline=>{
+    const data={};
+    for (const path of baseline ? ['baseline','studio'] : ['studio']) {
+      const {simulation,trials,ground}=await import(`/${path}/game/physics.js`);
+      const idle={gas:0,turn:0,turbo:false};
+      const samples=data[path]=[];
+      for (const hz of [30,60,90,144]) for (const slope of [false,true]) for (const hover of [false,true]) {
+        const sim=simulation([]),c=sim.car;
+        if (slope) {sim.park(trials[2]);c.z=30;}
+        c.hover=hover;
+        for (let i=0;i<3*hz;i++) sim.advance(1/hz,idle);
+        const rest=c.y;
+        sim.jump();
+        const impulse=c.vy;
+        let peak=0,air=0;
+        for(let i=1;i<=hz*3;i++) {
+          sim.advance(1/hz,idle);
+          peak=Math.max(peak,c.y-rest);
+          if (c.y<=rest+.05 && c.vy<=0) {air=i/hz;break;}
+        }
+        samples.push({hz,slope,hover,impulse,air,peak});
+      }
+    }
+    const {simulation,trials,onPad}=await import('./physics.js');
+    const idle={gas:0,turn:0,turbo:false};
+    const cycles=[];
+    for (const hz of [30,60,90,144]) {
+      const sim=simulation([]), c=sim.car;
+      const boost={gas:1,turn:0,turbo:true};
+      for(let i=0;i<7*hz;i++) sim.advance(1/hz,boost);
+      const empty=c.empty && !c.turbo;
+      for(let i=0;i<7*hz;i++) sim.advance(1/hz,idle);
+      const full=c.nitro;
+      sim.advance(.1,boost);
+      cycles.push({hz,empty,full,restart:c.turbo});
+    }
+    const resets=[];
+    for (const t of trials) {
+      const sim=simulation([]);
+      sim.park(t);
+      const c=sim.car;
+      const free=sim.walls.every(w=>Math.abs(w.x-t.x)>w.w+9 || w.z+w.d<t.z-12 || w.z-w.d>t.z+18);
+      Object.assign(c,{vx:3,vz:-6,angle:.86,hover:false,y:0});
+      for (const b of sim.bodies) {b.hit=true;b.x+=1;}
+      sim.won.add('football');
+      const pose=JSON.stringify(c);
+      sim.retry(t);
+      const scoped=sim.bodies.every(b=>b.zone===t ? !b.hit && b.x===b.home.x : b.hit);
+      const same=JSON.stringify(c)===pose && sim.won.has('football');
+      c.z=t.z;
+      sim.retry(t);
+      resets.push({id:t.id,free,scoped,same,outside:!sim.interaction() && sim.retries===1 && !onPad(t,c.x,c.z)});
+    }
+    return {data,cycles,resets};
+  },existsSync('baseline/game/index.html'));
+  metrics.mechanics=result;
+  console.log('Mechanics',JSON.stringify(result));
+  result.data.studio.forEach((r,i)=>{
+    assert(r.air>0 && r.peak>2);
+    if (result.data.baseline) assert(r.air<result.data.baseline[i].air);
+  });
+  for (const r of result.cycles) assert(r.empty && r.full===1 && r.restart);
+  for (const r of result.resets) assert(r.scoped && r.same && r.outside && r.free,JSON.stringify(r));
+  await press('h');
+  await wait(()=>window.readDrive().wheelContact);
+  await page.keyboard.down('d');
+  await wait(()=>window.readDrive().marks>12);
+  await shot('stationary-skid');
+  await page.keyboard.down('Space');
+  await page.keyboard.down('Shift');
+  await wait(()=>window.readDrive().drift>.7 && window.readDrive().turbo);
+  await shot('drift-nitro');
+  await page.keyboard.down('f');
+  await wait(()=>window.readDrive().y>1 && !window.readDrive().skid);
+  await page.keyboard.up('f');
+  await press('Escape');
+  const charge=(await state()).nitro;
+  await page.waitForTimeout(300);
+  assert.equal((await state()).nitro,charge);
+  await press('Escape');
+  for (const key of ['d','Space','Shift']) await page.keyboard.up(key);
+  await wait(()=>!window.readDrive().turbo && window.readDrive().drift<.05);
+  await press('r');
+  await wait(()=>!window.readDrive().marks);
+  await page.keyboard.down('Space');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().drift>.75);
+  assert.equal((await state()).marks,0);
+  await shot('hover-slide');
+  await page.keyboard.up('Space');
+  await page.keyboard.up('w');
+  await page.close();
+}
+
 try {
+  if (!suite || suite==='storm') await stormChecks();
   if (!suite || suite==='zones') await zoneChecks();
   if (!suite || suite==='menus') await menus();
   if (!suite || suite==='discovery') await visitSuite();
