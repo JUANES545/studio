@@ -23,7 +23,7 @@ export function district(scene,obstacles) {
   const deck=model(),lights=model(),bank=model();
   const rock=new T.DodecahedronGeometry();
   for (const z of [0,54]) {
-    for (let x=west-3;x<-66;x+=2) {
+      for (let x=west-8;x<-66;x+=2) {
       const y=altitude(x,z)+.012;
       const p=(dx,dz,h=0)=>[x+dx,altitude(x+dx,z)+.012+h,z+dz];
       const stripe=(m,color,left,right,h)=>m.face(color,p(0,left,h),p(2,left,h),p(2,right,h),p(0,right,h));
@@ -46,7 +46,7 @@ export function district(scene,obstacles) {
         for (const s of [-1,1]) bank.shape(rock,0x295263,x,y-1,s*(w+5),5,4,4,.1,x);
       }
     }
-    for (const s of [-1,1]) lights.box(gold,west-2,altitude(west,z)+.75,z+s*6,.32,1.4,11.8);
+    for (const s of [-1,1]) lights.box(gold,west-7,altitude(west,z)+.28,z+s*6,.32,.55,11.8);
   }
   for (const x of [-154,-130]) for (const s of [-1,1]) {
     const y=altitude(x,0),z=s*8.5;

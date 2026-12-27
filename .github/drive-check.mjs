@@ -2430,13 +2430,14 @@ async function escapeChecks() {
       sim.startEscape();
       for(let i=0;i<1080 && sim.escape.active;i++) run(1,1);
       const restored=!sim.world.active && sim.localTime===frozen && sim.won.has('bowling') && sim.lap.best===31;
-      result.push({hover,timeout,shortcut,restored,mode:c.hover,...sim.escape});
+      for(let i=0;i<300;i++) sim.advance(1/90,{gas:1,turn:0,turbo:true});
+      result.push({hover,timeout,shortcut,restored,mode:c.hover,clearance:c.x+207,...sim.escape});
     }
     return result;
   });
   metrics.escapes=runs;
   console.log('Escape runs',JSON.stringify(runs));
-  for(const run of runs) assert(run.timeout && run.shortcut && run.restored && run.won===1 && run.next===4 && run.hover===run.mode);
+  for(const run of runs) assert(run.timeout && run.shortcut && run.restored && run.won===1 && run.next===4 && run.hover===run.mode && run.clearance>=7);
   await press('p');
   assert(await page.locator('#escape').isHidden());
   await press('Escape');
@@ -2485,18 +2486,96 @@ async function escapeChecks() {
   assert.equal((await state()).time,paused.time);
   await press('Escape');
   await page.keyboard.down('w');
-  await wait(()=>window.readDrive().escape.next===2);
+  await wait(()=>window.readDrive().x<-140 && window.readDrive().escape.next===2);
   await shot('escape-bridge');
+  await page.keyboard.down('Shift');
   await wait(()=>window.readDrive().escape.won===1);
+  await wait(()=>window.readDrive().x<=-200);
+  await page.keyboard.up('Shift');
   await page.keyboard.up('w');
   await wait(()=>window.readDrive().blend===0 && window.readDrive().life.heat===0);
   const done=await state();
-  assert(!done.infernal && !done.raining && done.life.classic && !done.hover && done.escape.best<=12);
+  assert(!done.infernal && !done.raining && done.life.classic && !done.hover && done.escape.best<=12 && done.x>=-200);
   await shot('escaped');
   await page.close();
 }
 
+async function escapeInputs() {
+  const cdp=await open(390,844,{isMobile:true,hasTouch:true});
+  const hold=async selector=>{
+    const r=await page.locator(selector).boundingBox();
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:r.x+r.width/2,y:r.y+r.height/2}]});
+  };
+  const release=()=>cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.locator('#route').tap();
+  await page.locator('#courtyard').tap();
+  await page.locator('#hover').tap();
+  await wait(()=>window.readDrive().wheelContact);
+  await hold('[data-key="Gas"]');
+  await wait(()=>window.readDrive().z<60);
+  await release();
+  await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
+  await page.locator('#guide').tap();
+  await shot('mobile-escape-menu');
+  await page.locator('#escape').tap();
+  await wait(()=>window.readDrive().escape.active);
+  await touchLayout();
+  await hold('#nitro');
+  await wait(()=>window.readDrive().escape.next===1);
+  await shot('mobile-escape');
+  await wait(()=>window.readDrive().escape.won===1 && window.readDrive().x<=-200);
+  await release();
+  await wait(()=>window.readDrive().blend===0 && window.readDrive().life.panorama>.99);
+  const restored=await state();
+  assert(restored.raining && !restored.hover && !restored.life.classic && restored.x>=-200);
+  await shot('mobile-restored');
+  await page.close();
+
+  await open(1024,640);
+  await page.evaluate(()=>{
+    const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+    window.escapePad={buttons,axes:[0,0],mapping:'standard',id:'DualSense',index:0};
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[window.escapePad]});
+    dispatchEvent(new Event('gamepadconnected'));
+  });
+  await wait(()=>window.readDrive().device==='playstation');
+  const pressPad=async index=>page.evaluate(async i=>{
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    window.escapePad.buttons[i].pressed=true;
+    await frame();await frame();
+    window.escapePad.buttons[i].pressed=false;
+    await frame();await frame();
+  },index);
+  await pressPad(11);
+  await pressPad(13);
+  await pressPad(13);
+  await pressPad(14);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'courtyard');
+  await pressPad(0);
+  await page.evaluate(()=>{window.escapePad.buttons[7].value=1;});
+  await wait(()=>window.readDrive().z<60);
+  await page.evaluate(()=>{window.escapePad.buttons[7].value=0;});
+  await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
+  await pressPad(9);
+  await pressPad(13);
+  await pressPad(13);
+  await pressPad(13);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'escape');
+  await pressPad(0);
+  await wait(()=>window.readDrive().escape.active);
+  await page.evaluate(()=>{window.escapePad.buttons[7].value=1;});
+  await wait(()=>window.readDrive().escape.next===1);
+  await shot('gamepad-escape');
+  await wait(()=>window.readDrive().escape.won===1);
+  await page.evaluate(()=>{window.escapePad.buttons[7].value=0;});
+  await wait(()=>window.readDrive().blend===0 && window.readDrive().raining);
+  assert((await state()).hover);
+  await shot('gamepad-restored');
+  await page.close();
+}
+
 try {
+  if (!suite || suite==='escape-inputs') await escapeInputs();
   if (!suite || suite==='escape') await escapeChecks();
   if (!suite || suite==='bogota') await bogotaChecks();
   if (!suite || suite==='sector') await jumpSector();

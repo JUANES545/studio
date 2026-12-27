@@ -121,7 +121,7 @@ export function simulation(stops) {
   let checkpoint;
   let time = 0;
   let localTime=0;
-  const escape={active:false,next:0,start:0,best:0,won:0,failed:false};
+  const escape={active:false,next:0,start:0,best:0,won:0,failed:false,finished:-Infinity};
   let accumulator = 0, reload = 0, refill=0, retries=0;
   const flight={rings:0,falls:0,completed:0,landedAt:-Infinity,passed:new Float64Array(hoops.length)};
   function clearFlight() {
@@ -185,6 +185,7 @@ export function simulation(stops) {
       if (++escape.next===escapeGates.length) {
         const elapsed=time-escape.start;
         escape.best=escape.best ? Math.min(escape.best,elapsed) : elapsed;
+        escape.finished=time;
         escape.won++;
         escape.active=false;
         world.restore();

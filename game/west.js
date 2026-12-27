@@ -1,6 +1,7 @@
 import {cityBounds} from './plaza.js';
 
-export const west=-205;
+// Keep the longest nose clear of the end rail at -207, including under nitro.
+export const west=-200;
 export const airport={id:'airport',x:-60,z:54,angle:-Math.PI/2};
 export const ascent={id:'ascent',x:-60,z:0,angle:-Math.PI/2};
 export const lookout={id:'lookout',x:-194,z:0,angle:Math.PI/2};
@@ -22,7 +23,7 @@ export function gradient(x,z) {
 }
 export function confine(car,oldX,oldZ) {
   const center=oldZ>27 ? 54 : 0;
-  const width=car.x<-179 ? 11 : 6;
+  const width=car.x<-179 ? 9 : 5.7;
   if (oldX>=cityBounds.west && Math.abs(oldZ-center)>width) {
     car.x=cityBounds.west;
     car.vx=Math.abs(car.vx)*.25;

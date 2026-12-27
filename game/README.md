@@ -56,9 +56,15 @@ The 447 m loop climbs 8 m. On the far straight, accelerate up the ramp and fly t
 
 Open the map to start bowling, score a goal, jump the stripe or scatter coffee crates. When the ball crosses the goal line between the posts, a tricolor burst marks the goal. Drive onto the amber rectangle outside a trial and tap the pad or press Enter to reset that trial. The car keeps its speed, heading and mode. Complete all four gold trials in one visit to meet the hummingbird.
 
-The red dot south of Central Plaza marks the Courtyard of Spirits. Cross the fountain and stay inside the chalk circle for six seconds of play to change the city and circuit. The gold arc tracks your progress. Pausing stops the countdown. Leaving early cancels it. Choose the moon in **Pause** to restore the night and your previous rain setting. Leave the circle before triggering it again. The transition keeps the same roads, projects, scores and lap records.
+## Eclipse and escape
 
-`inferno.js` builds the volcano, fire, horned skulls and ferryman on first activation. The sculpture has its own lighting for close viewing. Reduced motion stops ambient animation, lightning, rain streaks, trails, bobbing and flame movement. Zoom responds directly and goals use a static message.
+The red dot south of Central Plaza marks the Courtyard of Spirits. Cross the fountain and stay inside the chalk circle for six seconds of play. The gold arc tracks your progress. Pausing stops the countdown. Leaving early cancels it.
+
+During the eclipse, fissures spread through the streets, the storefronts grow horns and the car takes on a dark finish and burning wheels. The five project stops still work. The city clock stops and the fountain turns to lava. The sculpture stays clear of the effects.
+
+Choose **Escape** in Pause to start at the foot of Monserrate in your current car and drive mode. Cross four gates uphill within 12 seconds. The minimap marks the next gate. Finish to bring back the city at the same time of day with your previous rain setting. Leaving the course, recovering or using a map shortcut cancels the run. Retry from Pause, or choose the moon there to return without racing. Either way, you keep the car, completed trials and lap records.
+
+`inferno.js` builds the volcano, creature, fire, horned skulls and the existing decorative ferryman on first activation. The sculpture has its own lighting for close viewing. Reduced motion stops ambient animation, lightning, rain streaks, trails, bobbing and flame movement. Zoom responds directly and goals use a static message.
 
 ## Implementation
 
@@ -83,6 +89,8 @@ Only when you select **Classic DeLorean** does `coupe.js` load the optimized ver
 The conversion keeps the 1,099 vertices, source normals, UV seams and all 1,090 distinct triangles. It removes duplicate triangles and unused tangents, maps the nose to −Z and packs the body and four wheel components in `delorean.bin`. The original material’s color and emission maps use 1024 px and 512 px WebP textures. Together these three files add 91,412 bytes. The wheels turn from horizontal to vertical on landing. The doors are part of the textured shell, with no separate door meshes or interior, so they stay closed.
 
 ## Review
+
+`bogota-screens` covers both directions on each western road in both drive modes, the summit panorama, takeoff, traffic signals, station stops, rooftop cutaways, puddles and time of day. The clock samples use the real renderer at fixed play times; the route checks use driving inputs. `escape-screens` and `escape-inputs-screens` cover the eclipse, vehicles, timeout, shortcut rejection and the return to Bogotá with keyboard, emulated touch and a standard gamepad.
 
 `zones-screens` covers wheel and hover approaches, touch and mouse hits, drag cancellation and the timed ritual. On the storm branch the runner compares the pads, pavement and manual jumps against `1232a26`.
 

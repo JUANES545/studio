@@ -126,12 +126,29 @@ export function coupe(scene) {
   const reflections={value:0},position={value:0},heat={value:0};
   const wheelFire=new T.TorusGeometry(.53,.092,6,36);
   const ember=new T.MeshBasicMaterial({color:0xff560a,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  const sparks=model();
+  for(let i=0;i<14;i++) {
+    const a=i*Math.PI/7;
+    const point=(angle,r,y)=>[Math.sin(angle)*r,y,Math.cos(angle)*r];
+    const tip=point(a+.36,.72+.24*Math.sin(i*2.3)**2,.09);
+    for (const side of [-1,1]) {
+      sparks.face(0xff3406,point(a-.21,.49,side*.18),point(a+.24,.54,side*.22),tip);
+      sparks.face(0xffcf33,point(a-.18,.48,side*.21),point(a+.12,.56,side*.23),point(a+.27,.73,side*.15));
+    }
+  }
+  const tongues=sparks.mesh(new T.Group(),true);
+  tongues.material=tongues.material.clone();
+  tongues.material.transparent=true;
+  tongues.material.depthWrite=false;
   function finish(car) {
-    car.rims=car.wheels.map(({wheel})=>{
+    car.rims=car.wheels.map(({wheel,side})=>{
       const rim=new T.Mesh(wheelFire,ember);
+      const flames=tongues.clone();
+      flames.position.y=-.16;
+      rim.position.y=-.16;
       rim.rotation.x=Math.PI/2;
-      wheel.add(rim);
-      return rim;
+      wheel.add(rim,flames);
+      return {rim,flames,side};
     });
     for (const part of car.pivot.children) {
       if (!part.material?.isMeshPhongMaterial) continue;
@@ -199,9 +216,13 @@ export function coupe(scene) {
       const { x, y, z, pitch, roll, angle, fold, brake, turbo } = car;
       heat.value=blend;
       ember.opacity=blend;
-      for (const rim of current.rims) {
+      tongues.material.opacity=blend;
+      for (const {rim,flames,side} of current.rims) {
         rim.visible=blend>0;
         rim.scale.setScalar(1+blend*.064*Math.sin(t*13));
+        flames.visible=blend>0;
+        flames.rotation.y=side*t*3.7;
+        flames.scale.setScalar(.94+.11*Math.sin(t*11+side));
       }
       const tint=.5+.5*Math.sin(x*.29+z*.16);
       const reflection=(wet ? .22 : .1)*(1-day*.7);

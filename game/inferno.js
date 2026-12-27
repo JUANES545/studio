@@ -136,7 +136,7 @@ function eruption(root,buildings,rock) {
       faces[i].material.opacity=blend*buildings[i].children[0].material.opacity;
       faces[i].material.depthWrite=faces[i].material.opacity>.99;
     }
-    giant.position.set(-173+9*Math.sin(t*.32),27+2.8*Math.sin(t*.61),-111);
+    giant.position.set(-173+9*Math.sin(t*.32),22+2.8*Math.sin(t*.61),-111);
     giant.rotation.set(.13*Math.sin(t*.62),.97+.13*Math.cos(t*.45),.04*Math.cos(t*.5));
     return giant.position.x;
   };
@@ -230,44 +230,45 @@ export function inferno(scene,stops,buildings) {
       ctx.fillStyle=i%2 ? '#ffcc8fbb' : '#fa5613';
       ctx.fillRect(i*181%512,i*i*3.7%76,1.3,.67);
     }
-    ctx.save();
-    ctx.translate(292,22);
-    ctx.scale(.62,1);
-    const corona=ctx.createRadialGradient(0,0,10,0,0,35);
-    corona.addColorStop(0,'#fff4aa');
-    corona.addColorStop(.18,'#ff4514');
-    corona.addColorStop(1,'#ff000000');
-    ctx.fillStyle=corona;
-    ctx.fillRect(-35,-35,70,70);
-    ctx.beginPath();
-    ctx.arc(0,0,11,0,Math.PI*2);
-    ctx.fillStyle='#220117';
-    ctx.fill();
-    ctx.strokeStyle='#ffca71';
-    ctx.lineWidth=1.2;
-    ctx.stroke();
-    ctx.restore();
   });
   const red=new T.Color(0x97201a);
   const skyCanvas=texture(512,256,()=>{});
   const ctx=skyCanvas.image.getContext('2d');
-  let last=-1,beast;
+  let last=-1,lastAspect,beast;
   function update(car,blend,t,inspect,aspect,escape) {
     const level=inspect ? 0 : blend;
     const sky=scene.background;
     scene.fog.color.lerp(red,level);
     const step=Math.round(level*36);
-    if (step!==last) {
+    if (step!==last || aspect!==lastAspect) {
       if (step===0) scene.background=sky;
       else {
         ctx.globalAlpha=1;
         ctx.drawImage(sky.image,0,0);
         ctx.globalAlpha=level;
         ctx.drawImage(hellSky.image,0,0);
+        ctx.save();
+        ctx.translate(aspect<1 ? 358 : 335,18);
+        ctx.scale(2/aspect,1);
+        const corona=ctx.createRadialGradient(0,0,9,0,0,30);
+        corona.addColorStop(0,'#fff4aa');
+        corona.addColorStop(.18,'#ff4514');
+        corona.addColorStop(1,'#ff000000');
+        ctx.fillStyle=corona;
+        ctx.fillRect(-30,-30,60,60);
+        ctx.beginPath();
+        ctx.arc(0,0,9.3,0,Math.PI*2);
+        ctx.fillStyle='#170119';
+        ctx.fill();
+        ctx.strokeStyle='#ffdf81';
+        ctx.lineWidth=1.3;
+        ctx.stroke();
+        ctx.restore();
         skyCanvas.needsUpdate=true;
         scene.background=skyCanvas;
       }
       last=step;
+      lastAspect=aspect;
     }
     if (step) scene.background=skyCanvas;
     scene.fog.density=.0072+level*(aspect<.85 && Math.abs(car.x)<16.5 && car.z>=16 && car.z<39 ? .0005 : .008);

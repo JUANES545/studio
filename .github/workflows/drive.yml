@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [drive, discovery, touch, menus, zones, storm, camera, sector, climate, bogota, escape]
+        suite: [drive, discovery, touch, menus, zones, storm, camera, sector, climate, bogota, escape, escape-inputs]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

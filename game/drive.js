@@ -404,7 +404,8 @@ function lapHud() {
   const {car,lap,escape}=sim;
   const racing=car.x>52;
   const west=car.x<-56 || escape.active;
-  const escaping=escape.active || escape.failed;
+  const escaped=sim.time-escape.finished<2.1;
+  const escaping=escape.active || escape.failed || escaped;
   if (wasRacing!==racing || westMap!==west || wasEscaping!==escaping) {
     wasEscaping=escaping;
     westMap=west;
@@ -416,6 +417,16 @@ function lapHud() {
     dirty=true;
   }
   if (escaping) {
+    if (escaped) {
+      if (clock.textContent!=='Escaped') {
+        clock.textContent='Escaped';
+        sector.textContent=formatTime(escape.finished-escape.start);
+        best.textContent='';
+        next.style.display='none';
+        audio.cue(392,784,.26,1175);
+      }
+      return;
+    }
     const tick=Math.ceil(Math.max(0,12-(sim.time-escape.start))*10);
     const text=escape.failed ? 'Time up' : `${(tick/10).toFixed(1)} s`;
     if (clock.textContent!==text) clock.textContent=text;
