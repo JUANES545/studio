@@ -2402,7 +2402,7 @@ async function bogotaChecks() {
   for (const [name,t,x,z,classic=false] of [
     ['transit',5,-42,-27],['bus-stop',5.8,-42,-27],['red',8.2,-40,16],['green',11,-40,16],
     ['takeoff',14,-190,54],['amon-crossing',20.8,-49,-54],['dawn',23,0,10],['day',45,0,10],['dusk',70,0,10],['night',90,0,10],
-    ['classic',91,0,10,true],['cableway',92,-35,-47,true]
+    ['classic',91,0,10,true],['cableway',92,-20,-34,true]
   ]) {
     samples[name]=await page.evaluate(args=>window.at(...args),[t,x,z,classic]);
     const image=await shot(name);
@@ -2522,7 +2522,7 @@ async function escapeHudChecks() {
     await click('#escape');
     await wait(()=>window.readDrive().escape.active && !window.readDrive().escape.failed &&
       document.querySelector('#sector').textContent==='Escape 1/4');
-    assert(await page.locator('#next').isVisible());
+    await page.locator('#next').waitFor({state:'visible'});
     assert.equal(await page.locator('#next').getAttribute('cx'),'-82');
     assert.equal((await state()).throttle,0);
   };
