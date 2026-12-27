@@ -11,12 +11,14 @@ import { hologram } from './zone.js';
 import { overview, sightlines } from './view.js';
 import { bogota } from './bogota.js';
 import { altitude } from './west.js';
+import { cityBounds } from './plaza.js';
 
 const navy = 0x142444, ink = 0x0b1028, aqua = 0x25faff, sun = 0xffc345, cream = 0xffedc5;
 const pi = Math.PI;
 const rock = new T.DodecahedronGeometry();
 const fruit = new T.IcosahedronGeometry();
 const front = pi / 2;
+const cableZ = cityBounds.north-2;
 
 function landmark(stop, wall, parent) {
   const group = new T.Group();
@@ -374,16 +376,16 @@ function valley(scene, random) {
   }
   const cable = model();
   for (const s of [-1,1]) {
-    cable.box(ink,0,11,-43+s*.5,62,.09,.09);
+    cable.box(ink,0,11,cableZ+s*.5,62,.09,.09);
     for (const side of [-1,1]) {
       const end=side<0?-203:80, rise=side<0?22:10;
       const span=end-31*side;
-      cable.box(ink,31*side+span/2,11+rise/2,-43+s*.5,Math.hypot(span,rise),.105,.105,0,0,Math.atan(rise/span));
-      cable.box(steelBlue,end,(11+rise)/2,-43,.65,11+rise,.65);
-      cable.box(sun,end,11+rise,-43,3,.5,3);
+      cable.box(ink,31*side+span/2,11+rise/2,cableZ+s*.5,Math.hypot(span,rise),.105,.105,0,0,Math.atan(rise/span));
+      cable.box(steelBlue,end,(11+rise)/2,cableZ,.65,11+rise,.65);
+      cable.box(sun,end,11+rise,cableZ,3,.5,3);
     }
-    cable.box(steelBlue,s*31,5.4,-43,.45,11,.45);
-    cable.box(sun,s*31,10.9,-43,.73,.4,2.9);
+    cable.box(steelBlue,s*31,5.4,cableZ,.45,11,.45);
+    cable.box(sun,s*31,10.9,cableZ,.73,.4,2.9);
   }
   cable.mesh(scene);
   return [sun,0x4687ff,0xff2856,0x46edff,0x3c77bb,0xff8d23,0xffffff,0xeb3952].map(color => {
@@ -704,7 +706,7 @@ export function createCity(canvas, context, sim, stops) {
     fire(sim.world,t);
     gondolas.forEach((g,i) => {
       const phase=(local*4+i*70.75+11)%566, x=80-Math.abs(phase-283);
-      g.position.set(x,x<-31 ? (-31-x)*22/172 : x>31 ? (x-31)*10/49 : 0,phase<283 ? -43.5 : -42.5);
+      g.position.set(x,x<-31 ? (-31-x)*22/172 : x>31 ? (x-31)*10/49 : 0,cableZ+(phase<283 ? -.5 : .5));
     });
     bird.visible = !inspect && sim.won.size === trials.length;
     if (bird.visible) {

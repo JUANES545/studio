@@ -267,7 +267,7 @@ function viewArt(active) {
 function restoreNight() {
   const refocus=document.activeElement===$('#restore');
   sim.world.restore();
-  sim.escape.active=sim.escape.failed=false;
+  sim.cancelEscape();
   dirty=true;
   $('#restore').hidden=true;
   $('#escape').hidden=true;
@@ -404,8 +404,7 @@ function lapHud() {
   const {car,lap,escape}=sim;
   const racing=car.x>52;
   const west=car.x<-56 || escape.active;
-  const escaped=sim.time-escape.finished<2.1;
-  const escaping=escape.active || escape.failed || escaped;
+  const escaping=escape.active || escape.showingResult;
   if (wasRacing!==racing || westMap!==west || wasEscaping!==escaping) {
     wasEscaping=escaping;
     westMap=west;
@@ -417,27 +416,30 @@ function lapHud() {
     dirty=true;
   }
   if (escaping) {
-    if (escaped) {
-      if (clock.textContent!=='Escaped') {
-        clock.textContent='Escaped';
-        sector.textContent=formatTime(escape.finished-escape.start);
+    lastGate=-1;
+    if (escape.showingResult) {
+      const duration=escape.finished-escape.start;
+      const result=!escape.failed ? 'Escaped' : duration>12 ? 'Time up' : 'Off course';
+      if (clock.textContent!==result) {
+        clock.textContent=result;
+        sector.textContent=escape.failed ? 'Retry in Pause' : formatTime(duration);
         best.textContent='';
         next.style.display='none';
-        audio.cue(392,784,.26,1175);
+        if (!escape.failed) audio.cue(392,784,.26,1175);
       }
       return;
     }
     const tick=Math.ceil(Math.max(0,12-(sim.time-escape.start))*10);
-    const text=escape.failed ? 'Time up' : `${(tick/10).toFixed(1)} s`;
+    const text=`${(tick/10).toFixed(1)} s`;
     if (clock.textContent!==text) clock.textContent=text;
-    if (lastPortal!==escape.next || dirty || (escape.failed && next.style.display!=='none')) {
+    if (lastPortal!==escape.next || dirty) {
       if (escape.next!==lastPortal && escape.next) audio.cue(420,880,.18);
       lastPortal=escape.next;
-      sector.textContent=escape.failed ? 'Retry in Pause' : `Escape ${escape.next+1}/${escapeGates.length}`;
+      sector.textContent=`Escape ${escape.next+1}/${escapeGates.length}`;
       best.textContent='';
       next.setAttribute('cx',escapeGates[escape.next]);
       next.setAttribute('cy',0);
-      next.style.display=escape.active ? '' : 'none';
+      next.style.display='';
     }
     return;
   }
@@ -579,7 +581,6 @@ function loop(now) {
     infernal=sim.world.active;
     $('#restore').hidden=!infernal;
     $('#escape').hidden=!infernal;
-    if (!infernal) sim.escape.failed=false;
     $('#rain').disabled=infernal;
     $('#rain').setAttribute('aria-pressed',String(!infernal && raining));
     audio.cue(infernal?330:110,infernal?62:440,.65);
@@ -589,6 +590,7 @@ function loop(now) {
   const wet=raining && !sim.world.active;
   weather.update(sim.time,wet,infernal,reduced,audio);
   audio.update(car,weather.rain*(.14+.86*exposure(car.x,car.z)),input.gas);
+  if (wasEscaping && !sim.escape.active && !sim.escape.showingResult) dirty=true;
   const active = input.gas || input.turn || car.speed > .02 || Math.abs(car.vy) > .02 ||
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
     Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
@@ -603,7 +605,7 @@ function loop(now) {
     snap = dirty = false;
   }
   wasActive=active;
-  if (!reduced || active || pad || sim.charging || pendingShift) wake();
+  if (!reduced || active || pad || sim.charging || pendingShift || sim.escape.showingResult) wake();
   else last = undefined;
 }
 

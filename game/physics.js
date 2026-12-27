@@ -121,7 +121,9 @@ export function simulation(stops) {
   let checkpoint;
   let time = 0;
   let localTime=0;
-  const escape={active:false,next:0,start:0,best:0,won:0,failed:false,finished:-Infinity};
+  const escape={active:false,next:0,start:0,best:0,won:0,failed:false,finished:-Infinity,
+    get showingResult(){return time-this.finished<2.1;}
+  };
   let accumulator = 0, reload = 0, refill=0, retries=0;
   const flight={rings:0,falls:0,completed:0,landedAt:-Infinity,passed:new Float64Array(hoops.length)};
   function clearFlight() {
@@ -142,10 +144,13 @@ export function simulation(stops) {
   for (let row = 0; row < 3; row++) {
     for (let col = -1; col <= 1; col++) add(trials[3], col * 2.5, 3 - row * 3, .94);
   }
-  function park(zone) {
+  function cancelEscape() {
     escape.active=escape.failed=false;
     escape.finished=-Infinity;
     escape.next=0;
+  }
+  function park(zone) {
+    cancelEscape();
     previous.spawn=-1;
     accumulator=0;
     checkpoint = zone;
@@ -175,10 +180,15 @@ export function simulation(stops) {
     escape.start=time;
   }
   function advanceEscape(oldX) {
-    if (!escape.active) return;
-    if (!world.active || time-escape.start>12 || car.x>-54 || Math.abs(car.z)>7) {
+    if (!escape.active) {
+      if (escape.failed && !escape.showingResult) cancelEscape();
+      return;
+    }
+    if (!world.active) return cancelEscape();
+    if (time-escape.start>12 || car.x>-54 || Math.abs(car.z)>7) {
       escape.active=false;
-      escape.failed=world.active;
+      escape.failed=true;
+      escape.finished=time;
       return;
     }
     const gate=escapeGates[escape.next];
@@ -489,7 +499,7 @@ export function simulation(stops) {
     for (const key of poseFields) presented[key]=previous[key]+(car[key]-previous[key])*u;
     return presented;
   }
-  return { car, bodies, walls, won, lap, flight, park, nearby, interaction, retry, jump, advance, pose, sign, world,escape,startEscape,
+  return { car, bodies, walls, won, lap, flight, park, nearby, interaction, retry, jump, advance, pose, sign, world,escape,startEscape,cancelEscape,
     get retries(){return retries;},
     recover() {
       if (car.x<cityBounds.west) {

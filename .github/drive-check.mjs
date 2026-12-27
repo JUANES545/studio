@@ -2401,11 +2401,12 @@ async function bogotaChecks() {
   const samples={};
   for (const [name,t,x,z,classic=false] of [
     ['transit',5,-42,-27],['bus-stop',5.8,-42,-27],['red',8.2,-40,16],['green',11,-40,16],
-    ['takeoff',14,-190,54],['dawn',23,0,10],['day',45,0,10],['dusk',70,0,10],['night',90,0,10],
-    ['classic',91,0,10,true],['cableway',92,-35,-18,true]
+    ['takeoff',14,-190,54],['amon-crossing',20.8,-49,-54],['dawn',23,0,10],['day',45,0,10],['dusk',70,0,10],['night',90,0,10],
+    ['classic',91,0,10,true],['cableway',92,-35,-47,true]
   ]) {
     samples[name]=await page.evaluate(args=>window.at(...args),[t,x,z,classic]);
-    await shot(name);
+    const image=await shot(name);
+    if (name==='amon-crossing') checkCoupe(PNG.sync.read(image),name);
   }
   metrics.samples=samples;
   assert(samples.transit.traffic.stop && samples['bus-stop'].traffic.bus===samples.transit.traffic.bus);
@@ -2517,9 +2518,10 @@ async function escapeHudChecks() {
   await open(960,600,{reducedMotion:'reduce'});
   const mapTo=async id=>{await press('m'); await click(`#${id}`);};
   const start=async()=>{
-    await press('p');
+    if (!await page.locator('dialog').isVisible()) await press('p');
     await click('#escape');
-    await wait(()=>window.readDrive().escape.active && document.querySelector('#sector').textContent==='Escape 1/4');
+    await wait(()=>window.readDrive().escape.active && !window.readDrive().escape.failed &&
+      document.querySelector('#sector').textContent==='Escape 1/4');
     assert(await page.locator('#next').isVisible());
     assert.equal(await page.locator('#next').getAttribute('cx'),'-82');
     assert.equal((await state()).throttle,0);
@@ -2538,9 +2540,7 @@ async function escapeHudChecks() {
   const frozen=(await state()).time;
   await page.waitForTimeout(300);
   assert.equal((await state()).time,frozen);
-  await click('#escape');
-  await wait(()=>window.readDrive().escape.active && !window.readDrive().escape.failed);
-  assert(await page.locator('#next').isVisible());
+  await start();
   await page.keyboard.down('s');
   await wait(()=>window.readDrive().escape.failed);
   await page.keyboard.up('s');

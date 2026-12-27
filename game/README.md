@@ -62,7 +62,7 @@ The red dot south of Central Plaza marks the Courtyard of Spirits. Cross the fou
 
 During the eclipse, fissures spread through the streets, the storefronts grow horns and the car takes on a dark finish and burning wheels. The five project stops still work. The city clock stops and the fountain turns to lava. The sculpture stays clear of the effects.
 
-Choose **Escape** in Pause to start at the foot of Monserrate in your current car and drive mode. Cross four gates uphill within 12 seconds. The minimap marks the next gate. Finish to bring back the city at the same time of day with your previous rain setting. Leaving the course, recovering or using a map shortcut cancels the run. Retry from Pause, or choose the moon there to return without racing. Either way, you keep the car, completed trials and lap records.
+Choose **Escape** in Pause to start at the foot of Monserrate in your current car and drive mode. Cross four gates uphill within 12 seconds. The minimap marks the next gate. Finish to bring back the city at the same time of day with your previous rain setting. If you run out of time or leave the course, the result clears after two seconds of play. Retry from Pause, or choose the moon there to return without racing. Recovering or choosing a map destination clears the run and its result. You keep your car, completed trials and lap records.
 
 `inferno.js` builds the volcano, creature, fire, horned skulls and the existing decorative ferryman on first activation. The sculpture has its own lighting for close viewing. Reduced motion stops ambient animation, lightning, rain streaks, trails, bobbing and flame movement. Zoom responds directly and goals use a static message.
 
