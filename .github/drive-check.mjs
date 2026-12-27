@@ -2507,7 +2507,81 @@ async function escapeChecks() {
   await wait(()=>window.readDrive().blend===0 && window.readDrive().life.heat===0);
   const done=await state();
   assert(!done.infernal && !done.raining && done.life.classic && !done.hover && done.escape.best<=12 && done.x>=-200);
+  assert(await page.locator('#timing').isHidden());
+  assert(!done.camera.free && done.life.panorama>.98);
   await shot('escaped');
+  await page.close();
+}
+
+async function escapeHudChecks() {
+  await open(960,600,{reducedMotion:'reduce'});
+  const mapTo=async id=>{await press('m'); await click(`#${id}`);};
+  const start=async()=>{
+    await press('p');
+    await click('#escape');
+    await wait(()=>window.readDrive().escape.active && document.querySelector('#sector').textContent==='Escape 1/4');
+    assert(await page.locator('#next').isVisible());
+    assert.equal(await page.locator('#next').getAttribute('cx'),'-82');
+    assert.equal((await state()).throttle,0);
+  };
+  await mapTo('courtyard');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().z<60);
+  await page.keyboard.up('w');
+  await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
+  await start();
+  await page.waitForFunction(()=>window.readDrive().escape.failed,null,{timeout:150000});
+  assert.equal(await page.locator('#clock').textContent(),'Time up');
+  assert.equal(await page.locator('#sector').textContent(),'Retry in Pause');
+  assert(await page.locator('#next').isHidden());
+  await press('p');
+  const frozen=(await state()).time;
+  await page.waitForTimeout(300);
+  assert.equal((await state()).time,frozen);
+  await click('#escape');
+  await wait(()=>window.readDrive().escape.active && !window.readDrive().escape.failed);
+  assert(await page.locator('#next').isVisible());
+  await page.keyboard.down('s');
+  await wait(()=>window.readDrive().escape.failed);
+  await page.keyboard.up('s');
+  assert.equal(await page.locator('#clock').textContent(),'Off course');
+  await shot('off-course');
+  await page.locator('#timing').waitFor({state:'hidden'});
+  assert(!(await state()).escape.failed);
+  assert((await state()).infernal);
+  await start();
+  await press('p');
+  await click('#restore');
+  await press('Escape');
+  await wait(()=>window.readDrive().blend===0 && window.readDrive().raining);
+  assert(await page.locator('#timing').isHidden());
+  assert(!(await state()).escape.active);
+  await mapTo('courtyard');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().z<60);
+  await page.keyboard.up('w');
+  await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
+  await start();
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().escape.won===1);
+  await page.keyboard.up('w');
+  await press('m');
+  const won=await state();
+  assert(won.time-won.escape.finished<2.1);
+  await click('#circuit');
+  await wait(()=>document.querySelector('#clock').textContent==='Start line');
+  assert.equal(await page.locator('#sector').textContent(),'');
+  assert.equal(await page.locator('#next').getAttribute('cx'),'88');
+  assert(await page.locator('#next').isVisible());
+  await wait(()=>window.readDrive().blend===0 && window.readDrive().life.heat===0);
+  const restored=await state();
+  assert(!restored.camera.free && !restored.life.panorama && restored.raining && !restored.escape.failed);
+  assert.equal(restored.throttle,0);
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().lap.running);
+  await page.keyboard.up('w');
+  assert.equal(await page.locator('#sector').textContent(),'Gate 1/4');
+  await shot('circuit-after-escape');
   await page.close();
 }
 
@@ -2587,7 +2661,7 @@ async function escapeInputs() {
 
 try {
   if (!suite || suite==='escape-inputs') await escapeInputs();
-  if (!suite || suite==='escape') await escapeChecks();
+  if (!suite || suite==='escape') { await escapeChecks(); await escapeHudChecks(); }
   if (!suite || suite==='bogota') await bogotaChecks();
   if (!suite || suite==='sector') await jumpSector();
   if (!suite || suite==='climate') await climateChecks();
