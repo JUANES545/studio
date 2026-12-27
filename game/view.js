@@ -43,7 +43,9 @@ export function sightlines(objects) {
       const across=1-ease(side,item.width*.68,item.width+2.6);
       const depth=ease(along,-1,item.width*.65)*(1-ease(along,length,length+item.width));
       const cover=across*depth*(1-ease(y-q.y,item.height-.5,item.height+2.5));
-      const goal=1-.94*(item.moving ? Math.max(cover,1-ease(Math.hypot(x,z),2.5,6)) : cover);
+      const tunnel=item.root.userData.tunnel && Math.abs(z)<10;
+      const goal=tunnel ? ease(Math.abs(x),10,20) :
+        1-.94*(item.moving ? Math.max(cover,1-ease(Math.hypot(x,z),2.5,6)) : cover);
       if (goal===item.alpha) continue;
       const diff=goal-item.alpha;
       const step=instant || Math.abs(diff)<.002 ? diff : clamp(diff,-dt*4.5,dt*3.1);

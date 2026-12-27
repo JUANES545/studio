@@ -567,7 +567,7 @@ export function createCity(canvas, context, sim, stops) {
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true });
   renderer.outputEncoding = T.sRGBEncoding;
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(43,1,.2,215);
+  const camera = new T.PerspectiveCamera(43,1,.2,325);
   scene.background = texture(512,256,ctx => {
     const sky = ctx.createLinearGradient(0,0,0,256);
     sky.addColorStop(0,'#020722');
@@ -640,7 +640,7 @@ export function createCity(canvas, context, sim, stops) {
   }
   const nightKey=key.color.clone(), nightRim=rim.color.clone();
   const hotKey=new T.Color(0xff8449),hotRim=new T.Color(0xff1f29);
-  let zoom = 0;
+  let zoom=0, panorama=0, framing=false;
   const focus = new T.Vector3(), lead = new T.Vector3();
   const ray = new T.Vector3(), tangent = new T.Vector3(), projected = new T.Vector3();
   function onCircle(stop,x,y) {
@@ -711,7 +711,7 @@ export function createCity(canvas, context, sim, stops) {
     const smooth = instant ? 1 : 1-Math.exp(-dt*6);
     const zone = sim.nearby();
     const visiting=stops.includes(zone);
-    const target = car.x>52 ? (reduced ? .84 : clamp(.64+car.speed/68,.64,1.15))
+    const target = car.x<-67 && car.z>27 ? 1.28 : car.x>52 ? (reduced ? .84 : clamp(.64+car.speed/68,.64,1.15))
       : reduced ? .32 : clamp(car.speed/19,visiting ? .58 : zone===courtyard ? .86 : zone?.goal ? .32 : 0,1);
     zoom += (target-zoom)*(instant ? 1 : 1-Math.exp(-dt*3.8));
     const dist = Math.max(1,.71/camera.aspect) * (1.04+zoom*.52);
@@ -728,12 +728,30 @@ export function createCity(canvas, context, sim, stops) {
     focus.z += (car.z+lead.z-focus.z)*smooth;
     const road=altitude(car.x,car.z);
     focus.y += (.95+road+(car.y-road)*(car.x>52 ? .92 : .58)-focus.y)*(instant ? 1 : 1-Math.exp(-dt*5));
+    const terminal=T.MathUtils.smoothstep(-car.x,68,94)*T.MathUtils.smoothstep(car.z,26,43);
+    const peak=T.MathUtils.smoothstep(-car.x,180,193)*(1-T.MathUtils.smoothstep(car.speed,.25,5))*(car.z<20?1:0);
+    panorama+= (peak-panorama)*(instant ? 1 : 1-Math.exp(-dt*5));
+    framing=Math.abs(peak-panorama)>.001;
+    if (!framing) panorama=peak;
     const parked = 1-zoom;
     camera.position.set(focus.x+8.4*dist,focus.y+(4.6+zoom*6.3)*dist,focus.z+8.8*dist);
     const portrait = camera.aspect<.73;
     const aim = portrait ? 1.5 : 1.74;
     const arrival=portrait ? 0 : Math.max(0,1-Math.hypot(car.x,car.z-10)/9)*parked;
     camera.lookAt(focus.x-1.77*arrival,focus.y+aim*parked*dist,focus.z-1.5+1.38*arrival);
+    if (terminal>0) {
+      camera.position.lerp(ray.set(focus.x+7,21,focus.z+24),terminal);
+      camera.lookAt(focus.x-3*terminal,focus.y+aim*parked*dist+4*terminal,focus.z-1.5-9*terminal);
+    }
+    if (panorama>0) {
+      const a=.76-panorama*2.2;
+      const range=dist*12.1+panorama*5;
+      const height=(4.6+zoom*6.3)*dist;
+      camera.position.set(focus.x+Math.sin(a)*range,focus.y+height+(10-height)*panorama,focus.z+Math.cos(a)*range);
+      camera.lookAt(focus.x+panorama*14,focus.y+aim*parked*dist-4*panorama,focus.z-1.5);
+    }
+    life.info.panorama=panorama;
+    scene.fog.density*=1-.57*panorama;
     plazaView.update(camera,subject,inspect,view.free);
     if (!inspect) view.apply(focus,dt,reduced);
     cullPass();
@@ -762,7 +780,7 @@ export function createCity(canvas, context, sim, stops) {
     renderer.dispose();
   }
   return { render, resize, dispose, heading, project, onCircle, circlePoint, selectClassic:vehicle.selectClassic, info:renderer.info,
-    view,pan:(dx,dy)=>view.pan(dx,dy,focus),get changing(){return view.changing || fade.changing;},
+    view,pan:(dx,dy)=>view.pan(dx,dy,focus),get changing(){return framing || view.changing || fade.changing;},
     life:life.info,get visibility(){return fade.alpha;},get blend(){return blend;},
     get marks(){return marks;},get flames(){return flames;} };
 }

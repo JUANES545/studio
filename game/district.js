@@ -60,17 +60,21 @@ export function district(scene,obstacles) {
   for (let x=tunnel[0];x<tunnel[1];x+=5) {
     const y=altitude(x+2.5,0),roof=model();
     for (const side of [-1,1]) {
-      roof.box(ink,0,4,side*8.5,5.1,10,1);
-      roof.box(cyan,0,6,side*7.92,4,.14,.14);
+      const wall=side<0 ? deck : roof;
+      const wx=side<0 ? x+2.5 : 0,wy=side<0 ? y : 0;
+      wall.box(ink,wx,wy+4,side*8.5,5.1,10,1);
+      for (const h of [1.8,6]) wall.box(cyan,wx,wy+h,side*7.92,4,.14,.14);
+      wall.box(gold,wx,wy+4,side*7.96,.14,5,.14);
       roof.box(stone,0,8.4,side*7,5.1,1,3.5,-side*.72);
     }
     roof.box(stone,0,10,0,5.1,1,13);
     roof.box(gold,0,9.45,0,.5,.1,10);
     const segment=roof.mesh(scene,true);
     segment.position.set(x+2.5,y,0);
+    segment.userData.tunnel=true;
     obstacles.push([segment,7.5,11]);
   }
-  for(const [text,x,z] of [['MONSERRATE',-78,-8],['EL DORADO',-78,46],['LOOKOUT',-200,-11]]) {
+  for(const [text,x,z] of [['MONSERRATE',-78,-8],['EL DORADO',-78,46]]) {
     const y=altitude(x,z);
     deck.box(stone,x,y+2,z,.38,4,.38);
     obstacles.push([board(scene,text,x,y+4.6,z),4,1]);
@@ -80,8 +84,8 @@ export function district(scene,obstacles) {
   for(let i=0;i<42;i++) {
     const x=-211+i*3;
     bank.shape(rock,i%2?0x194454:0x183148,x,-3,-33-i%5,9,10+i%9,11);
-    bank.box(0x405578,x,i%5-3,27+i%4,2,8,2);
-    lights.box(i%2?cyan:gold,x+.7,i%5+.41,28.02+i%4,.35,.32,.1);
+    bank.box(0x405578,x,i%5-3,76+i%4,2,8,2);
+    lights.box(i%2?cyan:gold,x+.7,i%5+.41,77.02+i%4,.35,.32,.1);
   }
   for(let i=0;i<4;i++) {
     const x=-197+i*4;
@@ -90,20 +94,20 @@ export function district(scene,obstacles) {
     lights.tube(cyan,x,25.2,-9,.3,.3,.12,10,Math.PI/2);
   }
   // Keep the runway separate from the drivable perimeter road.
-  deck.box(ink,-150,-.3,78,135,.6,19);
+  deck.box(ink,-150,-.3,27,135,.6,19);
   for(let i=0;i<32;i++) {
     const x=-211+i*4;
-    lights.box(0xf1ffff,x,.05,78,2,.06,.24);
-    for(const side of [-1,1]) lights.box(i%4?cyan:gold,x,.09,78+side*8,.33,.18,.36);
+    lights.box(0xf1ffff,x,.05,27,2,.06,.24);
+    for(const side of [-1,1]) lights.box(i%4?cyan:gold,x,.09,27+side*8,.33,.18,.36);
   }
-  deck.box(stone,-172,3,36,42,6,12);
-  lights.box(0x28afff,-172,4.2,42.1,41,2,.1);
-  for(let i=0;i<13;i++) deck.box(ink,-191+3*i,4,42.2,.23,3,.2);
-  deck.tube(stone,-142,6,39,1.7,2.8,12,8);
-  lights.tube(cyan,-142,12,39,4.6,3.5,2.5,8);
-  deck.tube(ink,-142,13.4,39,4.8,4.8,.46,8);
-  lights.box(0xff285b,-142,15,39,.24,3,.24);
-  board(scene,'BOG  •  13L',-172,7.1,42.4,'#ffcf53').rotation.y=0;
+  deck.box(stone,-172,3,12,42,6,10);
+  lights.box(0x28afff,-172,4.2,17.1,41,2,.1);
+  for(let i=0;i<13;i++) deck.box(ink,-191+3*i,4,17.2,.23,3,.2);
+  deck.tube(stone,-142,6,14,1.7,2.8,12,8);
+  lights.tube(cyan,-142,12,14,4.6,3.5,2.5,8);
+  deck.tube(ink,-142,13.4,14,4.8,4.8,.46,8);
+  lights.box(0xff285b,-142,15,14,.24,3,.24);
+  board(scene,'BOG  •  13L',-172,7.1,17.4,'#ffcf53').rotation.y=0;
   deck.mesh(scene,true);
   bank.mesh(scene);
   lights.mesh(scene,true);
@@ -120,8 +124,8 @@ export function district(scene,obstacles) {
   plane.face(0xff343c,[3,0,0],[6,3.5,0],[7,3.5,0],[6,0,0]);
   const jet=plane.mesh(scene,true);
   return t=>{
-    const run=(t+6)%23;
-    jet.position.set(-80-.76*run*run,1.9+.28*Math.max(0,run-9)**2,78);
+    const run=t%23;
+    jet.position.set(-80-.59*run*run,1.9+.28*Math.max(0,run-9)**2,27);
     jet.rotation.z=-.26*T.MathUtils.smoothstep(run,8,11);
     jet.scale.setScalar(T.MathUtils.smoothstep(run,0,1)*(1-T.MathUtils.smoothstep(run,17,22)));
     return jet.position.y;

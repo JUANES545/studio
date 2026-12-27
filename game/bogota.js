@@ -10,6 +10,17 @@ export function daylight(time) {
   return ease(t,13,39)*(1-ease(t,56,82));
 }
 
+// Taxis loop around the avenue, waiting on the east approach during the bus phase.
+function taxiAt(vehicle,time,second) {
+  const r=4.3,span=105,half=span+Math.PI*r;
+  const p=(time+3)%20, wait=half+(second?68:78);
+  const distance=wait+2*half*ease(p,second?2:0,second?19:16);
+  const d=distance%(half*2),s=d<half?1:-1,along=d%half;
+  const a=Math.max(0,along-span)/r;
+  vehicle.position.set(-10.5+s*(Math.min(span,along)-span/2+r*Math.sin(a)),0,s*r*Math.cos(a));
+  vehicle.rotation.y=-Math.PI/2+a+(s<0?Math.PI:0);
+}
+
 function skyCycle(scene) {
   const night=scene.background;
   const sky=texture(512,256,()=>{});
@@ -38,30 +49,34 @@ function skyCycle(scene) {
       current.copy(fog).lerp(sun,light).lerp(dusk,warm*.66);
     }
     scene.fog.color.copy(current);
+    scene.fog.density=.0072;
     scene.background=step ? sky : night;
     return light;
   },dispose(){night.dispose();sky.dispose();}};
 }
 
 function fleet(scene,obstacles) {
-  const paint=model(),station=model();
+  const paint=model();
   for(const s of [-1,1]) {
+    const station=model();
     const x=-49+4.7*s;
     paint.box(0x561a33,x,.022,0,3.7,.027,124);
     for (const k of [-1,1]) paint.box(0xff6b61,x+k*1.8,.043,0,.085,.018,124);
     for (let j=-56;j<=56;j+=14) paint.box(0xffc47a,x,.046,j,.17,.02,3.2);
     const z=29*s,platform=-49+8*s;
-    station.box(0x983e2d,platform,.5,z,2.8,1,14);
+    station.box(0x983e2d,0,.5,0,2.8,1,14);
     for(let i=-5;i<=5;i+=2) {
-      station.box(0xb1523b,platform,2.3,z+i,.36,4.6,.58);
-      paint.box(0xf49659,platform,2.7,z+i,.38,.34,.61);
+      station.box(0xb1523b,0,2.3,i,.36,4.6,.58);
+      station.box(0xf49659,0,2.7,i,.38,.34,.61);
     }
-    station.box(ink,platform,4.6,z,4,.38,15);
-    paint.box(cyan,platform,4.79,z,4.04,.1,15);
+    station.box(ink,0,4.6,0,4,.38,15);
+    station.box(cyan,0,4.79,0,4.04,.1,15);
+    const shelter=station.mesh(scene,true);
+    shelter.position.set(platform,0,z);
+    obstacles.push([shelter,5.2,5]);
     const sign=board(scene,s===1?'LAS AGUAS':'SABANA',platform,5.8,z,'#ffdb7a');
     obstacles.push([sign,4,1]);
   }
-  station.mesh(scene);
   const signal=[];
   for (const s of [-1,1]) for(const cross of [false,true]) {
     const x=-49+(cross?9:7.2)*s,z=(cross?-7:9)*s;
@@ -141,13 +156,8 @@ function fleet(scene,obstacles) {
     }
     const d=p<4 ? 31*ease(p,0,4) : p<6 ? 31 : p<9 ? 31+13*ease(p,6,8) : 44+(run-44)*(p-9)/11;
     for (let i=0;i<4;i++) place(buses[i],d+Math.floor(i/2)*run-(i%2)*7.1);
-    const q=(p+3)%20;
-    const u=q<10 ? q/10 : 1;
-    cab.position.set(-60+100*u,0,4.3);
-    cab.rotation.y=-Math.PI/2;
-    other.position.set(40-78*Math.min(1,q/8)-22*ease(q,8,10),0,-4.3);
-    other.rotation.y=Math.PI/2;
-    for (const vehicle of [cab,other]) vehicle.scale.setScalar(ease(q,0,1)*(1-ease(q,9,10)));
+    taxiAt(cab,t,false);
+    taxiAt(other,t,true);
     drone.position.set(35*Math.sin(t*.27),9.6+Math.sin(t),-30+19*Math.cos(t*.27));
     parcel.position.set(-19+37*Math.cos(t*.18),12+Math.cos(t*.75),20*Math.sin(t*.18));
     shuttle.position.set(67*Math.sin(t*.17),17+2*Math.sin(t*.37),-8+58*Math.cos(t*.17));

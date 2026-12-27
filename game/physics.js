@@ -116,6 +116,7 @@ export function simulation(stops) {
   const won = new Set();
   const bodies = [];
   const walls = [...stops,...blocks].map(s => ({ x: s.x - 9, z: s.z - 12, w: 5.6, d: 3.6 }));
+  for (const side of [-1,1]) walls.push({x:-49+8*side,z:29*side,w:1.4,d:7});
   let launch = false;
   let checkpoint;
   let time = 0;

@@ -2349,6 +2349,8 @@ async function bogotaChecks() {
   await page.keyboard.up('w');
   await press('r');
   await wait(()=>window.readDrive().x===-194 && window.readDrive().angle>1.5);
+  await wait(()=>window.readDrive().life.panorama>.99);
+  await shot('lookout');
   await press('h');
   await wait(()=>window.readDrive().wheelContact);
   await page.keyboard.down('w');
@@ -2387,8 +2389,8 @@ async function bogotaChecks() {
   });
   const samples={};
   for (const [name,t,x,z,classic=false] of [
-    ['transit',5,-42,37],['bus-stop',5.8,-42,37],['red',8.2,-41,18],['green',11,-41,18],
-    ['takeoff',12,-155,59],['dawn',23,0,10],['day',45,0,10],['dusk',70,0,10],['night',90,0,10],
+    ['transit',5,-38,44],['bus-stop',5.8,-38,44],['red',8.2,-41,18],['green',11,-41,18],
+    ['takeoff',14,-190,54],['dawn',23,0,10],['day',45,0,10],['dusk',70,0,10],['night',90,0,10],
     ['classic',91,0,10,true],['cableway',92,-41,-35,true]
   ]) {
     samples[name]=await page.evaluate(args=>window.at(...args),[t,x,z,classic]);

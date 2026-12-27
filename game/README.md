@@ -34,6 +34,14 @@ Hold the skid icon to slide through a turn. Release it to regain grip. The car i
 
 The game uses the browser’s standard Gamepad API layout. Sony and Microsoft identifiers select PlayStation and Xbox prompts. Other standard pads use neutral button numbers. Unknown raw layouts are not guessed. The last active input takes over; return held controls to neutral after switching or closing a menu. The canvas follows the available viewport when you rotate your phone or resize the window.
 
+## Bogotá Viva
+
+Follow the westbound road at Superior to reach Monserrate. Drive through the tunnel, cross the cable-stayed bridge and stop at the telescopes. The camera turns toward Bogotá until you start driving again. The southern exit leads to El Dorado. The mountain, binoculars and airplane icons on the map take you to the approach, lookout and airport road.
+
+The red bus lanes run north to south. Articulated buses stop at Las Aguas and Sabana. Yellow taxis cross on their own signal. Watch the cable cars above the northern blocks and the runway from the airport road. Rain leaves reflective pools that ripple under the car.
+
+The city starts at night. Its 96-second clock follows play time, not wall time. Pausing stops it. Reduced motion holds the night scene and stops ambient vehicles. The free camera and road surface use the same elevation profile, which climbs 23 m from the city to the lookout.
+
 ## Central Plaza
 
 Open the minimap and choose the columns for **Central Plaza**. Hit the letters of **JUANES DEVELOPER** in either drive mode to scatter them. Tap the amber ring to reset the sign and car. The bust opens a close view of Juan, his two dogs and a motorcycle. Select the X or press **Escape** to drive again. The raised bronze base keeps vehicles away.
