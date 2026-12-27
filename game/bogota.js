@@ -11,13 +11,13 @@ export function daylight(time) {
 }
 
 // Taxis loop around the avenue, waiting on the east approach during the bus phase.
-function taxiAt(vehicle,time,second) {
-  const r=4.3,span=105,half=span+Math.PI*r;
+export function taxiAt(vehicle,time,second) {
+  const r=2.15,span=105,half=span+Math.PI*r;
   const p=(time+3)%20, wait=half+(second?68:78);
-  const distance=wait+2*half*ease(p,second?2:0,second?19:16);
+  const distance=wait+2*half*ease(p,second?1.4:0,second?17.4:16);
   const d=distance%(half*2),s=d<half?1:-1,along=d%half;
   const a=Math.max(0,along-span)/r;
-  vehicle.position.set(-10.5+s*(Math.min(span,along)-span/2+r*Math.sin(a)),0,s*r*Math.cos(a));
+  vehicle.position.set(-10.5+s*(Math.min(span,along)-span/2+r*Math.sin(a)),0,s*r*Math.cos(a)-2.1);
   vehicle.rotation.y=-Math.PI/2+a+(s<0?Math.PI:0);
 }
 
@@ -158,7 +158,8 @@ function fleet(scene,obstacles) {
       lamp.position.y=go?4.25:wait?4.96:5.65;
     }
     const d=p<4 ? 31*ease(p,0,4) : p<6 ? 31 : p<9 ? 31+13*ease(p,6,8) : 44+(run-44)*(p-9)/11;
-    for (let i=0;i<4;i++) place(buses[i],d+Math.floor(i/2)*run-(i%2)*7.1);
+    const leg=Math.floor(t/20)%2;
+    for (let i=0;i<4;i++) place(buses[i],d+(leg+Math.floor(i/2))*run-(i%2)*7.1);
     taxiAt(cab,t,false);
     taxiAt(other,t,true);
     drone.position.set(35*Math.sin(t*.27),9.6+Math.sin(t),-30+19*Math.cos(t*.27));
@@ -199,7 +200,7 @@ function puddles(scene) {
   const tint=new T.Color();
   return (car,t,wet,reduced)=>{
     base.visible=wet;
-    if (spawn!==car.spawn || !wet || reduced) {
+    if (spawn!==car.spawn || ((!wet || reduced) && waves.count)) {
       for (const point of history) point.time=-Infinity;
       spawn=car.spawn;
     }

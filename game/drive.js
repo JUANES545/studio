@@ -430,7 +430,7 @@ function lapHud() {
     const tick=Math.ceil(Math.max(0,12-(sim.time-escape.start))*10);
     const text=escape.failed ? 'Time up' : `${(tick/10).toFixed(1)} s`;
     if (clock.textContent!==text) clock.textContent=text;
-    if (lastPortal!==escape.next || dirty) {
+    if (lastPortal!==escape.next || dirty || (escape.failed && next.style.display!=='none')) {
       if (escape.next!==lastPortal && escape.next) audio.cue(420,880,.18);
       lastPortal=escape.next;
       sector.textContent=escape.failed ? 'Retry in Pause' : `Escape ${escape.next+1}/${escapeGates.length}`;

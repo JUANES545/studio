@@ -2305,6 +2305,17 @@ async function bogotaChecks() {
   const routes=await page.evaluate(async()=>{
     const {simulation,ground}=await import('./physics.js');
     const {ascent,lookout,airport,airfield}=await import('./west.js');
+    const {taxiAt}=await import('./bogota.js');
+    const {Object3D}=await import('../vendor/three.module.min.js');
+    const {monument}=await import('./plaza.js');
+    const taxi=new Object3D();
+    for(const second of [true,false]) for(let frame=0;frame<1200;frame++) {
+      const time=frame/60;
+      taxiAt(taxi,time,second);
+      const {x,z}=taxi.position;
+      if (Math.hypot(x-monument.x,z-monument.z)<monument.radius+2) throw new Error('Taxi inside plinth');
+      if (time>=7 && time<17 && Math.abs(x+49)<9) throw new Error('Taxi in bus crossing outside its signal');
+    }
     const routes=[];
     for(const hover of [true,false]) for(const start of [ascent,lookout,airport,airfield]) {
       const sim=simulation([]),car=sim.car;
@@ -2486,7 +2497,7 @@ async function escapeChecks() {
   assert.equal((await state()).time,paused.time);
   await press('Escape');
   await page.keyboard.down('w');
-  await wait(()=>window.readDrive().x<-140 && window.readDrive().escape.next===2);
+  await wait(()=>window.readDrive().x<-145 && window.readDrive().escape.next===2);
   await shot('escape-bridge');
   await page.keyboard.down('Shift');
   await wait(()=>window.readDrive().escape.won===1);
@@ -2564,7 +2575,7 @@ async function escapeInputs() {
   await pressPad(0);
   await wait(()=>window.readDrive().escape.active);
   await page.evaluate(()=>{window.escapePad.buttons[7].value=1;});
-  await wait(()=>window.readDrive().escape.next===1);
+  await wait(()=>window.readDrive().x<-78);
   await shot('gamepad-escape');
   await wait(()=>window.readDrive().escape.won===1);
   await page.evaluate(()=>{window.escapePad.buttons[7].value=0;});

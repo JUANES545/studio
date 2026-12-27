@@ -144,8 +144,8 @@ export function coupe(scene) {
     car.rims=car.wheels.map(({wheel,side})=>{
       const rim=new T.Mesh(wheelFire,ember);
       const flames=tongues.clone();
-      flames.position.y=-.16;
-      rim.position.y=-.16;
+      flames.position.y=.21;
+      rim.position.y=.21;
       rim.rotation.x=Math.PI/2;
       wheel.add(rim,flames);
       return {rim,flames,side};
@@ -219,6 +219,7 @@ export function coupe(scene) {
       tongues.material.opacity=blend;
       for (const {rim,flames,side} of current.rims) {
         rim.visible=blend>0;
+        rim.position.y=flames.position.y=.21-.32*fold;
         rim.scale.setScalar(1+blend*.064*Math.sin(t*13));
         flames.visible=blend>0;
         flames.rotation.y=side*t*3.7;

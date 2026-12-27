@@ -124,10 +124,10 @@ function eruption(root,buildings,rock) {
     root.add(arch);
     return arch;
   });
-  return (blend,t,escape)=>{
+  return (blend,t,escape,carX)=>{
     for(let i=0;i<portals.length;i++) {
       const arch=portals[i];
-      arch.visible=escape.active && escape.next<=i;
+      arch.visible=escape.active && (escape.next<=i || (i===escape.next-1 && Math.abs(arch.position.x-carX)<4));
       arch.material.color.setHex(i===escape.next ? 0xfff3a6 : 0xff3a11);
     }
     faults.position.y=.085*(1-blend);
@@ -275,7 +275,7 @@ export function inferno(scene,stops,buildings) {
     root.visible=level>0;
     if (!root.visible) return;
     root.scale.y=level;
-    beast=transform(level,t,escape);
+    beast=transform(level,t,escape,car.x);
     ferry(t);
     let count=0;
     for (let i=0;i<sites.length;i++) {

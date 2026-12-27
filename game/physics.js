@@ -144,6 +144,7 @@ export function simulation(stops) {
   }
   function park(zone) {
     escape.active=escape.failed=false;
+    escape.finished=-Infinity;
     escape.next=0;
     previous.spawn=-1;
     accumulator=0;
