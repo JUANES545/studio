@@ -123,12 +123,40 @@ async function classic() {
 }
 
 export function coupe(scene) {
+  const reflections={value:0},position={value:0},heat={value:0};
+  const wheelFire=new T.TorusGeometry(.53,.092,6,36);
+  const ember=new T.MeshBasicMaterial({color:0xff560a,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  function finish(car) {
+    car.rims=car.wheels.map(({wheel})=>{
+      const rim=new T.Mesh(wheelFire,ember);
+      rim.rotation.x=Math.PI/2;
+      wheel.add(rim);
+      return rim;
+    });
+    for (const part of car.pivot.children) {
+      if (!part.material?.isMeshPhongMaterial) continue;
+      part.material.onBeforeCompile=shader=>{
+        shader.uniforms.wet=reflections;
+        shader.uniforms.lane=position;
+        shader.uniforms.heat=heat;
+        shader.fragmentShader='uniform float wet, lane, heat;\n'+shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
+          vec3 ray = reflect(-normalize(vViewPosition),normal);
+          float strip = pow(max(0.,cos(ray.x * 8. + ray.z * 3. + lane)), 14.);
+          outgoingLight += wet * strip * mix(vec3(.01,.45,.9),vec3(.95,.015,.18),smoothstep(-.55,.55,ray.x));
+          float edge=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),3.);
+          vec3 obsidian=outgoingLight*vec3(.12,.045,.065)+vec3(.84,.014,.002)*(edge+.35*strip);
+          gl_FragColor=vec4(mix(outgoingLight,obsidian,heat),diffuseColor.a);`);
+      };
+    }
+  }
   const gt = condor();
+  finish(gt);
   gt.thrust = propulsion(gt);
   let current = gt, original;
   async function selectClassic(enabled) {
     if (enabled && !original) {
       original = await classic();
+      finish(original);
       original.thrust = propulsion(original);
       scene.add(original.pivot);
     }
@@ -163,14 +191,22 @@ export function coupe(scene) {
   const offsets = [0,5.7,-3.42,0];
   scene.add(gt.pivot);
   const neon=new T.Color();
-  function move(car,t,reduced,hidden=false,wet=false,day=0) {
+  function move(car,t,reduced,hidden=false,wet=false,day=0,blend=0) {
       const {pivot,wheels,material,thrust} = current;
       pivot.visible=!hidden;
       for (const pool of pools) pool.visible=!hidden;
       if (hidden) return;
       const { x, y, z, pitch, roll, angle, fold, brake, turbo } = car;
+      heat.value=blend;
+      ember.opacity=blend;
+      for (const rim of current.rims) {
+        rim.visible=blend>0;
+        rim.scale.setScalar(1+blend*.064*Math.sin(t*13));
+      }
       const tint=.5+.5*Math.sin(x*.29+z*.16);
       const reflection=(wet ? .22 : .1)*(1-day*.7);
+      reflections.value=reflection;
+      position.value=x*.33+z*.25+angle;
       neon.setRGB(1-reflection*(1-tint),1-reflection*tint,1);
       for (const part of pivot.children) {
         if (part.material?.isMeshPhongMaterial) part.material.color.copy(neon);
@@ -188,13 +224,17 @@ export function coupe(scene) {
       }
       thrust.visible = fold>.01;
       thrust.scale.y = fold*(turbo ? 1.22 : 1)*(1+car.drift*.36);
-      for (const part of thrust.children) part.material.opacity=fold;
+      for (const part of thrust.children) {
+        part.material.opacity=fold;
+        part.material.color.setRGB(1,1-.94*blend,1-.96*blend);
+      }
       material?.emissive.setRGB(brake ? 3 : 1.25, turbo ? 2.2 : 1.2, turbo ? 3 : 1.45);
       shade.material.opacity = 1/(1+.09*(y-floor));
       beam.material.opacity = .49;
       tail.material.opacity = brake ? .97 : .48;
       lift.material.opacity = fold*(turbo ? 1 : .77+.21*(1-fold)-bob)/(1+Math.max(0,y-floor-1.61));
-      lift.material.color.setHex(car.drift>.25 ? 0x8f45ff : 0x00cfff);
+      lift.material.color.setRGB(blend+car.drift*.42,.69*(1-blend)+.02,1-.99*blend);
+      beam.material.color.setRGB(.18+.82*blend,.73-.69*blend,1-.99*blend);
       lift.scale.y = (turbo ? 16 : 9)+car.drift*3;
       offsets[3] = turbo ? -2.75 : 0;
       const fx = Math.sin(angle), fz = -Math.cos(angle);
@@ -207,5 +247,6 @@ export function coupe(scene) {
       }
   }
   const uphill = new T.Vector3(0,0,1);
-  return {move,selectClassic,get classic(){return current!==gt;}};
+  return {move,selectClassic,get classic(){return current!==gt;},get reflection(){return reflections.value;},
+    get heat(){return heat.value;}};
 }

@@ -1,6 +1,6 @@
 import { track, cityExit, elevation, grade, limitCircuit, lapTimer, gap, hoops, pit, incline, slope, launchGrid } from './circuit.js';
 import { plaza, monument, cityBounds, signPhysics, ritual } from './plaza.js';
-import {altitude,gradient,confine,ascent,lookout,airport,airfield} from './west.js';
+import {altitude,gradient,confine,ascent,lookout,airport,airfield,escapeGates} from './west.js';
 
 export const trials = [
   { id: 'bowling', name: 'Bowling', goal: 'Knock down three pins', x: -26, z: -29 },
@@ -121,6 +121,7 @@ export function simulation(stops) {
   let checkpoint;
   let time = 0;
   let localTime=0;
+  const escape={active:false,next:0,start:0,best:0,won:0,failed:false};
   let accumulator = 0, reload = 0, refill=0, retries=0;
   const flight={rings:0,falls:0,completed:0,landedAt:-Infinity,passed:new Float64Array(hoops.length)};
   function clearFlight() {
@@ -142,6 +143,8 @@ export function simulation(stops) {
     for (let col = -1; col <= 1; col++) add(trials[3], col * 2.5, 3 - row * 3, .94);
   }
   function park(zone) {
+    escape.active=escape.failed=false;
+    escape.next=0;
     previous.spawn=-1;
     accumulator=0;
     checkpoint = zone;
@@ -161,6 +164,32 @@ export function simulation(stops) {
       spawn:(car.spawn??0)+1,drift:0,skid:0,jumping:false
     });
     if (zone?.goal) resetProps(zone);
+  }
+  function startEscape() {
+    if (!world.active || escape.active) return;
+    const hover=car.hover;
+    park(ascent);
+    if (!hover) Object.assign(car,{hover:false,y:0,contact:0,wheelContact:true,fold:0,lift:0});
+    escape.active=true;
+    escape.start=time;
+  }
+  function advanceEscape(oldX) {
+    if (!escape.active) return;
+    if (!world.active || time-escape.start>12 || car.x>-54 || Math.abs(car.z)>7) {
+      escape.active=false;
+      escape.failed=world.active;
+      return;
+    }
+    const gate=escapeGates[escape.next];
+    if (oldX>gate && car.x<=gate && oldX-car.x<1 && Math.abs(car.z)<=5.75) {
+      if (++escape.next===escapeGates.length) {
+        const elapsed=time-escape.start;
+        escape.best=escape.best ? Math.min(escape.best,elapsed) : elapsed;
+        escape.won++;
+        escape.active=false;
+        world.restore();
+      }
+    }
   }
   function resetProps(zone) {
     if (zone===ramp) launch=false;
@@ -404,7 +433,7 @@ export function simulation(stops) {
   }
   function step(dt, input) {
     time += dt;
-    if (!world.active) localTime+=dt;
+    if (!world.active && !world.blend) localTime+=dt;
     const vx=car.vx,vz=car.vz;
     drive(dt,input);
     if (car.turbo) {
@@ -432,6 +461,7 @@ export function simulation(stops) {
     if (car.x<=52 || bodies.some(moving)) objects(dt);
     sign.advance(car,dt,bump);
     world.advance(car,dt);
+    advanceEscape(previousX);
     car.speed = Math.hypot(car.vx, car.vz);
     lap.update(car,time);
     car.wheels -= (car.vx*fx+car.vz*fz) * dt * (1-car.fold) / .46;
@@ -457,7 +487,7 @@ export function simulation(stops) {
     for (const key of poseFields) presented[key]=previous[key]+(car[key]-previous[key])*u;
     return presented;
   }
-  return { car, bodies, walls, won, lap, flight, park, nearby, interaction, retry, jump, advance, pose, sign, world,
+  return { car, bodies, walls, won, lap, flight, park, nearby, interaction, retry, jump, advance, pose, sign, world,escape,startEscape,
     get retries(){return retries;},
     recover() {
       if (car.x<cityBounds.west) {

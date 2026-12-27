@@ -3,6 +3,7 @@ import { model, texture, halos } from './model.js';
 import { ground } from './physics.js';
 import { monument } from './plaza.js';
 import { pointAt, length, gap } from './circuit.js';
+import {escapeGates,altitude} from './west.js';
 
 function underworld(parent,rock) {
   const basalt=model(),magma=model(),bones=model(),boat=model();
@@ -65,12 +66,88 @@ function underworld(parent,rock) {
   };
 }
 
-// Entirely decorative. The street plan and physics continue to use the same world.
-export function inferno(scene,stops) {
+function eruption(root,buildings,rock) {
+  const cracks=model(),spires=model(),beast=model();
+  const coal=0x230614,fire=0xff3b06,sun=0xffbf32;
+  for (const s of [-1,1]) {
+    spires.tube(coal,s*4.9,6.3,1.7,.37,1.26,4.4,6,0,0,-s*.26);
+    spires.tube(0xd92d19,s*5.14,9.1,1.7,.04,.61,2.69,6,0,0,s*.43);
+    spires.box(fire,s*4.82,2.3,3.71,.18,4.48,.21);
+    for(let j=0;j<6;j++) spires.tube(j%2 ? fire : 0xe6b299,s*(1.4+j*.53),3.1,3.62,.21,.01,.8+j%3*.34,5);
+    spires.box(sun,s*2.9,2.35,3.8,2.25,.17,.1,0,0,s*.17);
+  }
+  const crown=spires.mesh(root,true);
+  root.remove(crown);
+  const faces=buildings.map(group=>{
+    const mesh=crown.clone();
+    mesh.material=crown.material.clone();
+    mesh.material.transparent=true;
+    root.add(mesh);
+    mesh.position.copy(group.position);
+    return mesh;
+  });
+  for(const z of [-54,0,54]) for (let i=0;i<62;i++) {
+    const x=-67+i*1.9;
+    if (Math.hypot(x-monument.x,z-monument.z)<17 || (z===54 && Math.abs(x)<12)) continue;
+    const v=z+3*Math.sin(i*2.36)+.87*Math.sin(i*4.7);
+    const w=z+3*Math.sin((i+1)*2.36)+.87*Math.sin((i+1)*4.7);
+    for (const [width,color,y] of [[.68,0x591322,.079],[.31,fire,.082],[.082,sun,.085]]) {
+      cracks.face(color,[x,y,v-width],[x+1.9,y,w-width],[x+1.9,y,w+width],[x,y,v+width]);
+    }
+    if (i%2) cracks.face(fire,[x,.083,v-.19],[x,.083,v+.19],[x-.68,.083,v+Math.sin(i)*3.45]);
+  }
+  const faults=cracks.mesh(root,true);
+  const total=faults.geometry.attributes.position.count;
+  const flank=0x450b23;
+  beast.shape(rock,coal,0,0,0,15,12,10);
+  beast.shape(rock,flank,0,-15,-2,24,17,13);
+  beast.shape(rock,coal,0,-6,7,10,6,6);
+  for(const s of [-1,1]) {
+    beast.tube(coal,s*14,7,0,3,6,18,7,0,0,-s*.72);
+    beast.tube(0x61101a,s*18,17,0,.16,3.2,12,7,0,0,s*.23);
+    beast.box(fire,s*6,1,9,9,2,2,0,0,s*.25);
+    beast.box(sun,s*6,1,10,4,1.2,.91,0,0,s*.25);
+    beast.tube(sun,s*6,-6,12,1.2,.08,5,6);
+    for(let j=0;j<5;j++) {
+      beast.tube(coal,s*(21+j*3),-12+j,-1,1,5,21+j,6,0,0,-s*.78);
+      beast.box(fire,s*(19+j*3),-13+j,.55,.47,12,.44,0,0,-s*.78);
+    }
+  }
+  const giant=beast.mesh(root,true);
+  giant.material=giant.material.clone();
+  giant.material.fog=false;
+  const portals=escapeGates.map((x,i)=>{
+    const arch=new T.Mesh(new T.TorusGeometry(6.6,.29,6,48,Math.PI),
+      new T.MeshBasicMaterial({color:i===3?0x61ffde:0xff7321}));
+    arch.position.set(x,altitude(x,0)+.15,0);
+    arch.rotation.y=Math.PI/2;
+    root.add(arch);
+    return arch;
+  });
+  return (blend,t,escape)=>{
+    for(let i=0;i<portals.length;i++) {
+      const arch=portals[i];
+      arch.visible=escape.active && escape.next<=i;
+      arch.material.color.setHex(i===escape.next ? 0xfff3a6 : 0xff3a11);
+    }
+    faults.position.y=.085*(1-blend);
+    faults.geometry.setDrawRange(0,3*Math.floor(total*blend/3));
+    for (let i=0;i<faces.length;i++) {
+      faces[i].material.opacity=blend*buildings[i].children[0].material.opacity;
+      faces[i].material.depthWrite=faces[i].material.opacity>.99;
+    }
+    giant.position.set(-173+9*Math.sin(t*.32),27+2.8*Math.sin(t*.61),-111);
+    giant.rotation.set(.13*Math.sin(t*.62),.97+.13*Math.cos(t*.45),.04*Math.cos(t*.5));
+    return giant.position.x;
+  };
+}
+
+export function inferno(scene,stops,buildings) {
   const root=new T.Group();
   scene.add(root);
   const rock=new T.DodecahedronGeometry();
   const ferry=underworld(root,rock);
+  const transform=eruption(root,buildings,rock);
   const skull=model(),flame=model();
   const ivory=0xffbe82, ash=0x200d21;
   skull.shape(rock,ivory,0,1.29,0,.96,.92,.77);
@@ -153,12 +230,29 @@ export function inferno(scene,stops) {
       ctx.fillStyle=i%2 ? '#ffcc8fbb' : '#fa5613';
       ctx.fillRect(i*181%512,i*i*3.7%76,1.3,.67);
     }
+    ctx.save();
+    ctx.translate(292,22);
+    ctx.scale(.62,1);
+    const corona=ctx.createRadialGradient(0,0,10,0,0,35);
+    corona.addColorStop(0,'#fff4aa');
+    corona.addColorStop(.18,'#ff4514');
+    corona.addColorStop(1,'#ff000000');
+    ctx.fillStyle=corona;
+    ctx.fillRect(-35,-35,70,70);
+    ctx.beginPath();
+    ctx.arc(0,0,11,0,Math.PI*2);
+    ctx.fillStyle='#220117';
+    ctx.fill();
+    ctx.strokeStyle='#ffca71';
+    ctx.lineWidth=1.2;
+    ctx.stroke();
+    ctx.restore();
   });
   const red=new T.Color(0x97201a);
   const skyCanvas=texture(512,256,()=>{});
   const ctx=skyCanvas.image.getContext('2d');
-  let last=-1;
-  function update(car,blend,t,inspect,aspect) {
+  let last=-1,beast;
+  function update(car,blend,t,inspect,aspect,escape) {
     const level=inspect ? 0 : blend;
     const sky=scene.background;
     scene.fog.color.lerp(red,level);
@@ -173,13 +267,14 @@ export function inferno(scene,stops) {
         skyCanvas.needsUpdate=true;
         scene.background=skyCanvas;
       }
-      if (step) scene.background=skyCanvas;
       last=step;
     }
+    if (step) scene.background=skyCanvas;
     scene.fog.density=.0072+level*(aspect<.85 && Math.abs(car.x)<16.5 && car.z>=16 && car.z<39 ? .0005 : .008);
     root.visible=level>0;
     if (!root.visible) return;
     root.scale.y=level;
+    beast=transform(level,t,escape);
     ferry(t);
     let count=0;
     for (let i=0;i<sites.length;i++) {
@@ -208,5 +303,5 @@ export function inferno(scene,stops) {
     }
     pos.needsUpdate=true;
   }
-  return {update,dispose(){skyCanvas.dispose();hellSky.dispose();}};
+  return {update,get beast(){return beast;},dispose(){skyCanvas.dispose();hellSky.dispose();}};
 }

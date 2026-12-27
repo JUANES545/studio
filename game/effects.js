@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { texture } from './model.js';
 import { ground } from './physics.js';
+import { exposure } from './west.js';
 
 export function tireMarks(scene) {
   const capacity=384, life=3;
@@ -153,8 +154,9 @@ export function weather(scene) {
       const x=wrap(i*17.617+t*2.8+wind*14,car.x-3,39*scale);
       const z=wrap(i*8.831,car.z-4,41*scale);
       const y=ground(x,z)+15-((i*7.155+t*(17+i%6))%15);
+      const wet=exposure(x,z);
       drops[k]=x; drops[k+1]=y; drops[k+2]=z;
-      drops[k+3]=x+.055+wind; drops[k+4]=y-.28-(i%4)*.066; drops[k+5]=z+.04;
+      drops[k+3]=x+(.055+wind)*wet; drops[k+4]=y-(.28+(i%4)*.066)*wet; drops[k+5]=z+.04*wet;
     }
     position.needsUpdate=true;
     splash.count=small ? 30 : 54;
@@ -162,7 +164,7 @@ export function weather(scene) {
       const age=(t*1.73+i*.767)%1;
       const x=wrap(i*7.43,car.x,22), z=wrap(i*3.914,car.z,22);
       scratch.position.set(x,ground(x,z)+.105,z);
-      scratch.scale.setScalar(age*.24);
+      scratch.scale.setScalar(age*.24*exposure(x,z));
       scratch.updateMatrix();
       splash.setMatrixAt(i,scratch.matrix);
     }

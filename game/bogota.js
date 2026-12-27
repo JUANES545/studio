@@ -93,6 +93,9 @@ function fleet(scene,obstacles) {
   bus.box(ink,0,2.14,0,2.79,1.15,6.88);
   bus.box(0xff5262,0,2.93,0,2.8,.18,6.79);
   bus.box(0x263043,0,1.52,3.61,2.51,2.51,.63);
+  for (let i=0;i<5;i++) bus.box(0x657181,0,1.54,3.4+i*.09,2.68,2.58,.035);
+  bus.box(0xffce45,0,2.55,-3.455,1.73,.18,.05);
+  bus.box(0x9e0d21,0,.52,-3.46,2.65,.21,.08);
   for(const s of [-1,1]) {
     for(let i=0;i<5;i++) bus.box(glass,s*1.402,2.1,i*1.25-2.5,.035,.93,1.11);
     bus.box(cyan,s*1.41,1,0,.03,.11,6.8);
@@ -150,7 +153,7 @@ function fleet(scene,obstacles) {
     const green=p>=9 && p<15;
     const yellow=p>=15 && p<16;
     for (const {lamp,cross} of signal) {
-      const go=cross ? p<7 || p>=17 : green, wait=cross ? p>=7 && p<8 : yellow;
+        const go=cross ? p<7 || p>=17 : green, wait=cross ? p>=7 && p<8 : yellow;
       lamp.material.color.setHex(go?0x20ff81:wait?gold:red);
       lamp.position.y=go?4.25:wait?4.96:5.65;
     }
@@ -165,7 +168,8 @@ function fleet(scene,obstacles) {
     second.position.set(-99+58*Math.sin(t*.21),24,33*Math.cos(t*.21));
     second.rotation.y=t*.21-Math.PI/2;
     state.bus=buses[0].position.z;state.green=green;state.stop=p>=4 && p<6;
-    state.taxi=cab.position.x;state.drone=drone.position.x;state.shuttle=shuttle.position.z;
+    state.taxi=cab.position.x;state.other=other.position.x;
+    state.drone=drone.position.x;state.shuttle=shuttle.position.z;
     return state;
   };
 }

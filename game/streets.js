@@ -11,6 +11,7 @@ for (const x of [-61,-37,-12,12,30,50]) {
     if (z===12 && (Math.abs(x)<=37 || x===50)) continue;
     if ((z===-43 || z===-13) && x>=-37 && x<=30) continue;
     if (z===65 && x===30) continue;
+    if (x===-37 && z===42) continue;
     plots.push({x,z});
   }
 }

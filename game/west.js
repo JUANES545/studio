@@ -6,6 +6,11 @@ export const ascent={id:'ascent',x:-60,z:0,angle:-Math.PI/2};
 export const lookout={id:'lookout',x:-194,z:0,angle:Math.PI/2};
 export const airfield={id:'airfield',x:-184,z:54,angle:Math.PI/2};
 export const tunnel=[-112,-87], bridge=[-162,-122];
+export const escapeGates=[-82,-116,-151,-191];
+export function exposure(x,z) {
+  if (Math.abs(z)>8 || x<tunnel[0] || x>tunnel[1]) return 1;
+  return Math.max(0,1-Math.min(x-tunnel[0],tunnel[1]-x)/4);
+}
 export function altitude(x,z) {
   if (z>27 || x>=-70) return 0;
   const u=Math.min(1,(-70-x)/120);

@@ -2389,15 +2389,16 @@ async function bogotaChecks() {
   });
   const samples={};
   for (const [name,t,x,z,classic=false] of [
-    ['transit',5,-38,44],['bus-stop',5.8,-38,44],['red',8.2,-41,18],['green',11,-41,18],
+    ['transit',5,-42,-27],['bus-stop',5.8,-42,-27],['red',8.2,-40,16],['green',11,-40,16],
     ['takeoff',14,-190,54],['dawn',23,0,10],['day',45,0,10],['dusk',70,0,10],['night',90,0,10],
-    ['classic',91,0,10,true],['cableway',92,-41,-35,true]
+    ['classic',91,0,10,true],['cableway',92,-35,-18,true]
   ]) {
     samples[name]=await page.evaluate(args=>window.at(...args),[t,x,z,classic]);
     await shot(name);
   }
   metrics.samples=samples;
   assert(samples.transit.traffic.stop && samples['bus-stop'].traffic.bus===samples.transit.traffic.bus);
+  assert(samples.night.reflection>samples.day.reflection && samples.classic.reflection===samples.night.reflection);
   assert(!samples.red.traffic.green && samples.green.traffic.green && samples.green.traffic.bus!==samples.red.traffic.bus);
   assert(samples.takeoff.plane>8);
   assert(samples.day.sun===1 && samples.dawn.sun>0 && samples.dusk.sun>0 && samples.night.sun===0);
@@ -2406,7 +2407,97 @@ async function bogotaChecks() {
   await page.close();
 }
 
+async function escapeChecks() {
+  await open(1120,700);
+  const runs=await page.evaluate(async()=>{
+    const {simulation,courtyard}=await import('./physics.js');
+    const result=[];
+    for(const hover of [false,true]) {
+      const sim=simulation([]),c=sim.car;
+      const run=(n,gas=0)=>{for(let i=0;i<n;i++)sim.advance(1/90,{gas,turn:0,turbo:false});};
+      sim.startEscape();
+      if (sim.escape.active) throw new Error('Escape available in the city');
+      sim.park(courtyard);c.z=courtyard.z;
+      run(760);
+      const frozen=sim.localTime;
+      sim.won.add('bowling');
+      sim.lap.best=31;
+      sim.startEscape();run(1120);
+      const timeout=sim.escape.failed && sim.world.active && sim.escape.won===0;
+      sim.startEscape();sim.park();run(620,1);
+      const shortcut=sim.world.active && !sim.escape.active && !sim.escape.won;
+      c.hover=hover;
+      sim.startEscape();
+      for(let i=0;i<1080 && sim.escape.active;i++) run(1,1);
+      const restored=!sim.world.active && sim.localTime===frozen && sim.won.has('bowling') && sim.lap.best===31;
+      result.push({hover,timeout,shortcut,restored,mode:c.hover,...sim.escape});
+    }
+    return result;
+  });
+  metrics.escapes=runs;
+  console.log('Escape runs',JSON.stringify(runs));
+  for(const run of runs) assert(run.timeout && run.shortcut && run.restored && run.won===1 && run.next===4 && run.hover===run.mode);
+  await press('p');
+  assert(await page.locator('#escape').isHidden());
+  await press('Escape');
+  await press('v');
+  await page.keyboard.down('s');
+  await wait(()=>window.readDrive().z>44);
+  await page.keyboard.up('s');
+  await wait(()=>window.readDrive().dwell>1);
+  await page.waitForFunction(()=>window.readDrive().blend>.42,null,{timeout:90000});
+  await shot('cracks-opening');
+  await wait(()=>window.readDrive().blend===1 && window.readDrive().life.heat===1);
+  const frozen=await state();
+  await press('r');
+  await wait(()=>window.readDrive().z===10 && window.readDrive().life.beast);
+  await shot('eclipse-gt');
+  await page.waitForFunction(x=>Math.abs(window.readDrive().life.beast-x)>.25,frozen.life.beast);
+  await press('h');await wait(()=>window.readDrive().wheelContact);
+  await shot('burning-gt');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().zone==='stolas');
+  await page.keyboard.up('w');
+  await press('Enter');
+  await playing('stolas');
+  await press('Escape');
+  await press('r');
+  await press('p');
+  await click('#classic');
+  await page.locator('#classic[aria-pressed="true"]').waitFor();
+  await press('Escape');
+  await wait(()=>window.readDrive().life.classic && window.readDrive().life.heat===1);
+  await shot('eclipse-classic');
+  await press('h');
+  await wait(()=>window.readDrive().wheelContact);
+  await shot('burning-classic');
+  assert.equal((await state()).localTime,frozen.localTime);
+  await press('p');
+  await shot('start-escape');
+  await click('#escape');
+  await wait(()=>window.readDrive().escape.active);
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().escape.next===1);
+  await page.keyboard.up('w');
+  await press('p');
+  const paused=await state();
+  await page.waitForTimeout(300);
+  assert.equal((await state()).time,paused.time);
+  await press('Escape');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().escape.next===2);
+  await shot('escape-bridge');
+  await wait(()=>window.readDrive().escape.won===1);
+  await page.keyboard.up('w');
+  await wait(()=>window.readDrive().blend===0 && window.readDrive().life.heat===0);
+  const done=await state();
+  assert(!done.infernal && !done.raining && done.life.classic && !done.hover && done.escape.best<=12);
+  await shot('escaped');
+  await page.close();
+}
+
 try {
+  if (!suite || suite==='escape') await escapeChecks();
   if (!suite || suite==='bogota') await bogotaChecks();
   if (!suite || suite==='sector') await jumpSector();
   if (!suite || suite==='climate') await climateChecks();

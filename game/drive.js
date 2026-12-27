@@ -3,7 +3,7 @@ import { sound } from './sound.js';
 import { track, cityExit, gates, pointAt, launchGrid } from './circuit.js';
 import { controller, glyphs } from './controller.js';
 import { plaza, monument } from './plaza.js';
-import {ascent,lookout,airport} from './west.js';
+import {ascent,lookout,airport,exposure,escapeGates} from './west.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('#city'), catalog = $('#catalog'), dialog = $('dialog');
@@ -267,8 +267,10 @@ function viewArt(active) {
 function restoreNight() {
   const refocus=document.activeElement===$('#restore');
   sim.world.restore();
+  sim.escape.active=sim.escape.failed=false;
   dirty=true;
   $('#restore').hidden=true;
+  $('#escape').hidden=true;
   $('#rain').disabled=false;
   $('#rain').setAttribute('aria-pressed',String(raining));
   if (refocus) $('#rain').focus();
@@ -397,19 +399,38 @@ function marker(zone) {
 }
 
 let westMap=false;
+let wasEscaping=false, lastPortal=-1;
 function lapHud() {
-  const {car,lap}=sim;
+  const {car,lap,escape}=sim;
   const racing=car.x>52;
-  const west=car.x<-56;
-  if (wasRacing!==racing || westMap!==west) {
+  const west=car.x<-56 || escape.active;
+  const escaping=escape.active || escape.failed;
+  if (wasRacing!==racing || westMap!==west || wasEscaping!==escaping) {
+    wasEscaping=escaping;
     westMap=west;
     $('#map').setAttribute('viewBox',racing ? '31 -103 140 206' : west ? '-214 -55 184 158' : '-70 -74 126 148');
-    $('#route').classList.toggle('racing',racing);
-    $('#timing').hidden=!racing;
-    next.style.display = racing ? '' : 'none';
+    $('#route').classList.toggle('racing',racing || escaping);
+    $('#timing').hidden=!(racing || escaping);
+    next.style.display = racing || escape.active ? '' : 'none';
     wasRacing=racing;
     dirty=true;
   }
+  if (escaping) {
+    const tick=Math.ceil(Math.max(0,12-(sim.time-escape.start))*10);
+    const text=escape.failed ? 'Time up' : `${(tick/10).toFixed(1)} s`;
+    if (clock.textContent!==text) clock.textContent=text;
+    if (lastPortal!==escape.next || dirty) {
+      if (escape.next!==lastPortal && escape.next) audio.cue(420,880,.18);
+      lastPortal=escape.next;
+      sector.textContent=escape.failed ? 'Retry in Pause' : `Escape ${escape.next+1}/${escapeGates.length}`;
+      best.textContent='';
+      next.setAttribute('cx',escapeGates[escape.next]);
+      next.setAttribute('cy',0);
+      next.style.display=escape.active ? '' : 'none';
+    }
+    return;
+  }
+  lastPortal=-1;
   if (!racing) { lastGate=-1; return; }
   const target=gatePoints[lap.next%gates.length];
   if (lap.laps!==lastLaps) {
@@ -546,18 +567,21 @@ function loop(now) {
   if (sim.world.active!==infernal) {
     infernal=sim.world.active;
     $('#restore').hidden=!infernal;
+    $('#escape').hidden=!infernal;
+    if (!infernal) sim.escape.failed=false;
     $('#rain').disabled=infernal;
     $('#rain').setAttribute('aria-pressed',String(!infernal && raining));
     audio.cue(infernal?330:110,infernal?62:440,.65);
     dirty=true;
   }
+  if (infernal && $('#escape').disabled!==sim.escape.active) $('#escape').disabled=sim.escape.active;
   const wet=raining && !sim.world.active;
   weather.update(sim.time,wet,infernal,reduced,audio);
-  audio.update(car,weather.rain,input.gas);
+  audio.update(car,weather.rain*(.14+.86*exposure(car.x,car.z)),input.gas);
   const active = input.gas || input.turn || car.speed > .02 || Math.abs(car.vy) > .02 ||
     Math.abs(car.yawRate) > .002 || Math.abs(car.pitchRate) > .002 ||
     Math.abs(car.fold-Number(car.hover)) > .005 || (car.hover && !car.contact) || (!car.hover && car.vy !== 0) ||
-    sim.goalAge<1.55 || !goal.hidden || sim.lap.running || sim.world.changing ||
+    sim.goalAge<1.55 || !goal.hidden || sim.lap.running || sim.escape.active || sim.world.changing ||
     sim.sign.moving || city.changing || tap?.drag || input.drift || car.drift>.005 || car.crossing ||
     sim.world.blend!==city.blend ||
     sim.bodies.some(b => Math.abs(b.vx)+Math.abs(b.vz) > .02);
@@ -746,6 +770,15 @@ function bind() {
   listen($('#monument'),'click',()=>{park(monument);viewArt(true);});
   listen($('#art-back'),'click',()=>viewArt(false));
   listen($('#restore'),'click',restoreNight);
+  listen($('#escape'),'click',()=>{
+    if (!sim.world.active || sim.escape.active) return;
+    follow();
+    sim.startEscape();
+    syncMode();
+    snap=dirty=true;
+    resume();
+    audio.cue(170,670,.32);
+  });
   listen($('#hover'),'pointerup',event=>{
     if (event.pointerType==='touch' && !event.isPrimary) toggle();
   });
@@ -979,7 +1012,7 @@ start().catch(error => {
 export function telemetry() {
   const zone=sim.nearby(), active=sim.interaction();
   return {
-    ...sim.car, time: sim.time, localTime:sim.localTime, life:city?.life, zone: zone?.id, won: [...sim.won],
+    ...sim.car, time: sim.time, localTime:sim.localTime, life:city?.life, escape:{...sim.escape},zone: zone?.id, won: [...sim.won],
     device, absolute:input.absolute, heading:input.heading, throttle:input.gas,
     motion:city?.project(sim.car.vx*.02,sim.car.vz*.02),
     circle:!snap && !inspect && active ? city?.circlePoint(active) : undefined, retries:sim.retries,

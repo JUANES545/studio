@@ -631,7 +631,7 @@ export function createCity(canvas, context, sim, stops) {
   function loadInferno() {
     loading=true;
     import('./inferno.js').then(({inferno})=>{
-      if (!disposed) hell=inferno(scene,stops);
+      if (!disposed) hell=inferno(scene,stops,buildings);
     }).catch(error=>{
       console.error('Courtyard effects:',error);
       sim.world.restore();
@@ -686,12 +686,16 @@ export function createCity(canvas, context, sim, stops) {
     blend=sim.world.blend;
     const intensity=inspect ? 0 : blend;
     if (!loading && (sim.world.dwell>0 || intensity>0)) loadInferno();
-    hell?.update(subject,intensity,t,inspect,camera.aspect);
+    hell?.update(subject,intensity,t,inspect,camera.aspect,sim.escape);
     ambient.intensity=inspect ? .89 : .36+daylight*(1-intensity)*.72;
     key.color.copy(nightKey).lerp(hotKey,intensity);
     key.intensity=inspect ? .96 : .56+intensity*.44+daylight*(1-intensity)*.81;
     rim.color.copy(nightRim).lerp(hotRim,intensity);
-    vehicle.move(car,t,reduced,inspect,weather.rain>0,daylight);
+    vehicle.move(car,t,reduced,inspect,weather.rain>0,daylight,intensity);
+    life.info.reflection=vehicle.reflection;
+    life.info.heat=vehicle.heat;
+    life.info.classic=vehicle.classic;
+    life.info.beast=hell?.beast;
     rain(subject,t,reduced || inspect ? 0 : weather.rain,camera.aspect<1,Math.max(1,view.scale)*(view.free ? 1.5 : 1));
     flames=trails(sim.car,sim.time,reduced || inspect,vehicle.classic);
     marks=rubber(sim.car,sim.time,reduced || inspect,vehicle.classic);
