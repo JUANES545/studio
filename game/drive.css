@@ -107,6 +107,10 @@ dialog.map #folded-map { display:block; color:var(--cyan); }
 #courses button:focus-visible { outline-offset:1px; }
 #courses #circuit { color: var(--night); background: var(--gold); }
 #activities { grid-column:1/-1; display:grid; grid-template-columns:repeat(6,1fr); gap:.5rem; }
+#west { grid-column:1/-1; display:flex; gap:.5rem; }
+#west button { flex:1; color:var(--gold); }
+#west button:active { color:var(--night); }
+summary img:not([src]) { display:none; }
 #activities button { position:relative; padding:.6rem 0; min-height:52px; color:var(--cyan); }
 #activities button:hover, #activities button:active { color:var(--night); background:var(--cyan); }
 #activities #courtyard:not(:hover) { color:#ff848e; }

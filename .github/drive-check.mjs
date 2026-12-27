@@ -545,7 +545,7 @@ async function displayChecks() {
   assert.equal((await page.locator('#close').innerText()).trim(),'Esc');
   assert(await page.locator('#courses button').evaluateAll(nodes=>nodes.every(node=>
     node.title && node.getAttribute('aria-label').startsWith(node.title) && node.querySelector('svg'))));
-  assert.equal(await page.locator('#courses button:visible').count(),11);
+  assert.equal(await page.locator('#courses button:visible').count(),14);
   await access('map');
   await press('Tab');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'city-return');
@@ -2299,7 +2299,113 @@ async function stormChecks() {
   await page.close();
 }
 
+async function bogotaChecks() {
+  await open(1120,700);
+  await captureScene('arrival');
+  const routes=await page.evaluate(async()=>{
+    const {simulation,ground}=await import('./physics.js');
+    const {ascent,lookout,airport,airfield}=await import('./west.js');
+    const routes=[];
+    for(const hover of [true,false]) for(const start of [ascent,lookout,airport,airfield]) {
+      const sim=simulation([]),car=sim.car;
+      sim.park(start);
+      car.hover=hover;
+      const run=(gas)=>sim.advance(1/90,{gas,turn:0,turbo:false});
+      for(let i=0;i<160;i++) run(0);
+      let peak=0,error=0,contact=0;
+      for(let i=0;i<950;i++){
+        run(.88);
+        peak=Math.max(peak,car.y);
+        error=Math.max(error,Math.abs(car.y-ground(car.x,car.z)-(hover ? 1.6076:0)));
+        if (car.wheelContact || car.contact) contact++;
+        if (start.angle<0 ? car.x<=-193 : car.x>=-62) break;
+      }
+      routes.push({id:start.id,hover,x:car.x,peak,error,contact});
+    }
+    return routes;
+  });
+  metrics.routes=routes;
+  console.log('West roads',JSON.stringify(routes));
+  for(const r of routes){
+    assert(['ascent','airport'].includes(r.id) ? r.x<=-193 : r.x>=-62);
+    assert(r.contact>400 && r.error<.92,JSON.stringify(r));
+  }
+  const visit=async id=>{
+    await press('m');
+    await click(`#${id}`);
+    await page.waitForFunction(t=>window.readDrive().time>t+.15,(await state()).time);
+  };
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().life.waves>0);
+  await shot('wet-ripples');
+  await page.keyboard.up('w');
+  await visit('ascent');
+  await shot('west-junction');
+  await page.keyboard.down('w');
+  for(const [x,label] of [[-92,'tunnel'],[-133,'bridge'],[-188,'summit']]){
+    await page.waitForFunction(x=>window.readDrive().x<x,x);
+    await shot(label);
+  }
+  await page.keyboard.up('w');
+  await press('r');
+  await wait(()=>window.readDrive().x===-194 && window.readDrive().angle>1.5);
+  await press('h');
+  await wait(()=>window.readDrive().wheelContact);
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().x>-145);
+  await shot('downhill');
+  await wait(()=>window.readDrive().x>-67);
+  await page.keyboard.up('w');
+  await visit('airport');
+  await page.keyboard.down('w');
+  await wait(()=>window.readDrive().x<-150);
+  await page.keyboard.up('w');
+  await shot('airport');
+  await page.close();
+
+  // Render the production scene at fixed simulation times, independent of runner speed.
+  page=await browser.newPage({viewport:{width:1120,height:700},colorScheme:'dark'});
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route(`${url}scene.html`,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><body style="margin:0"><canvas style="width:100vw;height:100vh;display:block"></canvas>'}));
+  await page.goto(`${url}scene.html`);
+  await page.evaluate(async()=>{
+    const [{simulation},{createCity},{storm}]=await Promise.all([
+      import('./physics.js'),import('./city.js'),import('./effects.js')]);
+    const parsed=new DOMParser().parseFromString(await (await fetch('./')).text(),'text/html');
+    const stops=[...parsed.querySelectorAll('details')].map(el=>Object.assign(el,{x:+el.dataset.x,z:+el.dataset.z}));
+    const canvas=document.querySelector('canvas');
+    const sim=simulation(stops),city=createCity(canvas,canvas.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true}),sim,stops);
+    const weather=storm();
+    window.at=async (t,x,z,classic)=>{
+      while (sim.time<t-.005) sim.advance(Math.min(.1,t-sim.time),{gas:0,turn:0});
+      sim.park({x,z,angle:0});
+      if (classic) await city.selectClassic(true);
+      weather.update(t,true,false,false,{strike(){}});
+      city.render(.1,false,true,weather);
+      return {...city.life,calls:city.info.render.calls,triangles:city.info.render.triangles};
+    };
+  });
+  const samples={};
+  for (const [name,t,x,z,classic=false] of [
+    ['transit',5,-42,37],['bus-stop',5.8,-42,37],['red',8.2,-41,18],['green',11,-41,18],
+    ['takeoff',12,-155,59],['dawn',23,0,10],['day',45,0,10],['dusk',70,0,10],['night',90,0,10],
+    ['classic',91,0,10,true],['cableway',92,-41,-35,true]
+  ]) {
+    samples[name]=await page.evaluate(args=>window.at(...args),[t,x,z,classic]);
+    await shot(name);
+  }
+  metrics.samples=samples;
+  assert(samples.transit.traffic.stop && samples['bus-stop'].traffic.bus===samples.transit.traffic.bus);
+  assert(!samples.red.traffic.green && samples.green.traffic.green && samples.green.traffic.bus!==samples.red.traffic.bus);
+  assert(samples.takeoff.plane>8);
+  assert(samples.day.sun===1 && samples.dawn.sun>0 && samples.dusk.sun>0 && samples.night.sun===0);
+  assert(samples.day.traffic.drone!==samples.dawn.traffic.drone && samples.day.traffic.shuttle!==samples.dawn.traffic.shuttle);
+  assert(Object.values(samples).every(s=>s.calls<180));
+  await page.close();
+}
+
 try {
+  if (!suite || suite==='bogota') await bogotaChecks();
   if (!suite || suite==='sector') await jumpSector();
   if (!suite || suite==='climate') await climateChecks();
   if (!suite || suite==='camera') { await cameraChecks(); await visibilityChecks(); }

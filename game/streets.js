@@ -256,7 +256,7 @@ export function streets(scene, stops, random) {
   }
   for (let j=cityBounds.north-1;j<=cityBounds.south+1;j+=2) {
     for (const x of [cityBounds.west-2,cityBounds.east+2]) {
-      if (x<0 || Math.abs(j)>7) fixtures.box(Math.abs(j)%4===1 ? 0xffb734 : 0x42567a,x,.38,j,.5,.76,1.94);
+      if (Math.abs(j)>7 && (x>0 || Math.abs(j-54)>7)) fixtures.box(Math.abs(j)%4===1 ? 0xffb734 : 0x42567a,x,.38,j,.5,.76,1.94);
     }
   }
   fixtures.mesh(scene);

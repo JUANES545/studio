@@ -9,6 +9,8 @@ import { exhaust, weather, tireMarks, lightning } from './effects.js';
 import { square } from './square.js';
 import { hologram } from './zone.js';
 import { overview, sightlines } from './view.js';
+import { bogota } from './bogota.js';
+import { altitude } from './west.js';
 
 const navy = 0x142444, ink = 0x0b1028, aqua = 0x25faff, sun = 0xffc345, cream = 0xffedc5;
 const pi = Math.PI;
@@ -287,9 +289,9 @@ function landmark(stop, wall, parent) {
 }
 const steelBlue = 0x395780;
 
-function monserrate(scene) {
+function monserrate(scene,x,y,z,name) {
   const ridge = new T.Group();
-  ridge.position.set(-88,3,-78);
+  ridge.position.set(x,y,z);
   ridge.rotation.y = .8;
   scene.add(ridge);
   const hill = model(), lights = model();
@@ -324,7 +326,7 @@ function monserrate(scene) {
     ctx.textAlign = 'center';
     ctx.shadowBlur = 5;
     ctx.shadowColor = '#ffab1c';
-    ctx.fillText('BOGOTÁ',256,79);
+    ctx.fillText(name,256,79,458);
     ctx.shadowBlur = 0;
     for (const [i,c] of ['#ffdb5c','#3877ff','#ff5367'].entries()) {
       ctx.fillStyle = c;
@@ -337,7 +339,8 @@ function monserrate(scene) {
 }
 
 function valley(scene, random) {
-  monserrate(scene);
+  monserrate(scene,-88,3,-78,'BOGOTÁ');
+  monserrate(scene,-217,15.6,-18,'MONSERRATE');
   // The camera always looks northwest. Keep the skyline beyond the two far edges;
   // a circular skyline cuts through the corners of the rectangular driving area.
   for (const west of [false,true]) {
@@ -345,14 +348,14 @@ function valley(scene, random) {
     const colors = [0x173275,0x163d63,0x354886,0x263975,0x174e73];
     for (let i=0;i<20;i++) {
       const offset = i*13-135, distance = -110-random()*12-(!west && offset>45 ? 20 : 0), size = 14+random()*17;
-      const x = west ? distance : offset, z = west ? offset : distance;
+      const x = west ? distance-120 : offset, z = west ? offset : distance;
       hills.tube(colors[i%5],x,size/2-2,z,2,29,size,7,0,i);
       if (size > 25) hills.tube(0xbbcdea,x,size-4,z,.6,7,5,7,0,i);
       hills.shape(rock,colors[(i+2)%5],x,-6,z,27,size*.73,26,.2,i,.2);
     }
     for (let j=0;j<125;j++) {
       const offset = j*1.72-113, distance = -80-random()*8-(!west && offset>55 ? 10 : 0);
-      const x = west ? distance : offset, z = west ? offset : distance;
+      const x = west ? distance-150 : offset, z = west ? offset : distance;
       const h = 1.4+random()*5;
       hills.box([0x733645,0x663d51,0x6c403b,steelBlue,0x254360][j%5],x,h/2,z,2.8,h,2.65);
       hills.box(navy,x,h,z,3,.22,2.81);
@@ -372,11 +375,18 @@ function valley(scene, random) {
   const cable = model();
   for (const s of [-1,1]) {
     cable.box(ink,0,11,-43+s*.5,62,.09,.09);
+    for (const side of [-1,1]) {
+      const end=side<0?-203:80, rise=side<0?22:10;
+      const span=end-31*side;
+      cable.box(ink,31*side+span/2,11+rise/2,-43+s*.5,Math.hypot(span,rise),.105,.105,0,0,Math.atan(rise/span));
+      cable.box(steelBlue,end,(11+rise)/2,-43,.65,11+rise,.65);
+      cable.box(sun,end,11+rise,-43,3,.5,3);
+    }
     cable.box(steelBlue,s*31,5.4,-43,.45,11,.45);
     cable.box(sun,s*31,10.9,-43,.73,.4,2.9);
   }
   cable.mesh(scene);
-  return [sun,0x4687ff,0xff2856].map(color => {
+  return [sun,0x4687ff,0xff2856,0x46edff,0x3c77bb,0xff8d23,0xffffff,0xeb3952].map(color => {
     const cab = model();
     cab.box(ink,0,10.5,0,.17,1,.18);
     cab.box(color,0,9.2,0,2.3,1.85,1.65);
@@ -584,7 +594,9 @@ export function createCity(canvas, context, sim, stops) {
   const gondolas = valley(scene,random);
   const buildings = [...stops,...blocks].map((s,i) => landmark(s,sim.walls[i],scene));
   const palms = gardens(scene,random,sim.walls);
-  const view=overview(canvas,camera,stops,[...buildings,...palms]);
+  const obstacles=[];
+  const life=bogota(scene,obstacles);
+  const view=overview(canvas,camera,stops,[...buildings,...palms,...obstacles.map(([part])=>part)]);
   const toys = sports(scene,sim.bodies);
   const vehicle = coupe(scene);
   const pass = mountainPass(scene);
@@ -604,7 +616,7 @@ export function createCity(canvas, context, sim, stops) {
   }
   const rings=skyRun(scene);
   const plazaView=square(scene,sim);
-  const fade=sightlines([...buildings.map(group=>[group,6.6,10]),...palms.map(group=>[group,2,7]),
+  const fade=sightlines([...buildings.map(group=>[group,6.6,10]),...palms.map(group=>[group,2,7]),...obstacles,
     [plazaView.art,6.2,6],...plazaView.group.children.map(letter=>[letter,1.2,1.6]),
     ...pass.children.filter(item=>item.material?.map && item.position.y>0).map(item=>[item,4,1])]);
   const anchor=new T.Vector3();
@@ -669,15 +681,17 @@ export function createCity(canvas, context, sim, stops) {
     const car = snap || reduced ? sim.car : sim.pose();
     const subject=view.free ? view.center : car;
     const t = reduced ? 0 : sim.time;
+    const local=reduced ? 0 : sim.localTime;
+    const daylight=life.update(car,local,weather.rain>0,reduced);
     blend=sim.world.blend;
     const intensity=inspect ? 0 : blend;
     if (!loading && (sim.world.dwell>0 || intensity>0)) loadInferno();
     hell?.update(subject,intensity,t,inspect,camera.aspect);
-    ambient.intensity=inspect ? .89 : .36;
+    ambient.intensity=inspect ? .89 : .36+daylight*(1-intensity)*.72;
     key.color.copy(nightKey).lerp(hotKey,intensity);
-    key.intensity=inspect ? .96 : .56+intensity*.44;
+    key.intensity=inspect ? .96 : .56+intensity*.44+daylight*(1-intensity)*.81;
     rim.color.copy(nightRim).lerp(hotRim,intensity);
-    vehicle.move(car,t,reduced,inspect);
+    vehicle.move(car,t,reduced,inspect,weather.rain>0,daylight);
     rain(subject,t,reduced || inspect ? 0 : weather.rain,camera.aspect<1,Math.max(1,view.scale)*(view.free ? 1.5 : 1));
     flames=trails(sim.car,sim.time,reduced || inspect,vehicle.classic);
     marks=rubber(sim.car,sim.time,reduced || inspect,vehicle.classic);
@@ -685,8 +699,8 @@ export function createCity(canvas, context, sim, stops) {
     rings(sim,reduced,intensity);
     fire(sim.world,t);
     gondolas.forEach((g,i) => {
-      const phase = (t*3.2+i*42+11)%126;
-      g.position.set(31-Math.abs(phase-63)*62/63,0,phase<63 ? -43.5 : -42.5);
+      const phase=(local*4+i*70.75+11)%566, x=80-Math.abs(phase-283);
+      g.position.set(x,x<-31 ? (-31-x)*22/172 : x>31 ? (x-31)*10/49 : 0,phase<283 ? -43.5 : -42.5);
     });
     bird.visible = !inspect && sim.won.size === trials.length;
     if (bird.visible) {
@@ -712,7 +726,8 @@ export function createCity(canvas, context, sim, stops) {
     }
     focus.x += (car.x+lead.x-focus.x)*smooth;
     focus.z += (car.z+lead.z-focus.z)*smooth;
-    focus.y += (.95+car.y*(car.x>52 ? .92 : .58)-focus.y)*(instant ? 1 : 1-Math.exp(-dt*5));
+    const road=altitude(car.x,car.z);
+    focus.y += (.95+road+(car.y-road)*(car.x>52 ? .92 : .58)-focus.y)*(instant ? 1 : 1-Math.exp(-dt*5));
     const parked = 1-zoom;
     camera.position.set(focus.x+8.4*dist,focus.y+(4.6+zoom*6.3)*dist,focus.z+8.8*dist);
     const portrait = camera.aspect<.73;
@@ -732,6 +747,7 @@ export function createCity(canvas, context, sim, stops) {
   function dispose() {
     disposed=true;
     fade.dispose();
+    life.dispose();
     hell?.dispose();
     const resources = new Set([scene.background]);
     scene.traverse(o => {
@@ -747,6 +763,6 @@ export function createCity(canvas, context, sim, stops) {
   }
   return { render, resize, dispose, heading, project, onCircle, circlePoint, selectClassic:vehicle.selectClassic, info:renderer.info,
     view,pan:(dx,dy)=>view.pan(dx,dy,focus),get changing(){return view.changing || fade.changing;},
-    get visibility(){return fade.alpha;},get blend(){return blend;},
+    life:life.info,get visibility(){return fade.alpha;},get blend(){return blend;},
     get marks(){return marks;},get flames(){return flames;} };
 }

@@ -3,6 +3,7 @@ import { decal, texture, halos, model } from './model.js';
 import { ground } from './physics.js';
 import { condor } from './condor.js';
 import { grade } from './circuit.js';
+import { gradient } from './west.js';
 
 // Each block contains counts, positions in 0.1 mm, UVs, indices and padded normals.
 function unpack(buffer) {
@@ -161,12 +162,19 @@ export function coupe(scene) {
   const pools = [shade,beam,tail,lift];
   const offsets = [0,5.7,-3.42,0];
   scene.add(gt.pivot);
-  function move(car,t,reduced,hidden=false) {
+  const neon=new T.Color();
+  function move(car,t,reduced,hidden=false,wet=false,day=0) {
       const {pivot,wheels,material,thrust} = current;
       pivot.visible=!hidden;
       for (const pool of pools) pool.visible=!hidden;
       if (hidden) return;
       const { x, y, z, pitch, roll, angle, fold, brake, turbo } = car;
+      const tint=.5+.5*Math.sin(x*.29+z*.16);
+      const reflection=(wet ? .22 : .1)*(1-day*.7);
+      neon.setRGB(1-reflection*(1-tint),1-reflection*tint,1);
+      for (const part of pivot.children) {
+        if (part.material?.isMeshPhongMaterial) part.material.color.copy(neon);
+      }
       const floor = ground(x,z);
       const drift = reduced ? 0 : fold/(1+car.speed*.1);
       const bob = drift*(.104*Math.sin(t*2.7)+.047*Math.sin(t*1.37));
@@ -194,8 +202,8 @@ export function coupe(scene) {
         const pool = pools[i], px = x+fx*offsets[i], pz = z+fz*offsets[i];
         const h = ground(px,pz);
         pool.position.set(px,h+.048+i*.005,pz);
-        pool.rotation.set(-Math.PI/2+(h && px<0 ? Math.atan(.36) : 0),0,-angle);
-        if (px>0) pool.rotateOnWorldAxis(uphill,Math.atan(grade(px)));
+        pool.rotation.set(-Math.PI/2+(h && px<0 && px>=-67 ? Math.atan(.36) : 0),0,-angle);
+        if (px>0 || px<-67) pool.rotateOnWorldAxis(uphill,Math.atan(px<0 ? gradient(px,pz) : grade(px)));
       }
   }
   const uphill = new T.Vector3(0,0,1);

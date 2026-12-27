@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { clamp } from './physics.js';
 import { elevation, track, straight, radius } from './circuit.js';
-import { cityBounds } from './plaza.js';
+import { west,altitude } from './west.js';
 
 const ease=T.MathUtils.smoothstep;
 
@@ -9,7 +9,7 @@ const ease=T.MathUtils.smoothstep;
 // shared originals once opaque, so the rest of the city keeps its normal depth pass.
 export function sightlines(objects) {
   const last=new T.Vector3(Infinity,0,0), eye=new T.Vector3();
-  const fades=objects.map(([root,width,height])=>({root,width,height,alpha:1}));
+  const fades=objects.map(([root,width,height])=>({root,width,height,alpha:1,moving:!!root.userData.moving}));
   let settling=false;
   function paint(item,alpha) {
     if (!item.parts) {
@@ -30,11 +30,12 @@ export function sightlines(objects) {
   }
   function update(camera,target,dt,instant) {
     const p=camera.position;
-    if (!settling && last.distanceToSquared(target)<1e-6 && eye.distanceToSquared(p)<1e-6) return;
+    const stationary=!settling && last.distanceToSquared(target)<1e-6 && eye.distanceToSquared(p)<1e-6;
     eye.copy(p);last.copy(target);
     const dx=p.x-target.x,dz=p.z-target.z,length=Math.hypot(dx,dz)||1;
     settling=false;
     for (const item of fades) {
+      if (stationary && !item.moving) continue;
       const q=item.root.position, x=q.x-target.x,z=q.z-target.z;
       const along=(dx*x+dz*z)/length;
       const side=Math.abs(x*dz-z*dx)/length;
@@ -42,7 +43,7 @@ export function sightlines(objects) {
       const across=1-ease(side,item.width*.68,item.width+2.6);
       const depth=ease(along,-1,item.width*.65)*(1-ease(along,length,length+item.width));
       const cover=across*depth*(1-ease(y-q.y,item.height-.5,item.height+2.5));
-      const goal=1-.94*cover;
+      const goal=1-.94*(item.moving ? Math.max(cover,1-ease(Math.hypot(x,z),2.5,6)) : cover);
       if (goal===item.alpha) continue;
       const diff=goal-item.alpha;
       const step=instant || Math.abs(diff)<.002 ? diff : clamp(diff,-dt*4.5,dt*3.1);
@@ -68,9 +69,9 @@ export function overview(canvas,camera,stops,buildings) {
     free=true;
     const units=2*camera.position.distanceTo(center)*Math.tan(camera.fov*Math.PI/360)/canvas.clientHeight;
     const limit=straight/2+radius+6;
-    center.x=clamp(center.x+(-dx+dy*1.4)*units*.707,cityBounds.west,track.x+2*radius+8);
+    center.x=clamp(center.x+(-dx+dy*1.4)*units*.707,west,track.x+2*radius+8);
     center.z=clamp(center.z+(dx+dy*1.4)*units*.707,-limit,limit);
-    center.y=elevation(center.x)+1;
+    center.y=elevation(center.x)+altitude(center.x,center.z)+1;
   }
   function apply(focus,dt,reduced) {
     scale+= (desired-scale)*(reduced ? 1 : 1-Math.exp(-12*dt));

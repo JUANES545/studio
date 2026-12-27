@@ -3,6 +3,7 @@ import { sound } from './sound.js';
 import { track, cityExit, gates, pointAt, launchGrid } from './circuit.js';
 import { controller, glyphs } from './controller.js';
 import { plaza, monument } from './plaza.js';
+import {ascent,lookout,airport} from './west.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('#city'), catalog = $('#catalog'), dialog = $('dialog');
@@ -199,7 +200,11 @@ function panel(which, title, stop, from) {
   closeButton.setAttribute('aria-label',closeButton.title);
   $('#mute-hint').hidden=!stop;
   $('#confirm').textContent=stop ? 'Play / pause' : 'Select';
-  if (stop) $('#title').replaceChildren(...[...stop.querySelector('summary').childNodes].map(node=>node.cloneNode(true)));
+  if (stop) {
+    const icon=stop.querySelector('img').cloneNode();
+    icon.src=icon.dataset.src;
+    $('#title').replaceChildren(icon,stop.querySelector('summary').textContent);
+  }
   else $('#title').textContent = title;
   if (stop) {
     for (const item of stops) {
@@ -391,11 +396,14 @@ function marker(zone) {
   return node;
 }
 
+let westMap=false;
 function lapHud() {
   const {car,lap}=sim;
   const racing=car.x>52;
-  if (wasRacing!==racing) {
-    $('#map').setAttribute('viewBox',racing ? '31 -103 140 206' : '-70 -74 126 148');
+  const west=car.x<-56;
+  if (wasRacing!==racing || westMap!==west) {
+    westMap=west;
+    $('#map').setAttribute('viewBox',racing ? '31 -103 140 206' : west ? '-214 -55 184 158' : '-70 -74 126 148');
     $('#route').classList.toggle('racing',racing);
     $('#timing').hidden=!racing;
     next.style.display = racing ? '' : 'none';
@@ -579,6 +587,7 @@ function fallback(message) {
   $('#fallback').hidden = false;
   $('#fallback').textContent = message;
   catalog.classList.remove('single');
+  for (const icon of catalog.querySelectorAll('img[data-src]')) icon.src=icon.dataset.src;
   for (const item of stops) item.hidden = item.open = false;
   catalog.hidden=false;
   $('#fallback').after(catalog);
@@ -730,6 +739,7 @@ function bind() {
   listen($('#bindings'),'click',event=>panel('shortcuts','Controls',null,event.currentTarget));
   listen($('#trials'),'click',event=>panel('courses','Map',null,event.currentTarget));
   listen($('#circuit'),'click',()=>park(track));
+  for (const place of [ascent,lookout,airport]) listen($(`#${place.id}`),'click',()=>park(place));
   listen($('#sky-run'),'click',()=>park(launchGrid));
   listen($('#plaza'),'click',()=>park(plaza));
   listen($('#rebuild'),'click',()=>{sim.sign.reset();park(plaza);});
@@ -969,7 +979,7 @@ start().catch(error => {
 export function telemetry() {
   const zone=sim.nearby(), active=sim.interaction();
   return {
-    ...sim.car, time: sim.time, zone: zone?.id, won: [...sim.won],
+    ...sim.car, time: sim.time, localTime:sim.localTime, life:city?.life, zone: zone?.id, won: [...sim.won],
     device, absolute:input.absolute, heading:input.heading, throttle:input.gas,
     motion:city?.project(sim.car.vx*.02,sim.car.vz*.02),
     circle:!snap && !inspect && active ? city?.circlePoint(active) : undefined, retries:sim.retries,

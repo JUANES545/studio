@@ -145,7 +145,6 @@ export function inferno(scene,stops) {
   embers.frustumCulled=false;
   root.add(embers);
   const scratch=new T.Object3D();
-  const sky=scene.background;
   const hellSky=texture(512,256,ctx=>{
     const g=ctx.createLinearGradient(0,0,0,256);
     g.addColorStop(0,'#600314');g.addColorStop(.16,'#e31d14');g.addColorStop(.29,'#ff5312');g.addColorStop(1,'#740717');
@@ -155,16 +154,16 @@ export function inferno(scene,stops) {
       ctx.fillRect(i*181%512,i*i*3.7%76,1.3,.67);
     }
   });
-  const original=scene.fog.color.clone();
   const red=new T.Color(0x97201a);
   const skyCanvas=texture(512,256,()=>{});
   const ctx=skyCanvas.image.getContext('2d');
   let last=-1;
   function update(car,blend,t,inspect,aspect) {
     const level=inspect ? 0 : blend;
+    const sky=scene.background;
+    scene.fog.color.lerp(red,level);
     const step=Math.round(level*36);
     if (step!==last) {
-      scene.fog.color.copy(original).lerp(red,level);
       if (step===0) scene.background=sky;
       else {
         ctx.globalAlpha=1;
@@ -174,6 +173,7 @@ export function inferno(scene,stops) {
         skyCanvas.needsUpdate=true;
         scene.background=skyCanvas;
       }
+      if (step) scene.background=skyCanvas;
       last=step;
     }
     scene.fog.density=.0072+level*(aspect<.85 && Math.abs(car.x)<16.5 && car.z>=16 && car.z<39 ? .0005 : .008);
@@ -208,5 +208,5 @@ export function inferno(scene,stops) {
     }
     pos.needsUpdate=true;
   }
-  return {update,dispose(){sky.dispose();skyCanvas.dispose();hellSky.dispose();}};
+  return {update,dispose(){skyCanvas.dispose();hellSky.dispose();}};
 }

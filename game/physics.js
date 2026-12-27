@@ -1,5 +1,6 @@
 import { track, cityExit, elevation, grade, limitCircuit, lapTimer, gap, hoops, pit, incline, slope, launchGrid } from './circuit.js';
 import { plaza, monument, cityBounds, signPhysics, ritual } from './plaza.js';
+import {altitude,gradient,confine,ascent,lookout,airport,airfield} from './west.js';
 
 export const trials = [
   { id: 'bowling', name: 'Bowling', goal: 'Knock down three pins', x: -26, z: -29 },
@@ -31,6 +32,7 @@ const tick = 1/90;
 const poseFields=['x','y','z','angle','pitch','roll','wheels','fold','steer'];
 
 export function ground(x, z) {
+  if (x<cityBounds.west) return altitude(x,z);
   if (pit(x,z)) return -8;
   if (incline(x,z)) return elevation(x)+(z-gap.ramp)*slope;
   if (x>track.x) return elevation(x);
@@ -57,7 +59,7 @@ function suspend(car,fx,fz,dt,ax,az) {
     const distance = car.y + arm*Math.sin(car.pitch) + side*Math.sin(car.roll) - height;
     if (distance >= extension || !lift) continue;
     const speed = car.vy + arm*car.pitchRate + side*car.rollRate +
-      (x>track.x ? -car.vx*grade(x)-(incline(x,z)?car.vz*slope:0) : height ? car.vz*.36 : 0);
+      (x<cityBounds.west ? -car.vx*gradient(x,z) : x>track.x ? -car.vx*grade(x)-(incline(x,z)?car.vz*slope:0) : height ? car.vz*.36 : 0);
     const force = clamp(spring*(extension-distance)/reach - 1.3*speed,0,2*spring);
     if (!force) continue;
     up += force;
@@ -65,8 +67,9 @@ function suspend(car,fx,fz,dt,ax,az) {
     roll += side*force;
     contact++;
   }
-  const rampAngle = floor && car.x<track.x ? Math.atan(.36) : incline(car.x,car.z) ? -Math.atan(slope) : 0;
-  const hill = Math.atan(grade(car.x));
+  const rampAngle = floor && car.x>=cityBounds.west && car.x<track.x ? Math.atan(.36) : incline(car.x,car.z) ? -Math.atan(slope) : 0;
+  const rise=car.x<cityBounds.west ? gradient(car.x,car.z) : grade(car.x);
+  const hill = Math.atan(rise);
   if (contact) {
     pitch+=4*surge*lift;
     roll+=3*sway*lift;
@@ -85,12 +88,12 @@ function suspend(car,fx,fz,dt,ax,az) {
   car.y += car.vy*dt;
   if (car.y <= floor) {
     car.y = floor;
-    car.vy = car.x>track.x ? car.vx*grade(car.x)+(incline(car.x,car.z)?car.vz*slope:0) : Math.max(0,floor ? -car.vz*.36 : 0);
+    car.vy = car.x<cityBounds.west || car.x>track.x ? car.vx*rise+(incline(car.x,car.z)?car.vz*slope:0) : Math.max(0,floor ? -car.vz*.36 : 0);
   }
   if (car.jumping && car.vy<=0 && (contact || car.y<=floor)) car.jumping=false;
   car.contact = contact;
   car.grounded = car.y-floor <= 5;
-  car.wheelContact = !car.hover && !lift && car.y-floor<.025 && car.vy-car.vx*grade(car.x)<.25;
+  car.wheelContact = !car.hover && !lift && car.y-floor<.025 && car.vy-car.vx*rise<.25;
   // The centre can be on a lip while one or both rear tires are still in the air.
   if (car.wheelContact) {
     const rearX=car.x-fx*1.78, rearZ=car.z-fz*1.78;
@@ -116,6 +119,7 @@ export function simulation(stops) {
   let launch = false;
   let checkpoint;
   let time = 0;
+  let localTime=0;
   let accumulator = 0, reload = 0, refill=0, retries=0;
   const flight={rings:0,falls:0,completed:0,landedAt:-Infinity,passed:new Float64Array(hoops.length)};
   function clearFlight() {
@@ -147,10 +151,10 @@ export function simulation(stops) {
     lastGoal = -Infinity;
     Object.assign(car, {
       x: zone===monument ? monument.x+7.8 : zone?.x ?? 0,
-      z: zone===track || zone===cityExit || zone===plaza || zone===launchGrid ? zone.z
+      z: zone?.angle!==undefined || zone===track || zone===cityExit || zone===plaza || zone===launchGrid ? zone.z
         : zone ? zone.z + (zone.goal ? padOffset : zone===courtyard ? 12 : zone===monument ? 4.8 : 1) : 10,
-      y: rideHeight+(zone===launchGrid ? elevation(zone.x) : 0), vy: 0, vx: 0, vz: 0,
-      angle: zone===cityExit ? -Math.PI/2 : zone===launchGrid ? Math.PI : 0, steer: 0, roll: 0, pitch: 0,
+      y: rideHeight+(zone===launchGrid ? elevation(zone.x) : zone===lookout ? altitude(zone.x,zone.z) : 0), vy: 0, vx: 0, vz: 0,
+      angle: zone?.angle ?? (zone===cityExit ? -Math.PI/2 : zone===launchGrid ? Math.PI : 0), steer: 0, roll: 0, pitch: 0,
       yawRate: 0, rollRate: 0, pitchRate: 0, grounded: true, contact: 4, fold: 1, lift: 1,
       hover: true, brake: false, turbo: false, speed: 0, wheels: 0, wheelContact:false,
       spawn:(car.spawn??0)+1,drift:0,skid:0,jumping:false
@@ -243,6 +247,10 @@ export function simulation(stops) {
   }
 
   function collide(previousX,previousZ) {
+    if (car.x<cityBounds.west) {
+      confine(car,previousX,previousZ);
+      return;
+    }
     const dx=car.x-monument.x, dz=car.z-monument.z;
     const distance=Math.hypot(dx,dz);
     if (distance<monument.radius+2.85) {
@@ -395,6 +403,7 @@ export function simulation(stops) {
   }
   function step(dt, input) {
     time += dt;
+    if (!world.active) localTime+=dt;
     const vx=car.vx,vz=car.vz;
     drive(dt,input);
     if (car.turbo) {
@@ -449,7 +458,13 @@ export function simulation(stops) {
   }
   return { car, bodies, walls, won, lap, flight, park, nearby, interaction, retry, jump, advance, pose, sign, world,
     get retries(){return retries;},
-    recover: () => park(car.x>52 ? track : checkpoint===track ? cityExit : checkpoint),
+    recover() {
+      if (car.x<cityBounds.west) {
+        const high=car.x<-136;
+        park(car.z>27 ? high?airfield:airport : high?lookout:ascent);
+      } else park(car.x>52 ? track : checkpoint===track ? cityExit : checkpoint);
+    },
+    get localTime(){return localTime;},
     get goals() { return goals; }, get goalAge() { return time-lastGoal; },
     get charging() { return time<reload || car.nitro<1; },
     get time() { return time; } };
