@@ -755,6 +755,36 @@ async function plazaChecks() {
   for(const [k,value] of Object.entries(result)) if(typeof value==='boolean') assert(value,k);
 }
 
+// The map parks 12 m from the centre. The nearby zone starts at 13 m,
+// but only the inner circle counts. Brake inside it instead of coasting through.
+async function enterCourtyard({
+  accelerate=()=>page.keyboard.down('w'),
+  brake=async()=>{await page.keyboard.up('w'); await page.keyboard.down('s');},
+  release=()=>page.keyboard.up('s')
+}={}) {
+  const circle=await page.evaluate(async()=>(await import('./physics.js')).courtyard);
+  const before=await state();
+  assert(before.zone==='courtyard' && !before.dwell && !before.infernal);
+  assert(Math.hypot(before.x-circle.x,before.z-circle.z)>circle.radius);
+  await accelerate();
+  await page.waitForFunction(z=>window.readDrive().z<z+5,circle.z);
+  await brake();
+  await wait(()=>{
+    const car=window.readDrive();
+    return car.throttle<0 && car.brake && car.vz>=-4;
+  });
+  await release();
+  await wait(()=>window.readDrive().throttle===0);
+  await wait(()=>window.readDrive().speed<.25);
+  const c=await state();
+  const distance=Math.hypot(c.x-circle.x,c.z-circle.z);
+  const sample={device:c.device,hover:c.hover,z:c.z,distance,speed:c.speed,dwell:c.dwell};
+  (metrics.approaches??=[]).push(sample);
+  console.log('Courtyard stop',sample);
+  assert(c.spawn===before.spawn && distance<circle.radius && c.y<2.5 && c.dwell>0 && !c.infernal);
+  return c;
+}
+
 async function plazaScreens(mobile=false) {
   const prefix=mobile ? 'mobile-' : '';
   const visit=async selector=>{
@@ -799,9 +829,7 @@ async function plazaScreens(mobile=false) {
     await wait(()=>!window.readDrive().raining);
   }
   await visit('#courtyard');
-  await page.keyboard.down('w');
-  await wait(()=>window.readDrive().z<60);
-  await page.keyboard.up('w');
+  await enterCourtyard();
   await wait(()=>window.readDrive().dwell>.6);
   await press('e');
   await press('Enter');
@@ -1249,9 +1277,7 @@ async function zoneChecks() {
   await page.evaluate(()=>{window.ritualPad.buttons[0].pressed=false;});
   assert.equal((await state()).dwell,0);
   assert(!(await state()).infernal);
-  await page.keyboard.down('w');
-  await wait(()=>window.readDrive().z<60);
-  await page.keyboard.up('w');
+  await enterCourtyard();
   await wait(()=>window.readDrive().dwell>.25);
   point=(await state()).roof;
   await page.mouse.click(point.x,point.y);
@@ -2527,9 +2553,7 @@ async function escapeHudChecks() {
     assert.equal((await state()).throttle,0);
   };
   await mapTo('courtyard');
-  await page.keyboard.down('w');
-  await wait(()=>window.readDrive().z<60);
-  await page.keyboard.up('w');
+  await enterCourtyard();
   await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
   await start();
   await page.waitForFunction(()=>window.readDrive().escape.failed,null,{timeout:150000});
@@ -2557,9 +2581,7 @@ async function escapeHudChecks() {
   assert(await page.locator('#timing').isHidden());
   assert(!(await state()).escape.active);
   await mapTo('courtyard');
-  await page.keyboard.down('w');
-  await wait(()=>window.readDrive().z<60);
-  await page.keyboard.up('w');
+  await enterCourtyard();
   await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
   await start();
   await page.keyboard.down('w');
@@ -2587,25 +2609,27 @@ async function escapeHudChecks() {
 
 async function escapeInputs() {
   const cdp=await open(390,844,{isMobile:true,hasTouch:true});
-  const hold=async selector=>{
+  const point=async (selector,id)=>{
     const r=await page.locator(selector).boundingBox();
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:r.x+r.width/2,y:r.y+r.height/2}]});
+    return {id,x:r.x+r.width/2,y:r.y+r.height/2};
   };
+  const hold=(...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});
   const release=()=>cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await page.locator('#route').tap();
   await page.locator('#courtyard').tap();
   await page.locator('#hover').tap();
   await wait(()=>window.readDrive().wheelContact);
-  await hold('[data-key="Gas"]');
-  await wait(()=>window.readDrive().z<60);
-  await release();
+  const gas=await point('[data-key="Gas"]',1),brake=await point('[data-key="Brake"]',2);
+  const touchStop=await enterCourtyard({accelerate:()=>hold(gas),brake:()=>hold(gas,brake),release});
+  assert(touchStop.device==='touch' && touchStop.wheelContact);
   await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
+  assert((await state()).dwell>=5.999);
   await page.locator('#guide').tap();
   await shot('mobile-escape-menu');
   await page.locator('#escape').tap();
   await wait(()=>window.readDrive().escape.active);
   await touchLayout();
-  await hold('#nitro');
+  await hold(await point('#nitro',1));
   await wait(()=>window.readDrive().escape.next===1);
   await shot('mobile-escape');
   await wait(()=>window.readDrive().escape.won===1 && window.readDrive().x<=-200);
@@ -2637,10 +2661,14 @@ async function escapeInputs() {
   await pressPad(14);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'courtyard');
   await pressPad(0);
-  await page.evaluate(()=>{window.escapePad.buttons[7].value=1;});
-  await wait(()=>window.readDrive().z<60);
-  await page.evaluate(()=>{window.escapePad.buttons[7].value=0;});
+  const triggers=(gas,brake)=>page.evaluate(([gas,brake])=>{
+    window.escapePad.buttons[7].value=gas;
+    window.escapePad.buttons[6].value=brake;
+  },[gas,brake]);
+  const padStop=await enterCourtyard({accelerate:()=>triggers(1,0),brake:()=>triggers(0,1),release:()=>triggers(0,0)});
+  assert(padStop.device==='playstation' && padStop.hover);
   await page.waitForFunction(()=>window.readDrive().blend===1,null,{timeout:90000});
+  assert((await state()).dwell>=5.999);
   await pressPad(9);
   await pressPad(13);
   await pressPad(13);
@@ -2648,11 +2676,11 @@ async function escapeInputs() {
   assert.equal(await page.evaluate(()=>document.activeElement.id),'escape');
   await pressPad(0);
   await wait(()=>window.readDrive().escape.active);
-  await page.evaluate(()=>{window.escapePad.buttons[7].value=1;});
+  await triggers(1,0);
   await wait(()=>window.readDrive().x<-78);
   await shot('gamepad-escape');
   await wait(()=>window.readDrive().escape.won===1);
-  await page.evaluate(()=>{window.escapePad.buttons[7].value=0;});
+  await triggers(0,0);
   await wait(()=>window.readDrive().blend===0 && window.readDrive().raining);
   assert((await state()).hover);
   await shot('gamepad-restored');
